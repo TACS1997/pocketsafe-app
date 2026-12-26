@@ -5,8 +5,8 @@ import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
 import 'package:budget/pages/accountsPage.dart';
 import 'package:budget/pages/addTransactionPage.dart';
+import 'package:budget/database/tables.dart' show schemaVersionGlobal;
 import 'package:budget/pages/debugPage.dart';
-import 'package:budget/pages/detailedChangelogPage.dart';
 import 'package:budget/pages/onBoardingPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/languageMap.dart';
@@ -19,7 +19,6 @@ import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/ratingPopup.dart';
-import 'package:budget/widgets/showChangelog.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -703,24 +702,15 @@ class SpreadExpandFlex extends StatelessWidget {
   }
 }
 
-void showChangelogForce(BuildContext context) {
-  showChangelog(
-    context,
-    forceShow: true,
-    majorChangesOnly: true,
-    extraWidget: Padding(
-      padding: const EdgeInsetsDirectional.only(
-        bottom: 10,
-      ),
-      child: Button(
-        label: "view-detailed-changelog".tr(),
-        onTap: () {
-          popRoute(context);
-          pushRoute(context, DetailedChangelogPage());
-        },
-      ),
-    ),
-  );
+String getVersionString() {
+  String version = packageInfoGlobal?.version ?? "";
+  String buildNumber = packageInfoGlobal?.buildNumber ?? "";
+  return "v" +
+      version +
+      "+" +
+      buildNumber +
+      ", db-v" +
+      schemaVersionGlobal.toString();
 }
 
 void openOnBoarding(BuildContext context) {
@@ -894,8 +884,8 @@ class AboutLinks extends StatelessWidget {
             const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
             _buildTappable(
               context: context,
-              isExternalLink: false,
-              onTap: () => showChangelogForce(context),
+              isExternalLink: true,
+              onTap: () => openUrl("https://github.com/TACS1997/pocketsafe-app/releases"),
               icon: appStateSettings["outlinedIcons"]
                   ? Icons.list_alt_outlined
                   : Icons.list_alt_rounded,

@@ -24,9 +24,12 @@ import 'package:budget/pocketsafe/native.dart';
 import 'package:budget/pocketsafe/recorded.dart';
 import 'package:budget/pocketsafe/statementPage.dart' show openStatementCheck;
 import 'package:budget/pocketsafe/caughtInfo.dart';
+import 'package:budget/pocketsafe/statementCsv.dart' show bankLineName, cleanStatementTitle, readableBankName, statementPlain;
+import 'package:budget/pocketsafe/shopNames.dart';
 import 'package:budget/pocketsafe/autoFeatures.dart' show psRuleFor;
 import 'package:budget/database/tables.dart';
 import 'package:drift/drift.dart' hide Column;
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 bool _syncing = false;
@@ -109,7 +112,7 @@ String? _card(Caught c) => caughtCard(c.text) == null ? null : "card:${caughtCar
  * category you used for it, the account you used for this card or app, the time written in the text, and the
  * notification's own text as the note. */
 Future<Map<String, String?>> caughtParams(Caught c) async {
-  final String title = (c.named ? _learned("psCatchNames")[caughtKey(c.merchant)] : null) ?? tidyShop(c.merchant);
+  final String title = (c.named ? _learned("psCatchNames")[caughtKey(c.merchant)] : null) ?? bankLineName(c.merchant, pt: _pt);
   final similar = await database.getSimilarAssociatedTitles(title: title, limit: 1, tryToCompleteSearch: true);
   final wallets = _learned("psCatchWallets");
   final rule = psRuleFor(title) ?? psRuleFor(c.text); // your "if this then that" rules win over what was learned
@@ -123,7 +126,8 @@ Future<Map<String, String?>> caughtParams(Caught c) async {
     "notes": c.text.trim(),
     if (rule?["categoryPk"] != null) "categoryPk": rule!["categoryPk"]
     // Balance Correction ("0") is never suggested: it would become a transfer to another account
-    else if (similar.isNotEmpty && similar.first.category.categoryPk != "0") "categoryPk": similar.first.category.categoryPk,
+    else if (similar.isNotEmpty && similar.first.category.categoryPk != "0") "categoryPk": similar.first.category.categoryPk
+    else ...?(await guessedCategory(title, c.merchant, c.cents > 0)),
     if (walletPk != null) "walletPk": walletPk,
   };
 }
@@ -139,6 +143,7 @@ Future syncCaught() async {
     final BuildContext? context = navigatorKey.currentContext;
     if (context == null) return;
     await forgetSwappedNames();
+    await renameBankTexts();
     final List<Caught> all = await nativeCaught();
     for (final Caught c in all.where((c) => c.state == "add")) {
       final result = await processAddTransactionFromParams(context, await caughtParams(c));
@@ -188,6 +193,45 @@ Future forgetSwappedNames() async {
     await updateSettings("psCatchNames", namesWithoutSwaps(names, notes), updateGlobalState: false);
   }
   await updateSettings("psNamesFixed", true, updateGlobalState: false);
+}
+
+/** Your category for what a shop's name says it is ("Farmácia…", "Continente"), for one you never used before. */
+Future<Map<String, String>?> guessedCategory(String name, String bankText, bool income) async {
+  final kind = shopKind(name, income: income) ?? shopKind(cleanStatementTitle(bankText), income: income);
+  if (kind == null) return null;
+  final all = (await database.getAllCategories(includeSubCategories: true)).where((c) => c.income == income && c.categoryPk != "0");
+  final cat = categoryForKind(kind, all, (c) => c.name, (c) => c.iconName);
+  return cat == null ? null : {"categoryPk": cat.mainCategoryPk ?? cat.categoryPk, if (cat.mainCategoryPk != null) "subcategoryPk": cat.categoryPk};
+}
+
+bool get _pt => navigatorKey.currentContext?.locale.languageCode == "pt";
+
+/** Once: lines still called by the bank's codes get the readable name new ones have. Only when the name is the bank's
+ * text, kept in the note; what was learned under the old name (category, name for a shop) moves to the new one. */
+Future renameBankTexts() async {
+  if (appStateSettings["psNamesReadable"] == true) return;
+  Set<String> words(String s) => statementPlain(s).split(RegExp(r"[^a-z0-9]+")).where((w) => w != "").toSet();
+  final renamed = <String, String>{};
+  for (final t in await database.select(database.transactions).get()) {
+    final read = readableBankName(t.name, pt: _pt);
+    // a plain shop name only when the note has it in the bank's capitals: not one you typed
+    final banks = read != null
+        ? words(t.note).containsAll(words(t.name))
+        : t.name.trim().contains(" ") && t.note.replaceAll(RegExp(r"\s+"), " ").contains(t.name.trim().toUpperCase());
+    final name = read ?? shortShopName(t.name);
+    if (name == t.name || !banks) continue;
+    renamed[t.name.toLowerCase()] = name;
+    await database.createOrUpdateTransaction(t.copyWith(name: name));
+  }
+  final titles = await database.getAllAssociatedTitles();
+  final known = {for (final a in titles) a.title.toLowerCase()};
+  for (final a in titles) {
+    final name = renamed[a.title.toLowerCase()] ?? readableBankName(a.title, pt: _pt);
+    if (name != null && known.add(name.toLowerCase())) await database.createOrUpdateAssociatedTitle(a.copyWith(title: name));
+  }
+  await updateSettings("psCatchNames",
+      {for (final e in _learned("psCatchNames").entries) e.key: renamed["${e.value}".toLowerCase()] ?? readableBankName("${e.value}", pt: _pt) ?? e.value}, updateGlobalState: false);
+  await updateSettings("psNamesReadable", true, updateGlobalState: false);
 }
 
 /** Opens Cashew's add-transaction page filled in with the caught payment. Saved: done, and the account and shop name

@@ -1939,5 +1939,15 @@
   "ps-statement-parts": "{n} transações na app",
   "ps-statement-parts-q": "Dividiu-o nestas {n}? Juntas dão o mesmo valor.",
   "ps-statement-ignore": "Ignorar",
-  "ps-statement-ignored": "Ignorado. Toque para repor"
+  "ps-statement-ignored": "Ignorado. Toque para repor",
+  "ps-statement-transfer-q": "É uma transferência entre as suas contas?",
+  "ps-statement-transfer-yes": "É transferência",
+  "ps-statement-transfer-no": "Não é",
+  "ps-statement-transfer-done": "Transferência entre as suas contas",
+  "ps-statement-not-yet": "ainda não está na app",
+  "ps-statement-repeat-q": "O banco tem isto uma vez e a app tem mais do que uma. Há uma repetida?",
+  "ps-statement-repeat-stays": "fica",
+  "ps-statement-repeat-extra": "pode estar repetida",
+  "ps-statement-repeat-yes": "Apagar a repetida",
+  "ps-statement-repeat-no": "São diferentes"
 }

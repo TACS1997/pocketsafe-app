@@ -247,6 +247,53 @@ void main() {
     await close(t);
   });
 
+  testWidgets("a transfer between two accounts and a repeated line are asked", (t) async {
+    final rows = [
+      StatementRow(d(20), "TRF IMEDIATA SEPA+ PARA ANA", "TRF IMEDIATA SEPA+ PARA ANA", -5000),
+      StatementRow(d(21), "TRF IMEDIATA SEPA+ PARA RUI", "TRF IMEDIATA SEPA+ PARA RUI", -700),
+      StatementRow(d(22), "COMPRA LOJA NOVA", "LOJA NOVA", -999),
+    ];
+    Future<void> inSavings(String name, int cents, DateTime date) async {
+      await addLine(name, cents, date);
+      final l = await named(name);
+      await database.createOrUpdateTransaction(l.copyWith(walletFk: "2"));
+    }
+
+    await start(t, live: true, rows: rows, more: () async {
+      await database.createOrUpdateWallet(defaultWallet().copyWith(walletPk: "2", name: "Savings"));
+      await inSavings("Received", 5000, d(21));
+      await inSavings("Gift", 700, d(21));
+      for (final n in ["Loja", "Loja again"]) await addLine(n, -999, d(22), note: "COMPRA LOJA NOVA");
+    });
+    expect(find.text("Review 3"), findsOneWidget);
+    expect(find.text("New 0"), findsOneWidget);
+    await tapText(t, "Delete the repeated one");
+    expect((await database.select(database.transactions).get()).where((x) => x.note == "COMPRA LOJA NOVA"), hasLength(1));
+    expect(find.text("Review 2"), findsOneWidget);
+
+    await t.ensureVisible(find.text("Gift"));
+    await tapText(t, "It isn't"); // the last card shown is the older one or this: both are answered below
+    expect(find.text("Review 1"), findsOneWidget);
+    expect(find.text("New 1"), findsOneWidget);
+    final refused = find.text("Gift").evaluate().isEmpty ? "Received" : "Gift";
+    await tapText(t, "It's a transfer");
+    expect(find.text("Review 0"), findsOneWidget);
+    final all = await database.select(database.transactions).get();
+    final pair = all.where((x) => x.pairedTransactionFk != null).single;
+    final other = all.singleWhere((x) => x.transactionPk == pair.pairedTransactionFk);
+    expect({pair.categoryFk, other.categoryFk}, {"0"});
+    expect(pair.amount, -other.amount);
+    expect({pair.walletFk, other.walletFk}, {"0", "2"});
+    expect(other.name, isNot(refused == "Gift" ? "" : "Gift"));
+
+    navigatorKey.currentState!.pop(); // asked once: neither comes back
+    await t.pumpAndSettle();
+    await tapText(t, "open");
+    expect(find.text("Review 0"), findsOneWidget);
+    expect(find.text("New 1"), findsOneWidget);
+    await close(t);
+  });
+
   testWidgets("a finished check isn't offered again", (t) async {
     await start(t, rows: [StatementRow(d(3), "Compra Continente", "Continente", -1240, 98760)]);
     expect(sharedPreferences.getString("psStatementOpen"), null);

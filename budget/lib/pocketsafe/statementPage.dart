@@ -1,13 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:budget/pocketsafe/statementCsv.dart';
-import 'package:budget/pocketsafe/catching.dart' show addViaPage, psLearned;
+import 'package:budget/pocketsafe/catching.dart' show addViaPage, guessedCategory, psLearned;
 import 'package:budget/pocketsafe/autoFeatures.dart' show psRuleFor;
-import 'package:budget/pocketsafe/caughtInfo.dart' show tidyShop, caughtKey;
+import 'package:budget/pocketsafe/bankLink.dart' show bankOtherSides;
+import 'package:budget/pages/addWalletPage.dart' show createCorrectionTransaction, initializeBalanceCorrectionCategory;
+import 'package:budget/pocketsafe/caughtInfo.dart' show caughtKey;
 import 'package:budget/database/tables.dart';
 import 'package:budget/pages/addTransactionPage.dart' show AddTransactionPage;
 import 'package:budget/pocketsafe/catchingPage.dart';
-import 'package:drift/drift.dart' show BooleanExpressionOperators, ComparableExpr, StringExpressionOperators;
+import 'package:drift/drift.dart' show Value, BooleanExpressionOperators, ComparableExpr, StringExpressionOperators;
 import 'package:budget/struct/upcomingTransactionsFunctions.dart' show markAsPaid;
 import 'package:budget/pocketsafe/native.dart';
 import 'package:budget/pocketsafe/statementMatch.dart';
@@ -200,6 +202,12 @@ void knowNames(List<StatementRow> rows) {
   for (final r in rows) r.knownAs = "${caught[caughtKey(r.title)] ?? ""} ${said[caughtKey(r.title)] ?? ""}".trim();
 }
 
+/// [repeatedLines], without the ones you said are different.
+Map<AppEntry<Transaction>, RowCheck<Transaction>> askedRepeats(StatementCheck<Transaction> check) {
+  final List no = appStateSettings["psNotRepeated"] ?? [];
+  return repeatedLines(check)..removeWhere((e, _) => no.contains(e.item.transactionPk));
+}
+
 AppEntry<Transaction> entryOf(Transaction t, Map links) => AppEntry(t, t.dateCreated, (t.amount * 100).round(), t.name,
     note: t.note, paid: t.paid, link: links[t.transactionPk]);
 
@@ -246,6 +254,9 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
   final Map<String, Transaction?> opened = {}; // app-only lines edited from here (null = deleted)
   final Set<String> taken = {}; // app lines matched to a row
   final Map<StatementRow, String> matched = {}; // row → the app line you chose, corrected or added for it
+  final Map<StatementRow, OtherSide<Transaction>> transfers = {}; // rows that may be money moved between your accounts
+  final Map<AppEntry<Transaction>, RowCheck<Transaction>> repeats = {}; // app lines that say the same as a bank line you have
+  Map<String, String> wallets = {}; // the other accounts' names
   int? appBalance;
   late final (DateTime, DateTime) period = widget.period ?? statementPeriod(widget.rows);
   String tab = "review"; // review | new | ok | app
@@ -355,11 +366,13 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
     taken.addAll([for (final r in c.rows) if (r.state != RowState.maybe) for (final e in r.lines) e.item.transactionPk]);
     await link({for (final r in c.rows) if (r.state == RowState.ok && !done.containsKey(r.row)) for (final e in r.lines) e.item.transactionPk: r.row});
     await refreshBalance();
+    repeats.addAll(askedRepeats(c));
+    await findTransfers(c);
     if (!mounted) return; // closed while loading
     setState(() {
       check = c;
       final states = {for (final r in c.rows) r.state};
-      tab = states.contains(RowState.news) || states.contains(RowState.maybe)
+      tab = states.contains(RowState.news) || states.contains(RowState.maybe) || transfers.isNotEmpty || repeats.isNotEmpty
           ? "review"
           : states.contains(RowState.missing) ? "new" : c.appOnly.isNotEmpty ? "app" : "ok";
       tab = widget.saved?["tab"] ?? tab;
@@ -472,6 +485,91 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
         [for (final r in check!.rows) r.row == row && r.state == RowState.ok ? RowCheck(row, RowState.missing) : r], check!.appOnly));
   }
 
+  /// What says which two lines were asked about: the bank's text, and the app's line when there is one.
+  List<String> pairKeys(StatementRow row, AppEntry<Transaction>? mine, OtherSide<Transaction> o) => [
+        for (final a in [row.ignoreKey(walletPk), if (mine != null) mine.item.transactionPk])
+          for (final b in [if (o.row != null) o.row!.ignoreKey(o.walletPk), if (o.entry != null) o.entry!.item.transactionPk])
+            (([a, b]..sort()).join("~"))
+      ];
+
+  /// The rows, new or already in the app, whose other end is in another of your accounts with the same currency.
+  Future findTransfers(StatementCheck<Transaction> c) async {
+    final all = await database.getAllWallets();
+    final currency = all.where((w) => w.walletPk == walletPk).firstOrNull?.currency;
+    wallets = {for (final w in all) if (w.currency == currency) w.walletPk: w.name};
+    if (wallets.length < 2 || c.rows.isEmpty) return;
+    final days = [for (final r in c.rows) r.row.date]..sort();
+    final lines = await (database.select(database.transactions)
+          ..where((t) => t.dateCreated.isBetweenValues(days.first.subtract(Duration(days: 4)), days.last.add(Duration(days: 5)))))
+        .get();
+    // done transfers: both ends are left alone
+    final paired = {for (final t in lines) if (t.pairedTransactionFk != null) ...[t.transactionPk, t.pairedTransactionFk!]};
+    bool plainLine(Transaction t) =>
+        t.paid && t.type == null && t.objectiveLoanFk == null && !paired.contains(t.transactionPk) &&
+        !(t.categoryFk == "0" && t.name.trim() == ""); // a corrected balance, not a movement
+    final others = [
+      for (final t in lines)
+        if (t.walletFk != walletPk && wallets.containsKey(t.walletFk) && plainLine(t)) OtherSide(t.walletFk, entry: entryOf(t, const {})),
+      if (widget.live) ...await bankOtherSides(walletPk, wallets.keys.toSet()),
+    ];
+    final Set no = {...?appStateSettings["psNotTransfers"]};
+    for (final r in c.rows) {
+      final mine = r.state == RowState.ok && r.parts.isEmpty ? r.entry : null;
+      if (done.containsKey(r.row) || (r.state != RowState.missing && (mine == null || !plainLine(mine.item)))) continue;
+      final o = otherSide(r.row, others.where((o) =>
+          !pairKeys(r.row, mine, o).any(no.contains) &&
+          // both already out of your spending
+          !(mine?.item.categoryFk == "0" && o.entry?.item.categoryFk == "0")));
+      if (o == null) continue;
+      others.remove(o);
+      transfers[r.row] = o;
+    }
+  }
+
+  /// "It's a transfer": the two lines become one, as when you make it in the app, and stop counting as spent or received.
+  Future makeTransfer(RowCheck<Transaction> r) async {
+    final o = transfers[r.row]!;
+    Future<Transaction> side(String wallet, StatementRow? row, AppEntry<Transaction>? e) async {
+      final pk = e?.item.transactionPk ??
+          await createCorrectionTransaction(row!.cents / 100, await database.getWalletInstance(wallet),
+              note: row.description, dateTime: row.date.add(Duration(hours: 12)), title: shownTitle(row));
+      return await database.getTransactionFromPk(pk!);
+    }
+
+    await initializeBalanceCorrectionCategory();
+    final a = await side(walletPk, r.row, r.entry), b = await side(o.walletPk, o.row, o.entry);
+    await database.createOrUpdateTransaction(b.copyWith(categoryFk: "0", subCategoryFk: Value(null)));
+    await database.createOrUpdateTransaction(
+        a.copyWith(categoryFk: "0", subCategoryFk: Value(null), pairedTransactionFk: Value(b.transactionPk)));
+    await link({a.transactionPk: r.row, if (o.row != null) b.transactionPk: o.row!});
+    taken.add(a.transactionPk);
+    suggested[r.row] = "0";
+    await refreshBalance();
+    settle(r.row, a.transactionPk, "ps-statement-transfer-done");
+  }
+
+  Future notTransfer(RowCheck<Transaction> r) async {
+    final keys = [...?appStateSettings["psNotTransfers"], ...pairKeys(r.row, r.entry, transfers[r.row]!)];
+    await updateSettings("psNotTransfers", keys.sublist(keys.length > 800 ? keys.length - 800 : 0), updateGlobalState: false);
+    transfers.remove(r.row);
+    if (mounted) setState(() {});
+  }
+
+  Future deleteRepeat(AppEntry<Transaction> e) async {
+    await database.deleteTransaction(e.item.transactionPk);
+    await refreshBalance();
+    if (mounted) setState(() => opened[e.item.transactionPk] = null);
+  }
+
+  Future notRepeat(AppEntry<Transaction> e) async {
+    final List pks = [...?appStateSettings["psNotRepeated"], e.item.transactionPk];
+    await updateSettings("psNotRepeated", pks.sublist(pks.length > 800 ? pks.length - 800 : 0), updateGlobalState: false);
+    repeats.remove(e);
+    if (mounted) setState(() {});
+  }
+
+  bool isGone(AppEntry<Transaction> e) => opened.containsKey(e.item.transactionPk) && opened[e.item.transactionPk] == null;
+
   /// "It's these": one payment that you keep as several lines. Nothing in them changes.
   Future chooseParts(RowCheck<Transaction> r) async {
     taken.addAll([for (final e in r.lines) e.item.transactionPk]);
@@ -542,12 +640,13 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
       if (r.description != title) "notes": r.description, // the bank's own text, now that the name is cleaned
       if (cat != null && cat.categoryPk != "0") "categoryPk": cat.mainCategoryPk ?? cat.categoryPk,
       if (cat?.mainCategoryPk != null) "subcategoryPk": cat!.categoryPk,
+      if (cat == null) ...?(await guessedCategory(title, r.title, r.cents > 0)),
     };
   }
 
   /// The name you gave this line before, else the bank's text without its codes, tidied.
   String shownTitle(StatementRow r) => titles[r] ??=
-      psLearned("psCatchNames")[caughtKey(r.title)] ?? tidyShop(cleanStatementTitle(r.title, pt: context.locale.languageCode == "pt"));
+      psLearned("psCatchNames")[caughtKey(r.title)] ?? bankLineName(r.title, pt: context.locale.languageCode == "pt");
 
   Future<bool> add(StatementRow r) async {
     final p = await params(r);
@@ -573,7 +672,7 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
 
   List<StatementRow> get waiting => [
         for (final r in check?.rows ?? <RowCheck<Transaction>>[])
-          if (!done.containsKey(r.row) && isMissing(r)) r.row
+          if (!done.containsKey(r.row) && !transfers.containsKey(r.row) && isMissing(r)) r.row
       ];
 
   /// Creates the missing lines whose category is known (unless the mode is one by one); with [ask], the others open the
@@ -831,7 +930,64 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
         ],
       );
 
+  Widget question(String text) => Padding(
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 4),
+        child: TextFont(text: text, fontSize: 15, maxLines: 4),
+      );
+
+  Widget answers(List<Widget> buttons) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 4),
+          child: Wrap(spacing: 8, runSpacing: 4, children: buttons),
+        ),
+        Divider(height: 20, indent: 18, endIndent: 18, color: getColor(context, "dividerColor")),
+      ]);
+
+  /// Money that left one of your accounts and came into another.
+  Widget transferCard(RowCheck<Transaction> r) {
+    final o = transfers[r.row]!;
+    String where(String pk, DateTime date, bool inApp) =>
+        (wallets[pk] ?? "") + ", " + day(date) + (inApp ? "" : ", " + "ps-statement-not-yet".tr());
+    return Column(key: ObjectKey(r.row), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      question("ps-statement-transfer-q".tr()),
+      line(r.row,
+          title: r.entry?.title.isNotEmpty == true ? r.entry!.title : shownTitle(r.row),
+          text: where(walletPk, r.row.date, r.entry != null),
+          cents: r.row.cents,
+          categoryPk: r.entry?.item.categoryFk ?? suggested[r.row]),
+      line(o,
+          title: o.entry?.title.isNotEmpty == true ? o.entry!.title : o.row == null ? "ps-statement-no-name".tr() : shownTitle(o.row!),
+          text: where(o.walletPk, o.date, o.entry != null),
+          cents: o.cents,
+          categoryPk: o.entry?.item.categoryFk),
+      answers([
+        FilledButton(onPressed: () => run(() => makeTransfer(r)), child: Text("ps-statement-transfer-yes".tr())),
+        TextButton(onPressed: () => run(() => notTransfer(r)), child: Text("ps-statement-transfer-no".tr())),
+      ]),
+    ]);
+  }
+
+  /// A bank line that is in the app twice.
+  Widget repeatCard(AppEntry<Transaction> e, RowCheck<Transaction> r) {
+    if (isGone(e)) return appOnlyWidget(e);
+    Widget entry(AppEntry<Transaction> x, String text) => line(x.item.transactionPk,
+        title: x.title.isEmpty ? "ps-statement-no-name".tr() : x.title,
+        text: day(x.date) + ", " + text.tr(),
+        cents: x.cents,
+        categoryPk: x.item.subCategoryFk ?? x.item.categoryFk);
+    return Column(key: ObjectKey(e), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      question("ps-statement-repeat-q".tr()),
+      entry(r.entry!, "ps-statement-repeat-stays"),
+      entry(e, "ps-statement-repeat-extra"),
+      answers([
+        FilledButton(onPressed: () => run(() => deleteRepeat(e)), child: Text("ps-statement-repeat-yes".tr())),
+        TextButton(onPressed: () => run(() => notRepeat(e)), child: Text("ps-statement-repeat-no".tr())),
+      ]),
+    ]);
+  }
+
   Widget rowWidget(RowCheck<Transaction> original) {
+    if (transfers.containsKey(original.row) && !done.containsKey(original.row)) return transferCard(original);
     final r = current(original);
     final row = r.row;
     final asked = now.containsKey(row) && !done.containsKey(row); // a right one you tapped to see the bank's details
@@ -862,7 +1018,7 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
 
   Widget appOnlyWidget(AppEntry<Transaction> e) {
     final pk = e.item.transactionPk;
-    final gone = opened.containsKey(pk) && opened[pk] == null;
+    final gone = isGone(e);
     final shown = opened[pk] == null ? e : entryOf(opened[pk]!, const {});
     // Paid in the month's last days: the bank often books it in the next month.
     final late = period.$2.difference(shown.date).inDays < 3 && period.$2.difference(period.$1).inDays > 20;
@@ -970,21 +1126,24 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
   @override
   Widget build(BuildContext context) {
     final rows = check?.rows ?? <RowCheck<Transaction>>[];
-    bool settled(RowCheck<Transaction> r) => r.state == RowState.ok || done.containsKey(r.row);
-    bool review(RowCheck<Transaction> r) => r.state == RowState.news || r.state == RowState.maybe;
-    final appOnly = [for (final e in check?.appOnly ?? <AppEntry<Transaction>>[]) if (!taken.contains(e.item.transactionPk)) e];
+    bool transfer(RowCheck<Transaction> r) => transfers.containsKey(r.row);
+    bool settled(RowCheck<Transaction> r) => (r.state == RowState.ok && !transfer(r)) || done.containsKey(r.row);
+    bool review(RowCheck<Transaction> r) => r.state == RowState.news || r.state == RowState.maybe || transfer(r);
+    final appOnly = [for (final e in check?.appOnly ?? <AppEntry<Transaction>>[]) if (!taken.contains(e.item.transactionPk) && !repeats.containsKey(e)) e];
     final newsLeft = rows.where((r) => !settled(r) && r.state == RowState.news).toList();
     final counts = {
-      "review": rows.where((r) => review(r) && !settled(r)).length,
-      "new": rows.where((r) => r.state == RowState.missing && !settled(r)).length,
+      "review": rows.where((r) => review(r) && !settled(r)).length + repeats.keys.where((e) => !isGone(e)).length,
+      "new": rows.where((r) => r.state == RowState.missing && !transfer(r) && !settled(r)).length,
       "ok": rows.where(settled).length,
       "app": appOnly.length,
     };
     // Review and New keep the ones done on this visit, with their ✓, so the list doesn't move under your finger.
     final List<(DateTime, String, int, Widget Function(), Object)> shown = [
       for (final r in rows)
-        if (tab == "review" ? review(r) : tab == "new" ? r.state == RowState.missing : tab == "ok" && settled(r))
+        if (tab == "review" ? review(r) : tab == "new" ? r.state == RowState.missing && !transfer(r) : tab == "ok" && settled(r))
           (r.row.date, r.row.title.toLowerCase(), r.row.cents, () => rowWidget(r), r.row),
+      if (tab == "review")
+        for (final MapEntry(key: e, value: r) in repeats.entries) (r.row.date, e.title.toLowerCase(), e.cents, () => repeatCard(e, r), e),
       if (tab == "app")
         for (final e in appOnly) (DateTime(e.date.year, e.date.month, e.date.day), e.title.toLowerCase(), e.cents, () => appOnlyWidget(e), e),
     ]..sort((a, b) => sortBy == "title" ? a.$2.compareTo(b.$2) : sortBy == "amount" ? a.$3.compareTo(b.$3) : b.$1.compareTo(a.$1));

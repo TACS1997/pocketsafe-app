@@ -299,3 +299,44 @@ int? statementClosing(List<StatementRow> rows) {
   if (follows(rows)) return rows.last.balance;
   return follows(rows.reversed.toList()) ? rows.first.balance : null;
 }
+
+/// The app lines that repeat a bank line already in the app: same amount, near the day, and checked against it or with
+/// its text in the note. The value is the bank line and the one it was matched to.
+Map<AppEntry<T>, RowCheck<T>> repeatedLines<T>(StatementCheck<T> check) {
+  String plain(String s) => statementPlain(s).replaceAll(RegExp(r"\s+"), " ").trim();
+  return {
+    for (final e in check.appOnly)
+      for (final r in check.rows
+          .where((r) =>
+              (r.state == RowState.ok || r.state == RowState.news) && r.entry != null && r.parts.isEmpty &&
+              r.row.cents == e.cents && r.entry!.cents == e.cents && _days(e.date, r.row.date) <= 3 &&
+              (e.link == r.row.link || plain(e.note).contains(plain(r.row.description))))
+          .take(1))
+        e: r
+  };
+}
+
+/// What another account has that could be the other end of a transfer: a line of the app, or one its bank sent that
+/// isn't in the app yet.
+class OtherSide<T> {
+  OtherSide(this.walletPk, {this.entry, this.row});
+  final String walletPk;
+  final AppEntry<T>? entry;
+  final StatementRow? row;
+  DateTime get date => entry?.date ?? row!.date;
+  int get cents => entry?.cents ?? row!.cents;
+  String get text => entry == null ? row!.description : "${entry!.title}\n${entry!.note}";
+}
+
+/// A bank's or this app's words for money sent, at the start of a line of [text]. Fees on it don't count.
+bool saysTransfer(String text) =>
+    RegExp(r"^\s*(trf|transf|transferencia|transfer|mb ?way (de|para|from|to))\b", multiLine: true).hasMatch(statementPlain(text));
+
+/// The other end of [row] if it moved money between the user's own accounts: the opposite amount within 3 days, and one
+/// of the two says it's a transfer. Always asked, never assumed.
+OtherSide<T>? otherSide<T>(StatementRow row, Iterable<OtherSide<T>> others) => (others
+        .where((o) =>
+            o.cents == -row.cents && _days(o.date, row.date) <= 3 && (saysTransfer(row.description) || saysTransfer(o.text)))
+        .toList()
+      ..sort((a, b) => _days(a.date, row.date) - _days(b.date, row.date)))
+    .firstOrNull;

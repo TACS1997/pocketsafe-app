@@ -1939,5 +1939,15 @@
   "ps-statement-parts": "{n} lines in the app",
   "ps-statement-parts-q": "Did you divide it into these {n}? Together they make the same amount.",
   "ps-statement-ignore": "Ignore",
-  "ps-statement-ignored": "Ignored. Tap to bring it back"
+  "ps-statement-ignored": "Ignored. Tap to bring it back",
+  "ps-statement-transfer-q": "Is this a transfer between your accounts?",
+  "ps-statement-transfer-yes": "It's a transfer",
+  "ps-statement-transfer-no": "It isn't",
+  "ps-statement-transfer-done": "Transfer between your accounts",
+  "ps-statement-not-yet": "not in the app yet",
+  "ps-statement-repeat-q": "The bank has this once and the app has it more than once. Is one of them repeated?",
+  "ps-statement-repeat-stays": "stays",
+  "ps-statement-repeat-extra": "may be repeated",
+  "ps-statement-repeat-yes": "Delete the repeated one",
+  "ps-statement-repeat-no": "They're different"
 }

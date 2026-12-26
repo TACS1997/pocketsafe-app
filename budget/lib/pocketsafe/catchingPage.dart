@@ -4,7 +4,7 @@ import 'package:budget/pocketsafe/bankGuide.dart';
 import 'package:budget/pocketsafe/catching.dart';
 import 'package:budget/pocketsafe/feedback.dart';
 import 'package:budget/pocketsafe/native.dart';
-import 'package:budget/pocketsafe/caughtInfo.dart';
+import 'package:budget/pocketsafe/statementCsv.dart' show bankLineName;
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
@@ -134,7 +134,7 @@ class _PurchaseCatchingPageState extends State<PurchaseCatchingPage> {
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    TextFont(text: tidyShop(c.merchant), fontSize: 16, fontWeight: FontWeight.bold),
+                    TextFont(text: bankLineName(c.merchant, pt: context.locale.languageCode == "pt"), fontSize: 16, fontWeight: FontWeight.bold),
                     TextFont(
                       text: c.isDebit
                           ? [

@@ -14,6 +14,30 @@ void main() {
     expect(cleanStatementTitle("Pagamento de Amort./Renda3882-001112"), "Pagamento de Amort./Renda3882-001112");
   });
 
+  test('bank codes read as words', () {
+    const names = {
+      "TRF IMEDIATA C/CARTAO (MBWAY)-APP TERCEIROS P/ ANA EXEMPLO": "Ana Exemplo",
+      "Trf Imediata C/cartao (mbway)-app Terceiros P/ Ana Exemplo": "Ana Exemplo", // as saved before
+      "TRF MBWAY DE RUI  EXEMPLO": "Rui Exemplo",
+      "TRF IMEDIATA SEPA+ DE RUI DA SILVA": "Rui Silva",
+      "TRF CRED SEPA+ DE EMPRESA EXEMPLO": "Empresa Exemplo",
+      "TRF IMEDIATA SEPA+ Online PARA ANA": "Ana",
+      "COM S/ TRF IMEDIATA C/CARTAO (MBWAY)-APP TERCEIROS": "Comissão, MB WAY",
+      "IMP SELO S/ COM TRF IMEDIATA C/CARTAO (MBWAY)-APP TERCEIROS": "Imposto do selo, MB WAY",
+      "IMP SELO S/ COMISSAO PROCESSAMENTO TRANSACAO INTERNACIONAL": "Imposto do selo, pagamento internacional",
+      "COMISSAO PROC. TRANSACAO INTERNACIONAL CARTAO 977": "Comissão, pagamento internacional",
+      "COMPRA MBWAY CARTAO 977 LOJA EXEMPLO LOULE": "Loja Exemplo",
+      "Internet Cartao Loja Exemplo": "Loja Exemplo",
+      "WWW.AMAZON EUR CARTAO": "Amazon",
+      "TPA-CAFE EXEMPLO LOULE": "Cafe Exemplo",
+    };
+    for (final e in names.entries) expect(bankLineName(e.key), e.value);
+    // names people write, and the readable ones, stay
+    for (final n in ["MB WAY para Ana", "Transferência de Rui", "Transfer from Ana", "Transferência", "Compras do mês", "Comissão, MB WAY",
+        "Transf. 74JOAO SILVA", "Internet", "Imposto do carro", "Amazon"]) expect(readableBankName(n), null, reason: n);
+    expect(readableBankName("TRF MBWAY DE RUI", pt: false), "Rui");
+  });
+
   test('bank named in the file', () {
     expect(statementBank("Extrato Millennium BCP"), "millennium");
     expect(statementBank("Extrato Novo Banco"), "novo banco");

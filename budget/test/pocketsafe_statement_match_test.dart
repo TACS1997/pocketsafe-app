@@ -138,4 +138,28 @@ void main() {
       expect(state(StatementRow(d(7), row.title, row.title, -550)..knownAs = "Ginásio", [AppEntry("a", d(7), -500, "Ginásio")]), RowState.maybe);
     });
   });
+
+  test("a bank line saved twice is found, two equal payments are not", () {
+    final row = StatementRow(d(5), "COMPRA LOJA  EXEMPLO", "LOJA EXEMPLO", -500);
+    AppEntry<String> e(String id, {String? link, String note = "", int day = 5}) => AppEntry(id, d(day), -500, id, link: link, note: note);
+    List<String> repeated(List<StatementRow> rows, List<AppEntry<String>> app) =>
+        [for (final x in repeatedLines(checkStatement(rows, app, period: (d(1), d(28)))).keys) x.item];
+    expect(repeated([row], [e("a", link: row.link), e("b", link: row.link)]), hasLength(1));
+    expect(repeated([row], [e("a", link: row.link), e("b", note: "compra loja exemplo", day: 6)]), ["b"]);
+    expect(repeated([row], [e("a", link: row.link), e("b")]), isEmpty); // nothing says it's the same one
+    expect(repeated([row], [e("a", link: row.link), e("b", note: "COMPRA LOJA EXEMPLO", day: 15)]), isEmpty);
+    expect(repeated([row, StatementRow(d(5), row.description, row.title, -500)], [e("a", link: row.link), e("b", link: row.link)]), isEmpty);
+  });
+
+  test("the other end of a transfer", () {
+    final out = StatementRow(d(5), "TRF IMEDIATA SEPA+ PARA ANA EXEMPLO", "", -5000);
+    OtherSide<String> o(int cents, int day, String text) => OtherSide("w", row: StatementRow(d(day), text, text, cents));
+    expect(otherSide(out, [o(5000, 7, "ANA EXEMPLO"), o(5000, 6, "ANA EXEMPLO")])?.date, d(6)); // the nearest
+    expect(otherSide(out, [o(5000, 9, "ANA EXEMPLO"), o(-5000, 5, "X"), o(4999, 5, "X")]), null);
+    final shop = StatementRow(d(5), "COMPRA LOJA EXEMPLO", "", -5000);
+    expect(otherSide(shop, [o(5000, 5, "DEVOLUCAO")]), null); // neither says it's a transfer
+    expect(otherSide(shop, [o(5000, 5, "TRANSF.0099 2W01")]), isNotNull);
+    expect(saysTransfer("COM S/ TRF IMEDIATA"), false);
+    expect(otherSide(shop, [OtherSide("w", entry: AppEntry("t", d(5), 5000, "Poupança", note: "TRF DE ANA"))]), isNotNull);
+  });
 }

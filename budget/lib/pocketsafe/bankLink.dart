@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:budget/database/tables.dart' show Transaction;
 import 'package:budget/functions.dart' show openUrl, pushRoute;
 import 'package:budget/pocketsafe/bankLogic.dart';
 import 'package:budget/pocketsafe/bankPage.dart';
@@ -274,17 +275,31 @@ List<StatementRow> accountRows(Map account) => [for (final r in account["rows"] 
   return (from, accountRows(account).fold(from, (last, r) => r.date.isAfter(last) ? r.date : last));
 }
 
-/// The bank lines of [account] that aren't in the app, or have to be asked.
-Future<List<StatementRow>> accountNews(Map account) async {
+Future<StatementCheck<Transaction>> _accountCheck(Map account) async {
   final all = accountRows(account);
   final ignored = ignoredRows(all, account["walletPk"], appStateSettings["psIgnoredRows"]);
   final rows = [for (final r in all) if (!ignored.contains(r)) r];
-  if (rows.isEmpty) return [];
+  if (rows.isEmpty) return StatementCheck([], []);
   final period = accountPeriod(account);
   knowNames(rows);
-  final check = checkStatement(rows, await statementEntries(account["walletPk"], psLearned("psBankLinks"), rows, period), period: period);
-  return bankNews(check);
+  return checkStatement(rows, await statementEntries(account["walletPk"], psLearned("psBankLinks"), rows, period), period: period);
 }
+
+/// The bank lines of [account] that aren't in the app, have to be asked, or are there more than once.
+Future<List<StatementRow>> accountNews(Map account) async {
+  final check = await _accountCheck(account);
+  return [...bankNews(check), for (final r in askedRepeats(check).values) r.row];
+}
+
+/// The lines other banks sent for the accounts in [wallets], not in the app yet: they may be the other end of
+/// a transfer from [walletPk].
+Future<List<OtherSide<Transaction>>> bankOtherSides(String walletPk, Set<String> wallets) async => [
+      for (final l in bankLinks())
+        for (final a in l["accounts"])
+          if (a["walletPk"] != walletPk && wallets.contains(a["walletPk"]))
+            for (final r in (await _accountCheck(a)).rows)
+              if (r.state == RowState.missing) OtherSide(a["walletPk"], row: r.row)
+    ];
 
 /// The bank and the app side by side, as in the statement check. Nothing is added without a tap there.
 Future openBankCheck(BuildContext context, Map account) async {

@@ -1,3 +1,5 @@
+import 'package:budget/pocketsafe/caughtInfo.dart' show tidyShop;
+import 'package:budget/pocketsafe/shopNames.dart' show shortPersonName, shortShopName;
 import 'package:budget/pocketsafe/statementMatch.dart';
 import 'package:csv/csv.dart';
 
@@ -82,6 +84,33 @@ String cleanStatementTitle(String s, {bool pt = true}) {
   t = t.replaceAll(RegExp(r"\b\d{4}-\d{3}\b"), " ").replaceAll(RegExp(r"\s+"), " ").trim(); // postcodes
   return t.isEmpty ? s.trim() : t;
 }
+
+/// What a bank line says, in words: "TRF IMEDIATA C/CARTAO (MBWAY)-APP TERCEIROS P/ ANA EXEMPLO" → "Ana Exemplo", as
+/// short as it can be: the bank's text is kept in the note. Null when it isn't one of these texts (NovoBanco's, so far). Also reads the names made from
+/// them before.
+String? readableBankName(String s, {bool pt = true}) {
+  final t = s.replaceAll(RegExp(r"\s+"), " ").trim();
+  RegExpMatch? m(String r) => RegExp(r, caseSensitive: false).firstMatch(t);
+  final mbWay = m(r"mb ?way") != null;
+  final abroad = pt ? "pagamento internacional" : "payment abroad";
+  if (m(r"^IMPOSTO DO SELO SOBRE MANUTEN") != null) return pt ? "Imposto do selo, manutenção de conta" : "Stamp duty, account fee";
+  final tax = m(r"^IMP\.? SELO S/ ") != null, fee = m(r"^COM(ISSAO)?\.? (S/|PROC)") != null;
+  if (tax || fee) {
+    final about = m(r"TRANSA\S+ INTERNACIONAL") != null ? abroad : mbWay ? "MB WAY" : null;
+    return about == null ? null : (tax ? (pt ? "Imposto do selo" : "Stamp duty") : pt ? "Comissão" : "Fee") + ", " + about;
+  }
+  final who = m(r"^(?:TRF|TRANSF\.?) (?:(?:IMEDIATA|CRED|SEPA\+?|ONLINE|MB ?WAY|C/CART[AÃ]O|\(MB ?WAY\)|-?APP|TERCEIROS|-) ?)*(?:DE|PARA|P/) (.+)$");
+  if (who != null) return shortPersonName(tidyShop(who[1]!));
+  if (m(r"^PAGAMENTO BAIXO VALOR") != null) return pt ? "Pagamento de baixo valor" : "Low-value payment";
+  final site = m(r"^WWW\.([a-z0-9-]+).* CART[AÃ]O\b");
+  if (site != null) return shortShopName(site[1]![0].toUpperCase() + site[1]!.substring(1).toLowerCase());
+  final shop = m(r"^(?:COMPRA )?(?:MB ?WAY|INTERNET) CART[AÃ]O (?:\d{3,4} )?(.+)$");
+  return shop == null ? null : shortShopName(tidyShop(shop[1]!));
+}
+
+/// The name shown for a bank line.
+String bankLineName(String title, {bool pt = true}) =>
+    readableBankName(title, pt: pt) ?? shortShopName(tidyShop(cleanStatementTitle(title, pt: pt)));
 
 /// The bank a statement's text names, for picking its account: the first of these words found.
 const statementBanks = ["abanca", "novobanco", "novo banco", "caixa geral", "cgd", "millennium", "santander", "bpi",
