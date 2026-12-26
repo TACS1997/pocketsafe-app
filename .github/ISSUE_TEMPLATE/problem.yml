@@ -1,0 +1,34 @@
+name: Problem / Problema
+description: Something doesn't work / Algo não funciona
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Leave out personal data, and check screenshots before you attach them.
+        **Esta página é pública.** Não inclua dados pessoais e reveja as capturas de ecrã antes de as juntar.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / O que aconteceu?
+      description: And what did you expect? / E o que esperava?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it / Passos para o ver
+      placeholder: "1.\n2.\n3."
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: "PocketSafe version / Versão"
+      description: It's in the app's About page / Está na página Sobre da app
+    validations: { required: true }
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version / Telemóvel e versão do Android
+      placeholder: Pixel 7, Android 16
+    validations: { required: true }

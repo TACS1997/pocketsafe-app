@@ -1,0 +1,15 @@
+name: Idea / Ideia
+description: Something you'd like the app to do / Algo que gostava que a app fizesse
+title: "[Idea] "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like? / O que gostava?
+      description: This page is public, so leave out personal data. / Esta página é pública, por isso não inclua dados pessoais.
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes:
+      label: What would it help you with? / Em que é que ajudava?

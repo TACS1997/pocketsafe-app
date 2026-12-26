@@ -1,0 +1,76 @@
+<div align="center">
+
+<img src="fastlane/metadata/android/en-US/images/icon.png" width="128" alt="PocketSafe icon">
+
+# PocketSafe
+
+A free budget app that catches your purchases for you.
+
+[![Release](https://img.shields.io/github/v/release/TACS1997/pocketsafe-app?include_prereleases&label=release)](https://github.com/TACS1997/pocketsafe-app/releases)
+[![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
+
+[Português](#português)
+
+</div>
+
+<p align="center">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="24%" alt="Screenshot 1">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="24%" alt="Screenshot 2">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="24%" alt="Screenshot 3">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="24%" alt="Screenshot 4">
+</p>
+
+A free budget app for Android, in English and Portuguese (Portugal). No ads, no analytics and nothing to pay for.
+
+**PocketSafe is a modified version of [Cashew](https://github.com/jameskokoska/Cashew) by James Kokoska**, used under the GNU General Public License v3.0. PocketSafe is GPL-3.0 too (see [LICENSE](LICENSE)). Cashew's original README is in [README-Cashew.md](README-Cashew.md). "Cashew" and its logo belong to their owner and aren't used by PocketSafe, and Cashew's author has no part in this version.
+
+**[Download](https://github.com/TACS1997/pocketsafe-app/releases)** · [Privacy](PRIVACY.md) · [Report a problem](https://github.com/TACS1997/pocketsafe-app/issues)
+
+## What PocketSafe adds to Cashew (since 20 December 2026)
+- **Purchase catching:** reads payment notifications on the phone (Google Wallet, MB WAY, Revolut, bank apps) and asks "Add it?"
+- **Statement check:** compares a bank statement with the app, line by line. PDF reading was made for novobanco; other banks may need a CSV file
+- **Bank connection (advanced):** reads your accounts through [Enable Banking](https://enablebanking.com/). You need your own registration there, for personal use only
+- Receipts, splitting bills with people, loans, round-ups and warnings before the money runs out
+- Updates from inside the app
+
+It leaves out Cashew's purchases, its "Pro" version and its shared budgets.
+
+## Install
+You need Android 7 or newer.
+
+1. Download `PocketSafe.apk` from [Releases](https://github.com/TACS1997/pocketsafe-app/releases) on your phone and open it. Old 32-bit phones need `PocketSafe-armv7-<version>.apk`.
+2. If Android asks, allow your browser to install apps, then tap Install.
+
+If the switch for purchase catching is greyed out (Android 13 or newer), open App info → ⋮ → Allow restricted settings.
+
+**Check the APK (optional):** official versions are signed with the certificate below. `apksigner verify --print-certs file.apk` shows it, and so does [AppVerifier](https://github.com/soupslurpr/AppVerifier).
+
+```
+SHA-256 afb03617ed8d5e20377af1fd701afa10b02b62c3f95724c4922238e6a381ece6
+```
+
+[Obtainium](https://github.com/ImranR98/Obtainium) can also install and update the app from `https://github.com/TACS1997/pocketsafe-app`.
+
+## Build
+```
+cd budget
+flutter test
+flutter build apk --release --split-per-abi
+```
+
+Built with Flutter 3.50.3. Without `android/key.properties`, builds are signed with the debug key. Google Drive backup then needs your own Google sign-in setup.
+
+---
+
+# Português
+
+Uma app grátis de orçamento para Android, em português de Portugal e inglês. Sem anúncios, sem estatísticas e sem nada para pagar.
+
+**O PocketSafe é uma versão modificada do [Cashew](https://github.com/jameskokoska/Cashew), de James Kokoska**, usado com a licença GPL-3.0, que o PocketSafe também tem (ver [LICENSE](LICENSE)). O autor do Cashew não participa nesta versão.
+
+**[Transferir](https://github.com/TACS1997/pocketsafe-app/releases)** · [Privacidade](PRIVACY.md#português) · [Comunicar um problema](https://github.com/TACS1997/pocketsafe-app/issues)
+
+**Instalar (Android 7 ou mais recente):** transfira `PocketSafe.apk` das [versões](https://github.com/TACS1997/pocketsafe-app/releases) no telemóvel, abra-o e, se o Android pedir, deixe o navegador instalar apps. Se o interruptor de apanhar compras estiver cinzento (Android 13 ou mais recente), abra Informações da app → ⋮ → Permitir definições restritas.
+
+- **Extratos em PDF:** a leitura foi feita para o novobanco. Os outros bancos podem precisar de um ficheiro CSV.
+- **Ligação ao banco (avançado):** precisa do seu próprio registo no [Enable Banking](https://enablebanking.com/), só para uso pessoal.

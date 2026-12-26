@@ -1,0 +1,18 @@
+# Miscellaneous
+/.vscode/
+
+# PocketSafe
+samples/
+/*.apk
+/local.properties
+budget/android/app/google-services.json
+
+# Never in this repo
+build/
+*.apk
+*.jks
+keystore/
+keystore.properties
+key.properties
+google-services.json
+local.properties

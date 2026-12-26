@@ -1,0 +1,11 @@
+PocketSafe is a budget app with nothing to pay for, no ads and no analytics. Your money data stays on your phone.
+
+It is a modified version of Cashew, by James Kokoska, under the GPL-3.0 licence.
+
+* Budgets, accounts, goals, loans and subscriptions
+* Reads payment notifications on the phone and asks "Add it?"
+* Compares your bank statement with the app, line by line
+* Receipts, bill splitting and round-ups
+* Tells you before the money runs out
+* Backup to your own Google Drive
+* English and Portuguese (Portugal)

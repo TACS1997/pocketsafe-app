@@ -1,0 +1,11 @@
+O PocketSafe é uma app de orçamento sem nada para pagar, sem anúncios e sem estatísticas. Os dados do seu dinheiro ficam no telemóvel.
+
+É uma versão modificada do Cashew, de James Kokoska, com a licença GPL-3.0.
+
+* Orçamentos, contas, objetivos, empréstimos e subscrições
+* Lê as notificações de pagamento no telemóvel e pergunta "Adicionar?"
+* Compara o extrato do banco com a app, linha a linha
+* Recibos, divisão de despesas e arredondamentos
+* Avisa antes de o dinheiro acabar
+* Cópia para o seu próprio Google Drive
+* Português de Portugal e inglês
