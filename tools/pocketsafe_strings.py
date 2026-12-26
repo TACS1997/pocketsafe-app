@@ -703,6 +703,8 @@ S = {
  "ps-statement-this": ("It's this one", "É este"),
  "ps-statement-other": ("Another", "Outro"),
  "ps-statement-create": ("Create new", "Criar novo"),
+ "ps-statement-ignore": ("Ignore", "Ignorar"),
+ "ps-statement-ignored": ("Ignored. Tap to bring it back", "Ignorado. Toque para repor"),
  "ps-statement-which": ("Which one is it?", "Qual é?"),
  "ps-statement-no-name": ("No name", "Sem nome"),
  "ps-statement-scheduled": ("scheduled", "agendado"),

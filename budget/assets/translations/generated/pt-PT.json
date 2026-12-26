@@ -1937,5 +1937,7 @@
   "ps-cap-note": "Limitado ao dinheiro que tem. O orçamento é de {amount}.",
   "ps-statement-these": "São estas",
   "ps-statement-parts": "{n} transações na app",
-  "ps-statement-parts-q": "Dividiu-o nestas {n}? Juntas dão o mesmo valor."
+  "ps-statement-parts-q": "Dividiu-o nestas {n}? Juntas dão o mesmo valor.",
+  "ps-statement-ignore": "Ignorar",
+  "ps-statement-ignored": "Ignorado. Toque para repor"
 }

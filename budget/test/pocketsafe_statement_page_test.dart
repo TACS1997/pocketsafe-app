@@ -215,6 +215,38 @@ void main() {
     await close(t);
   });
 
+  testWidgets("an ignored line isn't added, stays away, and can be brought back", (t) async {
+    final rows = [
+      StatementRow(d(20), "COMPRA HIPER EXEMPLO", "HIPER EXEMPLO", -3000), // could be Comida + Casa
+      for (var i = 0; i < 2; i++) StatementRow(d(22), "COMPRA LOJA NOVA", "LOJA NOVA", -999),
+    ];
+    await start(t, live: true, rows: rows, more: () async {
+      await addLine("Comida", -1000, d(20));
+      await addLine("Casa", -2000, d(20));
+    });
+    final before = (await database.select(database.transactions).get()).length;
+    await tapText(t, "Ignore");
+    expect(find.text("Review 0"), findsOneWidget);
+    await tapText(t, "New 2");
+    await t.tap(find.byTooltip("Ignore").first);
+    await t.pumpAndSettle();
+    expect(find.text("New 1"), findsOneWidget); // only one of the two equal ones
+    expect((await database.select(database.transactions).get()).length, before);
+
+    // the next visit
+    navigatorKey.currentState!.pop();
+    await t.pumpAndSettle();
+    await tapText(t, "open");
+    expect(find.text("Review 0"), findsOneWidget);
+    expect(find.text("New 1"), findsOneWidget);
+    expect(ignoredRows(rows, "another", appStateSettings["psIgnoredRows"]), isEmpty);
+    await tapText(t, "Right 2");
+    await tapText(t, "Hiper Exemplo");
+    expect(find.text("New 2"), findsOneWidget);
+    expect((appStateSettings["psIgnoredRows"] as List).length, 1);
+    await close(t);
+  });
+
   testWidgets("a finished check isn't offered again", (t) async {
     await start(t, rows: [StatementRow(d(3), "Compra Continente", "Continente", -1240, 98760)]);
     expect(sharedPreferences.getString("psStatementOpen"), null);

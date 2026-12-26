@@ -276,7 +276,9 @@ List<StatementRow> accountRows(Map account) => [for (final r in account["rows"] 
 
 /// The bank lines of [account] that aren't in the app, or have to be asked.
 Future<List<StatementRow>> accountNews(Map account) async {
-  final rows = accountRows(account);
+  final all = accountRows(account);
+  final ignored = ignoredRows(all, account["walletPk"], appStateSettings["psIgnoredRows"]);
+  final rows = [for (final r in all) if (!ignored.contains(r)) r];
   if (rows.isEmpty) return [];
   final period = accountPeriod(account);
   knowNames(rows);

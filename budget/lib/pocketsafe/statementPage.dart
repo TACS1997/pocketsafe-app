@@ -345,6 +345,10 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
     knowNames(widget.rows);
     final fixed = await restore(links);
     app.removeWhere((e) => taken.contains(e.item.transactionPk));
+    for (final r in ignoredRows([for (final r in widget.rows) if (!fixed.containsKey(r)) r], walletPk, appStateSettings["psIgnoredRows"])) {
+      fixed[r] = RowCheck(r, RowState.ok);
+      done[r] = "ps-statement-ignored";
+    }
     final fresh = checkStatement([for (final r in widget.rows) if (!fixed.containsKey(r)) r], app, period: period);
     final found = {...fixed, for (final r in fresh.rows) r.row: quiet(r) ? RowCheck(r.row, RowState.ok, r.entry, r.news) : r};
     final c = StatementCheck([for (final r in widget.rows) found[r]!], fresh.appOnly);
@@ -449,6 +453,23 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
     final before = names[caughtKey(row.title)] ?? "";
     if (before.length + name.length < 200)
       await updateSettings("psBankNames", names..[caughtKey(row.title)] = "$before $name".trim(), updateGlobalState: false);
+  }
+
+  /// Never added nor asked about again. It stays under Right, where a tap brings it back.
+  Future ignore(StatementRow row) async {
+    final keys = [...?appStateSettings["psIgnoredRows"], row.ignoreKey(walletPk)];
+    await updateSettings("psIgnoredRows", keys.sublist(keys.length > 800 ? keys.length - 800 : 0), updateGlobalState: false);
+    done[row] = "ps-statement-ignored";
+    mounted ? setState(() {}) : save();
+  }
+
+  /// Back to how it was found; one ignored on an earlier visit comes back as new.
+  Future unignore(StatementRow row) async {
+    await updateSettings("psIgnoredRows", [...?appStateSettings["psIgnoredRows"]]..remove(row.ignoreKey(walletPk)), updateGlobalState: false);
+    done.remove(row);
+    if (!mounted) return;
+    setState(() => check = StatementCheck(
+        [for (final r in check!.rows) r.row == row && r.state == RowState.ok ? RowCheck(row, RowState.missing) : r], check!.appOnly));
   }
 
   /// "It's these": one payment that you keep as several lines. Nothing in them changes.
@@ -640,7 +661,7 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
 
   /// A line with nothing to compare: new, checked, or only in the app.
   Widget line(Object key,
-      {required String title, required String text, required int cents, String? categoryPk, bool ok = false, IconData? action, VoidCallback? onTap}) {
+      {required String title, required String text, required int cents, String? categoryPk, bool ok = false, IconData? action, VoidCallback? onTap, VoidCallback? onIgnore}) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       key: ObjectKey(key),
@@ -667,7 +688,10 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
               fontWeight: FontWeight.bold,
               textColor: cents > 0 ? getColor(context, "incomeAmount") : getColor(context, "black"),
             ),
-            if (ok || action != null) SizedBox(width: 8),
+            if (onIgnore != null)
+              IconButton(tooltip: "ps-statement-ignore".tr(), icon: Icon(Icons.visibility_off_outlined, size: 22), onPressed: onIgnore)
+            else if (ok || action != null)
+              SizedBox(width: 8),
             if (ok)
               Icon(Icons.check_circle_rounded, size: 20, color: scheme.primary)
             else if (action != null)
@@ -762,6 +786,7 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
           if (guess) ...[
             TextButton(onPressed: () => run(() => pickOther(r)), child: Text("ps-statement-other".tr())),
             TextButton(onPressed: () => run(() => add(row)), child: Text("ps-statement-create".tr())),
+            TextButton(onPressed: () => run(() => ignore(row)), child: Text("ps-statement-ignore".tr())),
           ] else
             TextButton(
               onPressed: () => run(() {
@@ -799,6 +824,7 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
               FilledButton(onPressed: () => run(() => chooseParts(r)), child: Text("ps-statement-these".tr())),
               TextButton(onPressed: () => run(() => pickOther(r)), child: Text("ps-statement-other".tr())),
               TextButton(onPressed: () => run(() => add(r.row)), child: Text("ps-statement-create".tr())),
+              TextButton(onPressed: () => run(() => ignore(r.row)), child: Text("ps-statement-ignore".tr())),
             ]),
           ),
           Divider(height: 20, indent: 18, endIndent: 18, color: getColor(context, "dividerColor")),
@@ -811,14 +837,15 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
     final asked = now.containsKey(row) && !done.containsKey(row); // a right one you tapped to see the bank's details
     final finished = (original.state == RowState.ok && !asked) || done.containsKey(row);
     if (!finished && !isMissing(original)) return r.parts.isNotEmpty ? partsCard(r) : card(r);
+    final ignored = done[row] == "ps-statement-ignored";
     final more = widget.live && finished && !done.containsKey(row) && r.news.isNotEmpty;
     // else it's a new line, or several: those keep the bank's name
-    final t = finished && done[row] != "ps-statement-was-added" && r.parts.isEmpty ? r.entry?.item : null;
+    final t = finished && !ignored && done[row] != "ps-statement-was-added" && r.parts.isEmpty ? r.entry?.item : null;
     return line(row,
         title: t == null || t.name.isEmpty ? shownTitle(row) : t.name,
         text: !finished
             ? row.description
-            : r.parts.isNotEmpty
+            : r.parts.isNotEmpty && !ignored
                 ? "ps-statement-parts".tr(namedArgs: {"n": r.parts.length.toString()})
                 : more ? "ps-statement-kept".tr() + ". " + row.description : (done[row] ?? "ps-statement-kept").tr(),
         cents: row.cents,
@@ -827,7 +854,10 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
         action: Icons.add_circle_outline_rounded,
         onTap: more
             ? () => setState(() => now[row] = RowCheck(row, RowState.news, r.entry, r.news))
-            : finished ? null : () => run(() => add(row)));
+            : ignored
+                ? () => run(() => unignore(row))
+                : finished ? null : () => run(() => add(row)),
+        onIgnore: finished ? null : () => run(() => ignore(row)));
   }
 
   Widget appOnlyWidget(AppEntry<Transaction> e) {

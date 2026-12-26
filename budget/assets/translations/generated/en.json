@@ -1937,5 +1937,7 @@
   "ps-cap-note": "Limited to the money you have. The budget is {amount}.",
   "ps-statement-these": "It's these",
   "ps-statement-parts": "{n} lines in the app",
-  "ps-statement-parts-q": "Did you divide it into these {n}? Together they make the same amount."
+  "ps-statement-parts-q": "Did you divide it into these {n}? Together they make the same amount.",
+  "ps-statement-ignore": "Ignore",
+  "ps-statement-ignored": "Ignored. Tap to bring it back"
 }

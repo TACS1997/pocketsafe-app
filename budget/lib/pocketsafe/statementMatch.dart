@@ -29,6 +29,15 @@ class StatementRow {
 
   /// What an app line checked against this row remembers (setting psStatementLinks), so the next statement knows it.
   String get link => "${date.year}-${date.month}-${date.day}|$cents";
+
+  /// What setting psIgnoredRows keeps for a line the user ignored.
+  String ignoreKey(String walletPk) => "$walletPk|$link|$description";
+}
+
+/// The [rows] the user ignored. Each key counts once: ignoring one of two equal coffees leaves the other.
+Set<StatementRow> ignoredRows(List<StatementRow> rows, String walletPk, List? keys) {
+  final left = [...?keys];
+  return {for (final r in rows) if (left.remove(r.ignoreKey(walletPk))) r};
 }
 
 /// What the app has for a day/amount/title (a Cashew transaction, kept generic so this file is testable).
