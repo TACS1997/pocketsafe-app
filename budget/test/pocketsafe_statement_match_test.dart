@@ -63,6 +63,12 @@ void main() {
     expect(next.rows.single.state, RowState.maybe);
   });
 
+  test("a link to another line's row (another amount) doesn't stop a line from being found", () {
+    final coffee = StatementRow(d(3), "Cafe Central", "Cafe Central", -110), fuel = StatementRow(d(3), "Posto Exemplo", "Posto Exemplo", -4000);
+    final r = checkStatement([coffee, fuel], [AppEntry("a", d(3), -110, "Cafe Central", link: fuel.link), AppEntry("b", d(3), -4000, "Posto Exemplo")]);
+    expect([for (final x in r.rows) (x.state, x.entry?.item)], [(RowState.ok, "a"), (RowState.ok, "b")]);
+  });
+
   test("a month's statement: its month, even with lines valued a day or two outside it", () {
     StatementRow r(int m, int day) => StatementRow(DateTime(2026, m, day), "", "a", -100);
     final today = DateTime(2026, 12, 4);

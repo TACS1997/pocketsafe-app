@@ -9,6 +9,17 @@ void main() {
     expect(caughtCard("Pagamento de 5,00 € a Loja X"), null);
   });
 
+  test('names learned from another bank line are forgotten, yours stay', () {
+    expect(
+        namesWithoutSwaps({
+          "compra cafe central": "Posto Exemplo", // another line's
+          "tpa-loja": "Transferência",
+          "compra continente modelo": "Continente",
+          "soc exemplo sa": "Ginásio",
+        }, ["COMPRA POSTO EXEMPLO 123", "COMPRA CAFE CENTRAL"]),
+        {"compra continente modelo": "Continente", "soc exemplo sa": "Ginásio"});
+  });
+
   test('time in the text', () {
     final posted = DateTime(2026, 1, 15, 10, 57);
     expect(caughtTime("Movimento de 6,29 EUR no Cartão 1111 22** **** 3344 em 2026-01-15 10:55.", posted), DateTime(2026, 1, 15, 10, 55));

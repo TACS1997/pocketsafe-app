@@ -138,6 +138,7 @@ Future syncCaught() async {
     }
     final BuildContext? context = navigatorKey.currentContext;
     if (context == null) return;
+    await forgetSwappedNames();
     final List<Caught> all = await nativeCaught();
     for (final Caught c in all.where((c) => c.state == "add")) {
       final result = await processAddTransactionFromParams(context, await caughtParams(c));
@@ -158,12 +159,35 @@ Future syncCaught() async {
 /** Opens Cashew's normal Add page filled in with [params]; the transaction saved there, or null if closed without saving. */
 Future<Transaction?> addViaPage(BuildContext context, Map<String, String?> params) async {
   final DateTime opened = DateTime.now().subtract(Duration(seconds: 1)); // the database keeps whole seconds
+  final before = await transactionPks();
   await processAddTransactionRouteFromParams(context, params);
-  return (database.select(database.transactions)
-        ..where((t) => t.dateTimeModified.isBiggerOrEqualValue(opened))
-        ..orderBy([(t) => OrderingTerm.asc(t.dateTimeModified)])
-        ..limit(1))
-      .getSingleOrNull();
+  return firstAdded(before, opened);
+}
+
+Future<Set<String>> transactionPks() async {
+  final pk = database.transactions.transactionPk;
+  return {for (final r in await (database.selectOnly(database.transactions)..addColumns([pk])).get()) r.read(pk)!};
+}
+
+/** The first transaction saved since [opened] that wasn't there [before]: adding lines one after the other, the one
+ * saved just before is as recent. */
+Future<Transaction?> firstAdded(Set<String> before, DateTime opened) async =>
+    (await (database.select(database.transactions)
+              ..where((t) => t.dateTimeModified.isBiggerOrEqualValue(opened))
+              ..orderBy([(t) => OrderingTerm.asc(t.dateTimeModified)]))
+            .get())
+        .where((t) => !before.contains(t.transactionPk))
+        .firstOrNull;
+
+/** Up to 0.27.0 a line added right after another taught that other one's name; those are forgotten, once. */
+Future forgetSwappedNames() async {
+  if (appStateSettings["psNamesFixed"] == true) return;
+  final names = _learned("psCatchNames");
+  if (names.isNotEmpty) {
+    final notes = [for (final t in await database.select(database.transactions).get()) if (t.note != "") t.note];
+    await updateSettings("psCatchNames", namesWithoutSwaps(names, notes), updateGlobalState: false);
+  }
+  await updateSettings("psNamesFixed", true, updateGlobalState: false);
 }
 
 /** Opens Cashew's add-transaction page filled in with the caught payment. Saved: done, and the account and shop name

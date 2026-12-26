@@ -28,3 +28,16 @@ String tidyShop(String s) {
 
 /// The key a learned shop name is kept under.
 String caughtKey(String merchant) => merchant.toLowerCase().replaceAll(RegExp(r"\s+"), " ").trim();
+
+/// [names] (a bank's text -> the name used for it) without those that are plainly another bank line's: a bare
+/// "Transfer", or words found in the bank's text of another transaction ([notes]) and not in this one's.
+Map namesWithoutSwaps(Map names, List<String> notes) {
+  Set<String> words(String s) => {for (final m in RegExp(r"[\p{L}\p{N}]+", unicode: true).allMatches(s.toLowerCase())) m[0]!};
+  final lines = [for (final n in [...notes, ...names.keys.cast<String>()]) words(n)];
+  return {
+    for (final MapEntry(:key, :value) in names.entries)
+      if (!const {"transferência", "transfer"}.contains(value.toString().toLowerCase()) &&
+          (words(key).containsAll(words(value)) || !lines.any((l) => l.containsAll(words(value)))))
+        key: value
+  };
+}

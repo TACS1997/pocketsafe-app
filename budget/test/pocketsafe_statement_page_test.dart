@@ -2,6 +2,7 @@
 import 'package:budget/database/initializeDefaultDatabase.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart' show psMask;
+import 'package:budget/pocketsafe/catching.dart' show firstAdded, transactionPks;
 import 'package:budget/pocketsafe/statementMatch.dart';
 import 'package:budget/pocketsafe/statementPage.dart';
 import 'package:budget/struct/currencyFunctions.dart';
@@ -202,6 +203,15 @@ void main() {
     await tapText(t, "Continue where I left off");
     expect(find.text("Review 0"), findsOneWidget);
     expect(find.text("New 2"), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets("a line saved right after another is told apart from it", (t) async {
+    await start(t);
+    final opened = DateTime.now().subtract(Duration(seconds: 1)), before = await transactionPks(); // "Cinema" was just saved
+    expect(await firstAdded(before, opened), null);
+    await addLine("Lidl", -2318, d(12));
+    expect((await firstAdded(before, opened))?.name, "Lidl");
     await close(t);
   });
 

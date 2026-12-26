@@ -351,10 +351,10 @@ class BudgetContainer extends StatelessWidget {
         }
       },
     );
-    ColorScheme budgetColorScheme = ColorScheme.fromSeed(
-      seedColor: HexColor(budget.colour,
+    ColorScheme budgetColorScheme = seedColorScheme(
+      HexColor(budget.colour,
           defaultColor: Theme.of(context).colorScheme.primary),
-      brightness: determineBrightnessTheme(context),
+      determineBrightnessTheme(context),
     );
     Color backgroundColor = appStateSettings["materialYou"]
         ? budget.colour == null

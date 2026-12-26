@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:ui';
 import 'package:budget/functions.dart';
+import 'package:budget/pocketsafe/goHome.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/button.dart';
@@ -308,6 +309,9 @@ class PageFrameworkState extends State<PageFramework>
 
   double keyboardOpenedPrevious = 0;
 
+  // PocketSafe: decided once, so it doesn't vanish while the page slides out
+  late final bool homeButton = widget.backButton && farFromHome(context);
+
   double totalDragY = 0;
   double totalDragX = 0;
   bool swipeDownToDismiss = false;
@@ -417,6 +421,7 @@ class PageFrameworkState extends State<PageFramework>
       appBarBackgroundColor: widget.appBarBackgroundColor,
       appBarBackgroundColorStart: widget.appBarBackgroundColorStart,
       backButton: widget.backButton,
+      homeButton: homeButton,
       subtitle: widget.subtitle,
       subtitleSize: widget.subtitleSize,
       subtitleAnimationSpeed: widget.subtitleAnimationSpeed,
@@ -806,6 +811,7 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
     this.appBarBackgroundColor,
     this.appBarBackgroundColorStart,
     this.backButton = true,
+    this.homeButton = false,
     this.subtitle = null,
     this.subtitleSize = null,
     this.subtitleAnimationSpeed,
@@ -831,6 +837,7 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
   final Widget? titleWidget;
   final Color? appBarBackgroundColor;
   final bool backButton;
+  final bool homeButton;
   final Color? appBarBackgroundColorStart;
   final Widget? subtitle;
   final double? subtitleSize;
@@ -862,6 +869,30 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
         getCenteredTitleSmall(
             context: context, backButtonEnabled: backButtonEnabled);
 
+    final Widget backIcon = IconButton(
+      onPressed: () {
+        if (appStateSettings["closeNavigationHapticFeedback"] ==
+            true) {
+          HapticFeedback.mediumImpact();
+        }
+
+        if (onBackButton != null)
+          onBackButton!();
+        else
+          maybePopRoute(context);
+      },
+      icon: Icon(
+        getPlatform() == PlatformOS.isIOS
+            ? appStateSettings["outlinedIcons"]
+                ? Icons.chevron_left_outlined
+                : Icons.chevron_left_rounded
+            : appStateSettings["outlinedIcons"]
+                ? Icons.arrow_back_outlined
+                : Icons.arrow_back_rounded,
+        color: getColor(context, "black"),
+      ),
+    );
+
     Widget appBar = SliverAppBar(
       surfaceTintColor: Colors.transparent,
       bottom: bottom,
@@ -871,31 +902,16 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
       leading: backButtonEnabled == true && animationControllerOpacity != null
           ? FadeTransition(
               opacity: animationControllerOpacity!,
-              child: IconButton(
-                onPressed: () {
-                  if (appStateSettings["closeNavigationHapticFeedback"] ==
-                      true) {
-                    HapticFeedback.mediumImpact();
-                  }
-
-                  if (onBackButton != null)
-                    onBackButton!();
-                  else
-                    maybePopRoute(context);
-                },
-                icon: Icon(
-                  getPlatform() == PlatformOS.isIOS
-                      ? appStateSettings["outlinedIcons"]
-                          ? Icons.chevron_left_outlined
-                          : Icons.chevron_left_rounded
-                      : appStateSettings["outlinedIcons"]
-                          ? Icons.arrow_back_outlined
-                          : Icons.arrow_back_rounded,
-                  color: getColor(context, "black"),
-                ),
-              ),
+              child: homeButton
+                  ? Row(children: [
+                      SizedBox(width: 4),
+                      backIcon,
+                      HomeButton(color: getColor(context, "black")),
+                    ])
+                  : backIcon,
             )
           : Container(),
+      leadingWidth: homeButton ? 100 : null,
       backgroundColor: calculateAppBarBGColor(
         context: context,
         appBarBackgroundColor: appBarBackgroundColor,
@@ -923,7 +939,7 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
         return FlexibleSpaceBar(
           centerTitle: centeredTitleWithDefault,
           titlePadding:
-              EdgeInsetsDirectional.symmetric(vertical: 15, horizontal: 18),
+              EdgeInsetsDirectional.symmetric(vertical: 15, horizontal: homeButton && centeredTitleWithDefault ? 108 : 18),
           title: MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(1.0)),
@@ -937,7 +953,7 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
                   //  Offset(0, -(1 - percent) * 40)
                   : Offset(
                       (directionalityReverse(context)) *
-                          (backButtonEnabled ? 46 * percent : 10 * percent),
+                          (homeButton ? 90 * percent : backButtonEnabled ? 46 * percent : 10 * percent),
                       -(subtitleSize ?? 0) * (1 - percent) + -0.5 * percent,
                     ),
               child: Transform.scale(

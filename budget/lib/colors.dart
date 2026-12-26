@@ -389,7 +389,20 @@ bool isGrayScale(Color color, {int threshold = 10}) {
       (green - blue).abs() <= threshold;
 }
 
-ColorScheme getColorScheme(Brightness brightness) {
+// PocketSafe: working out a scheme takes a few ms and every tag asked for its own again, so each is kept
+final Map<Object, ColorScheme> _colorSchemes = {};
+
+ColorScheme seedColorScheme(Color seedColor, Brightness brightness) =>
+    _colorSchemes[(seedColor, brightness)] ??= ColorScheme.fromSeed(seedColor: seedColor, brightness: brightness);
+
+ColorScheme getColorScheme(Brightness brightness) => _colorSchemes[(
+      brightness,
+      getSettingConstants(appStateSettings)["accentColor"],
+      appStateSettings["materialYou"],
+      appStateSettings["forceFullDarkBackground"],
+    )] ??= _getColorScheme(brightness);
+
+ColorScheme _getColorScheme(Brightness brightness) {
   if (isGrayScale(
     getSettingConstants(appStateSettings)["accentColor"],
     threshold: 15,
@@ -583,7 +596,13 @@ class CustomColorTheme extends StatelessWidget {
   Widget build(BuildContext context) {
     if (accentColor == null) return child;
 
-    ColorScheme colorScheme = ColorScheme.fromSeed(
+    ColorScheme colorScheme = _colorSchemes[(
+      "custom",
+      determineBrightnessTheme(context),
+      accentColor,
+      appStateSettings["materialYou"],
+      appStateSettings["forceFullDarkBackground"],
+    )] ??= ColorScheme.fromSeed(
       seedColor: accentColor!,
       brightness: determineBrightnessTheme(context),
       background: determineBrightnessTheme(context) == Brightness.dark

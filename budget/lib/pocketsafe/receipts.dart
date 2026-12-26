@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:budget/pocketsafe/goHome.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -73,6 +74,7 @@ class _ReceiptViewerState extends State<ReceiptViewer> {
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         actions: [
+          if (farFromHome(context)) HomeButton(color: Colors.white),
           IconButton(tooltip: "ps-crop".tr(), icon: Icon(Icons.crop_rounded), onPressed: crop),
         ],
       ),

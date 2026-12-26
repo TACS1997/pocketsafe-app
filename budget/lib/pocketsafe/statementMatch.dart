@@ -214,11 +214,19 @@ StatementCheck<T> checkStatement<T>(List<StatementRow> rows, List<AppEntry<T>> a
     if (parts != null) takeParts(i, parts, RowState.ok);
   }
 
+  // Up to 0.27.0 a line added right after another could be linked to the other's row: with another amount and no lines
+  // that add up, that says nothing.
+  final wrong = {
+    for (final e in app)
+      if (e.link != null && !used.contains(e) && rows.any((r) => r.link == e.link && r.cents != e.cents)) e
+  };
+  bool linked(AppEntry<T> e) => e.link != null && !wrong.contains(e);
+
   final pairs = [
     for (var i = 0; i < rows.length; i++)
       if (result[i] == null)
         for (final e in app)
-          if (!used.contains(e) && e.link == null && e.cents == rows[i].cents && _days(e.date, rows[i].date) <= 7)
+          if (!used.contains(e) && !linked(e) && e.cents == rows[i].cents && _days(e.date, rows[i].date) <= 7)
             (i, e, _cost(rows[i], e)),
   ]..sort((a, b) => a.$3 != b.$3 ? a.$3 - b.$3 : a.$1 - b.$1);
   final alike = <int>{};
@@ -240,7 +248,7 @@ StatementCheck<T> checkStatement<T>(List<StatementRow> rows, List<AppEntry<T>> a
 
   for (var i = 0; i < rows.length; i++) {
     if (result[i] != null) continue;
-    final named = partsOf(free(i, (e) => e.link == null && _days(e.date, rows[i].date) <= 3 && _sameShop(rows[i], e)), rows[i].cents, 12);
+    final named = partsOf(free(i, (e) => !linked(e) && _days(e.date, rows[i].date) <= 3 && _sameShop(rows[i], e)), rows[i].cents, 12);
     if (named != null) takeParts(i, named, RowState.ok);
   }
   for (var i = 0; i < rows.length; i++) {
@@ -248,7 +256,7 @@ StatementCheck<T> checkStatement<T>(List<StatementRow> rows, List<AppEntry<T>> a
       if (result[i] != null) break;
       final d = rows[i].date;
       final day = DateTime(d.year, d.month, d.day + near);
-      final parts = partsOf(free(i, (e) => e.link == null && _days(e.date, day) == 0), rows[i].cents, 3);
+      final parts = partsOf(free(i, (e) => !linked(e) && _days(e.date, day) == 0), rows[i].cents, 3);
       if (parts != null) takeParts(i, parts, RowState.maybe);
     }
   }
@@ -256,7 +264,7 @@ StatementCheck<T> checkStatement<T>(List<StatementRow> rows, List<AppEntry<T>> a
   for (var i = 0; i < rows.length; i++) {
     if (result[i] != null) continue;
     final e = rowCandidates(rows[i], app.where((e) => !used.contains(e)))
-        .where((e) => e.cents == rows[i].cents || (e.link == null && _days(e.date, rows[i].date) <= 3 && _sameShop(rows[i], e)))
+        .where((e) => e.cents == rows[i].cents || (!linked(e) && _days(e.date, rows[i].date) <= 3 && _sameShop(rows[i], e)))
         .firstOrNull;
     e == null ? result[i] = RowCheck(rows[i], RowState.missing) : take(i, e, RowState.maybe, rowNews(rows[i], e));
   }
