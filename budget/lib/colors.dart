@@ -51,10 +51,10 @@ AppColors getAppColors(
             "white": Colors.white,
             "black": Colors.black,
             "textLight": appStateSettings["increaseTextContrast"]
-                ? Colors.black.withOpacity(0.7)
+                ? Colors.black.withOpacity(0.8)
                 : appStateSettings["materialYou"]
-                    ? Colors.black.withOpacity(0.4)
-                    : Color(0xFF888888),
+                    ? Colors.black.withOpacity(0.6)
+                    : Color(0xFF6B6B6B),
             "lightDarkAccent": appStateSettings["materialYou"]
                 ? lightenPastel(accentColor, amount: 0.6)
                 : Color(0xFFF7F7F7),
@@ -87,10 +87,10 @@ AppColors getAppColors(
             "white": Colors.black,
             "black": Colors.white,
             "textLight": appStateSettings["increaseTextContrast"]
-                ? Colors.white.withOpacity(0.65)
+                ? Colors.white.withOpacity(0.8)
                 : appStateSettings["materialYou"]
-                    ? Colors.white.withOpacity(0.25)
-                    : Color(0xFF494949),
+                    ? Colors.white.withOpacity(0.55) // the account book's pages write labels and dates in it: 4.5:1 at least
+                    : Color(0xFF8F8F8F),
             "lightDarkAccent": appStateSettings["materialYou"]
                 ? darkenPastel(accentColor, amount: 0.83)
                 : Color(0xFF161616),
