@@ -334,14 +334,14 @@ class ColorIcon extends StatelessWidget {
                     amountLight: 0.5, amountDark: 0.4, inverse: true),
                 width: 3,
               ),
-              borderRadius: BorderRadiusDirectional.all(Radius.circular(500)),
+              borderRadius: BorderRadiusDirectional.all(Radius.circular(0)),
             )
           : BoxDecoration(
               border: Border.all(
                 color: Colors.transparent,
                 width: 0,
               ),
-              borderRadius: BorderRadiusDirectional.all(Radius.circular(500)),
+              borderRadius: BorderRadiusDirectional.all(Radius.circular(0)),
             ),
       child: Tappable(
         color: color,
@@ -525,7 +525,7 @@ class _ColorIconCustomState extends State<ColorIconCustom> {
                     width: 3,
                   ),
                   borderRadius:
-                      BorderRadiusDirectional.all(Radius.circular(500)),
+                      BorderRadiusDirectional.all(Radius.circular(0)),
                 )
               : BoxDecoration(
                   border: GradientBoxBorder(
@@ -538,7 +538,7 @@ class _ColorIconCustomState extends State<ColorIconCustom> {
                     ]),
                     width: 3,
                   ),
-                  borderRadius: BorderRadiusDirectional.circular(500),
+                  borderRadius: BorderRadiusDirectional.circular(0),
                 ),
           child: Tappable(
             color: Colors.transparent,

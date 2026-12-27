@@ -317,7 +317,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                   .secondaryContainer
                   .withOpacity(0.7),
               borderRadius: BorderRadiusDirectional.all(
-                  Radius.circular(getPlatform() == PlatformOS.isIOS ? 10 : 15)),
+                  Radius.circular(0)),
             ),
             child: Column(
               children: [

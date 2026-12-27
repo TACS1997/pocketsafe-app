@@ -36,7 +36,7 @@ class WalletEntry extends StatelessWidget {
     return Container(
       padding: const EdgeInsetsDirectional.only(start: 6, end: 6),
       decoration: BoxDecoration(
-        borderRadius: BorderRadiusDirectional.circular(15),
+        borderRadius: BorderRadiusDirectional.circular(0),
         boxShadow: boxShadowCheck(boxShadowGeneral(context)),
       ),
       child: OpenContainerNavigation(
@@ -49,7 +49,7 @@ class WalletEntry extends StatelessWidget {
             borderRadius: 14,
             child: AnimatedContainer(
               decoration: BoxDecoration(
-                borderRadius: BorderRadiusDirectional.circular(15),
+                borderRadius: BorderRadiusDirectional.circular(0),
                 border: Border.all(
                   width: 2,
                   color: selected
@@ -72,7 +72,7 @@ class WalletEntry extends StatelessWidget {
                       top: -5,
                       child: Container(
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadiusDirectional.circular(100),
+                          borderRadius: BorderRadiusDirectional.circular(0),
                           color: HexColor(walletWithDetails.wallet.colour,
                                   defaultColor:
                                       Theme.of(context).colorScheme.primary)
@@ -206,7 +206,7 @@ class WalletEntryRow extends StatelessWidget {
                               ? Container(
                                   decoration: BoxDecoration(
                                     borderRadius:
-                                        BorderRadiusDirectional.circular(100),
+                                        BorderRadiusDirectional.circular(0),
                                     color: HexColor(
                                       walletWithDetails.wallet.colour,
                                       defaultColor:
@@ -221,7 +221,7 @@ class WalletEntryRow extends StatelessWidget {
                                   child: Container(
                                     decoration: BoxDecoration(
                                       borderRadius:
-                                          BorderRadiusDirectional.circular(100),
+                                          BorderRadiusDirectional.circular(0),
                                       border: Border.all(
                                         width: 2,
                                         color: HexColor(

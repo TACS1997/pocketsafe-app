@@ -296,7 +296,7 @@ class EditRowEntry extends StatelessWidget {
     //                 amount: 0.3),
     //             width: 2,
     //           ),
-    //           borderRadius: BorderRadiusDirectional.circular(15),
+    //           borderRadius: BorderRadiusDirectional.circular(0),
     //         ),
     //         child: IntrinsicHeight(
     //           child: Row(
@@ -454,7 +454,7 @@ class DismissibleEditRowEntry extends StatelessWidget {
             opacity: value ? 0 : 1,
             child: Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadiusDirectional.circular(borderRadius),
+                borderRadius: BorderRadiusDirectional.circular(0),
                 color: Colors.red[700],
               ),
               padding: EdgeInsetsDirectional.symmetric(horizontal: 15),
@@ -472,7 +472,7 @@ class DismissibleEditRowEntry extends StatelessWidget {
             opacity: value ? 0 : 1,
             child: Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadiusDirectional.circular(borderRadius),
+                borderRadius: BorderRadiusDirectional.circular(0),
                 color: Colors.red[700],
               ),
               padding: EdgeInsetsDirectional.symmetric(horizontal: 15),
@@ -505,7 +505,7 @@ class DismissibleEditRowEntry extends StatelessWidget {
         );
         if (boxShadow.length == 0) {
           return ClipRRect(
-            borderRadius: BorderRadiusDirectional.circular(borderRadius),
+            borderRadius: BorderRadiusDirectional.circular(0),
             child: child,
           );
         } else {

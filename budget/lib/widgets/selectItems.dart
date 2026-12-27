@@ -85,12 +85,8 @@ class _SelectItemsState extends State<SelectItems> {
               customBorderRadius: widget.highlightSelected == false
                   ? null
                   : BorderRadius.vertical(
-                      top: Radius.circular(
-                        isBeforeSelected ? 0 : borderRadius,
-                      ),
-                      bottom: Radius.circular(
-                        isAfterSelected ? 0 : borderRadius,
-                      ),
+                      top: Radius.circular(0),
+                      bottom: Radius.circular(0),
                     ),
               onLongPress: widget.onLongPress != null
                   ? () => widget.onLongPress!(item)

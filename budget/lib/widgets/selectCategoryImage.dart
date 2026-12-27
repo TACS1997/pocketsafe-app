@@ -400,14 +400,14 @@ class ImageIcon extends StatelessWidget {
                 color: Theme.of(context).colorScheme.primary.withOpacity(0.8),
                 width: 2,
               ),
-              borderRadius: BorderRadiusDirectional.all(Radius.circular(500)),
+              borderRadius: BorderRadiusDirectional.all(Radius.circular(0)),
             )
           : BoxDecoration(
               border: Border.all(
                 color: color,
                 width: 0,
               ),
-              borderRadius: BorderRadiusDirectional.all(Radius.circular(500)),
+              borderRadius: BorderRadiusDirectional.all(Radius.circular(0)),
             ),
       child: Tappable(
         color: color,

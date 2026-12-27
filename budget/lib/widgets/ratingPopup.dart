@@ -78,8 +78,7 @@ class _RatingPopupState extends State<RatingPopup> {
           ),
           SizedBox(height: 15),
           ClipRRect(
-            borderRadius: BorderRadiusDirectional.circular(
-                getPlatform() == PlatformOS.isIOS ? 8 : 15),
+            borderRadius: BorderRadiusDirectional.circular(0),
             child: Column(
               children: [
                 TextInput(

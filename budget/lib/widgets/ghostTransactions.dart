@@ -53,7 +53,7 @@ class GhostTransactions extends StatelessWidget {
                 Container(
                   decoration: BoxDecoration(
                     borderRadius:
-                        BorderRadiusDirectional.all(Radius.circular(5)),
+                        BorderRadiusDirectional.all(Radius.circular(0)),
                     color: color,
                   ),
                   height: 20,
@@ -62,7 +62,7 @@ class GhostTransactions extends StatelessWidget {
                 Container(
                   decoration: BoxDecoration(
                     borderRadius:
-                        BorderRadiusDirectional.all(Radius.circular(5)),
+                        BorderRadiusDirectional.all(Radius.circular(0)),
                     color: color,
                   ),
                   height: 20,
@@ -78,7 +78,7 @@ class GhostTransactions extends StatelessWidget {
                   child: Container(
                     decoration: BoxDecoration(
                       borderRadius:
-                          BorderRadiusDirectional.all(Radius.circular(10)),
+                          BorderRadiusDirectional.all(Radius.circular(0)),
                       color: color,
                     ),
                     height: 51,

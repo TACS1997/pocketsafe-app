@@ -1188,7 +1188,7 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
                     .withOpacity(0.7),
                 width: 2,
               ),
-              borderRadius: BorderRadiusDirectional.all(Radius.circular(12)),
+              borderRadius: BorderRadiusDirectional.all(Radius.circular(0)),
             ),
             padding: const EdgeInsetsDirectional.symmetric(
                 horizontal: 12, vertical: 8),

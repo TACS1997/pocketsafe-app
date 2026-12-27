@@ -603,7 +603,7 @@ class ThinProgress extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             ClipRRect(
-              borderRadius: BorderRadiusDirectional.circular(100),
+              borderRadius: BorderRadiusDirectional.circular(0),
               child: Stack(
                 children: [
                   Container(
@@ -614,7 +614,7 @@ class ThinProgress extends StatelessWidget {
                     duration: Duration(milliseconds: 1000),
                     curve: Curves.easeInOutCubicEmphasized,
                     child: ClipRRect(
-                      borderRadius: BorderRadiusDirectional.circular(100),
+                      borderRadius: BorderRadiusDirectional.circular(0),
                       child: Container(
                         color: color,
                         height: 5,
@@ -634,7 +634,7 @@ class ThinProgress extends StatelessWidget {
                   width: 4,
                   decoration: BoxDecoration(
                     color: color,
-                    borderRadius: BorderRadiusDirectional.circular(100),
+                    borderRadius: BorderRadiusDirectional.circular(0),
                   ),
                 ),
               ),

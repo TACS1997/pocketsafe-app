@@ -100,8 +100,7 @@ class _IncomeExpenseTabSelectorState extends State<IncomeExpenseTabSelector>
   Widget build(BuildContext context) {
     Widget tabSelector = ClipRRect(
       borderRadius: widget.hasBorderRadius
-          ? BorderRadiusDirectional.circular(
-              getPlatform() == PlatformOS.isIOS ? 10 : 15)
+          ? BorderRadiusDirectional.circular(0)
           : BorderRadiusDirectional.zero,
       child: Material(
         color: widget.unselectedColor == null
@@ -284,7 +283,7 @@ class _IncomeExpenseButtonSelectorState
         children: [
           Expanded(
             child: ClipRRect(
-              borderRadius: BorderRadiusDirectional.circular(borderRadius),
+              borderRadius: BorderRadiusDirectional.circular(0),
               child: Tappable(
                 onTap: () {
                   if (selectedIncome == false) {
@@ -316,7 +315,7 @@ class _IncomeExpenseButtonSelectorState
           SizedBox(width: 13),
           Expanded(
             child: ClipRRect(
-              borderRadius: BorderRadiusDirectional.circular(borderRadius),
+              borderRadius: BorderRadiusDirectional.circular(0),
               child: Tappable(
                 onTap: () {
                   if (selectedIncome == true) {

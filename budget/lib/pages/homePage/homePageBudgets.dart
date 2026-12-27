@@ -1,6 +1,7 @@
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/pocketsafe/livro.dart';
 import 'package:budget/pages/addBudgetPage.dart';
 import 'package:budget/pages/editBudgetPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -53,6 +54,15 @@ class _HomePageBudgetsState extends State<HomePageBudgets> {
                 icon: Icons.format_list_bulleted_add,
               );
             }
+            // PocketSafe Livro: one under the other, as lines of the book
+            if (!getIsFullScreen(context))
+              return LivroZone(title: "budgets".tr(), children: [
+                for (final b in snapshot.data!)
+                  LivroBudget(
+                    budget: b,
+                    edit: () => openBottomSheet(context, EditHomePagePinnedBudgetsPopup(showBudgetsTotalLabelSetting: false), useCustomController: true),
+                  ),
+              ]);
             // if (snapshot.data!.length == 1) {
             //   return Padding(
             //     padding: const EdgeInsetsDirectional.only(
@@ -197,7 +207,7 @@ class EditHomePagePinnedBudgetsPopup extends StatelessWidget {
               children: [
                 if (showBudgetsTotalLabelSetting)
                   ClipRRect(
-                    borderRadius: BorderRadiusDirectional.circular(15),
+                    borderRadius: BorderRadiusDirectional.circular(0),
                     child: TotalSpentToggle(),
                   ),
                 if (allBudgets.length <= 0)

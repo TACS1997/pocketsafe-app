@@ -149,7 +149,7 @@ class _SelectChipsState<T> extends State<SelectChips<T>> {
                       height: 26,
                       decoration: BoxDecoration(
                         shape: widget.allowMultipleSelected ? BoxShape.rectangle : BoxShape.circle,
-                        borderRadius: widget.allowMultipleSelected ? BorderRadius.circular(8) : null,
+                        borderRadius: widget.allowMultipleSelected ? BorderRadius.circular(0) : null,
                         color: widget.getSelected(item) ? optionColor(item) : Colors.transparent,
                         border: Border.all(color: optionColor(item), width: 2.5),
                       ),

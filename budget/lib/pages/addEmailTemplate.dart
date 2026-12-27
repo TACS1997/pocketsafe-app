@@ -176,7 +176,7 @@ class _AddEmailTemplateState extends State<AddEmailTemplate> {
           SizedBox(height: 15),
           Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadiusDirectional.all(Radius.circular(15)),
+              borderRadius: BorderRadiusDirectional.all(Radius.circular(0)),
               color: getColor(context, "lightDarkAccentHeavy"),
             ),
             child: Padding(
@@ -233,7 +233,7 @@ class _AddEmailTemplateState extends State<AddEmailTemplate> {
           SizedBox(height: 15),
           Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadiusDirectional.all(Radius.circular(15)),
+              borderRadius: BorderRadiusDirectional.all(Radius.circular(0)),
               color: getColor(context, "lightDarkAccentHeavy"),
             ),
             child: Padding(
@@ -307,7 +307,7 @@ class _AddEmailTemplateState extends State<AddEmailTemplate> {
           SizedBox(height: 15),
           Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadiusDirectional.all(Radius.circular(15)),
+              borderRadius: BorderRadiusDirectional.all(Radius.circular(0)),
               color: getColor(context, "lightDarkAccentHeavy"),
             ),
             child: Padding(
@@ -660,7 +660,7 @@ class _AddEmailTemplateState extends State<AddEmailTemplate> {
                     padding: EdgeInsetsDirectional.symmetric(
                         horizontal: 18, vertical: 15),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadiusDirectional.circular(15),
+                      borderRadius: BorderRadiusDirectional.circular(0),
                       color: getColor(context, "lightDarkAccentHeavy"),
                     ),
                     child: Column(

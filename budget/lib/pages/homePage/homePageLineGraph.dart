@@ -51,7 +51,7 @@ class HomePageLineGraph extends StatelessWidget {
         child: Container(
           margin: EdgeInsetsDirectional.symmetric(horizontal: 13),
           decoration: BoxDecoration(
-            borderRadius: BorderRadiusDirectional.all(Radius.circular(15)),
+            borderRadius: BorderRadiusDirectional.all(Radius.circular(0)),
             color: psCardBg(context),
             boxShadow: boxShadowCheck(boxShadowGeneral(context)),
           ),

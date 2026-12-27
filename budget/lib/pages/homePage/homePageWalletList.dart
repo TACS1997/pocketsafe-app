@@ -28,10 +28,10 @@ class HomePageWalletList extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             boxShadow: boxShadowCheck(boxShadowGeneral(context)),
-            borderRadius: BorderRadiusDirectional.circular(borderRadius),
+            borderRadius: BorderRadiusDirectional.circular(0),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadiusDirectional.circular(borderRadius),
+            borderRadius: BorderRadiusDirectional.circular(0),
             child: Tappable(
               color: psCardBg(context),
               borderRadius: borderRadius,

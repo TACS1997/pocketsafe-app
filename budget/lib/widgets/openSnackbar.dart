@@ -9,7 +9,7 @@ openSnackbar(SnackbarMessage message, {bool postIfQueue = true}) {
   //       margin: EdgeInsetsDirectional.only(bottom: 14, start: 20, end: 90),
   //       padding: EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 12),
   //       shape: RoundedRectangleBorder(
-  //         borderRadius: BorderRadiusDirectional.circular(15),
+  //         borderRadius: BorderRadiusDirectional.circular(0),
   //       ),
   //       elevation: 5,
   //       content: TextFont(

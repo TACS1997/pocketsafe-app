@@ -73,7 +73,7 @@ class TappableTextEntry extends StatelessWidget {
             start: padding.start - 1,
             child: Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadiusDirectional.circular(5),
+                borderRadius: BorderRadiusDirectional.circular(0),
                 color: (appStateSettings["materialYou"]
                     ? dynamicPastel(context,
                         Theme.of(context).colorScheme.secondaryContainer,

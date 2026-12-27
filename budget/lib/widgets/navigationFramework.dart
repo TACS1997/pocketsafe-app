@@ -155,12 +155,10 @@ class PageNavigationFrameworkSafeArea extends StatelessWidget {
                 child: ClipRRect(
                     borderRadius: BorderRadius.horizontal(
                       right: hasRightSafeArea
-                          ? Radius.circular(
-                              getPlatform() == PlatformOS.isIOS ? 10 : 20)
+                          ? Radius.circular(0)
                           : Radius.circular(0),
                       left: hasLeftSafeArea
-                          ? Radius.circular(
-                              getPlatform() == PlatformOS.isIOS ? 10 : 20)
+                          ? Radius.circular(0)
                           : Radius.circular(0),
                     ),
                     child: child),
@@ -321,7 +319,7 @@ GlobalKey<GlobalLoadingIndeterminateState> loadingIndeterminateKey =
 GlobalKey<GlobalSnackbarState> snackbarKey = GlobalKey();
 GlobalKey<RenderHomePageWidgetsState> renderHomePageWidgetsKey = GlobalKey();
 
-late bool entireAppLoaded;
+bool entireAppLoaded = false;
 bool runningCloudFunctions = false;
 bool errorSigningInDuringCloud = false;
 Future<bool> runAllCloudFunctions(BuildContext context,

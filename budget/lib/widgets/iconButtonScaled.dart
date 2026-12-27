@@ -23,7 +23,7 @@ class IconButtonScaled extends StatelessWidget {
     Widget widget = Transform.scale(
       scale: scale,
       child: ClipRRect(
-        borderRadius: BorderRadiusDirectional.circular(100),
+        borderRadius: BorderRadiusDirectional.circular(0),
         child: Tappable(
           color: Colors.transparent,
           child: Padding(

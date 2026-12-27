@@ -1,3 +1,4 @@
+import 'dart:math' show min, max;
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/currencyFunctions.dart';
@@ -116,12 +117,9 @@ class _LineChartState extends State<_LineChart> with WidgetsBindingObserver {
                         .withOpacity(0.4),
                   ),
                 ]),
-          HorizontalLine(
-            y: 0,
-            color: dynamicPastel(context, widget.color, amount: 0.3)
-                .withOpacity(0.4),
-          ),
-          ...(widget.horizontalLineAt == null
+          ...(widget.horizontalLineAt == null ||
+                  widget.horizontalLineAt! > widget.maxPair.y ||
+                  widget.horizontalLineAt! < widget.minPair.y
               ? []
               : [
                   HorizontalLine(
@@ -521,6 +519,17 @@ class _LineChartState extends State<_LineChart> with WidgetsBindingObserver {
   }
 }
 
+/// The lowest and highest value the graph shows: the data and a little air. [line] (a budget's limit) counts when it is
+/// near; far away it would squash everything else flat.
+(double, double) fitScale(List<double> values, {double? line}) {
+  if (values.isEmpty) return (0, 1);
+  double low = values.reduce(min), high = values.reduce(max);
+  if (line != null && line.isFinite && line > high && line - high <= max(high - low, 1)) high = line;
+  final air = high - low < 0.01 ? max(high.abs() * 0.05, 1.0) : (high - low) * 0.08;
+  // zero stays the edge when nothing crosses it
+  return (low >= 0 && low - air < 0 ? 0 : low - air, low < 0 && high <= 0 && high + air > 0 ? 0 : high + air);
+}
+
 class Pair {
   Pair(this.x, this.y, {this.dateTime});
 
@@ -679,10 +688,10 @@ class LineChartWrapper extends StatelessWidget {
   Widget build(BuildContext context) {
     Pair maxPair = getMaxPoint(points);
     Pair minPair = getMinPoint(points);
-    if (maxPair.y == minPair.y) {
-      // minPair.y = minPair.y - 1;
-      maxPair.y = maxPair.y + 1;
-    }
+    // PocketSafe: the scale follows what the lines do, instead of always starting at zero
+    final (low, high) = fitScale([for (final line in filterPointsList(points)) for (final p in line) p.y], line: keepHorizontalLineInView ? horizontalLineAt : null);
+    minPair.y = low;
+    maxPair.y = high;
     if (maxPair.x == minPair.x) {
       // minPair.y = minPair.y - 1;
       // maxPair.x = maxPair.x + 1;

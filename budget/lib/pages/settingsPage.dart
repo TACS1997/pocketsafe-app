@@ -175,6 +175,21 @@ class MorePages extends StatelessWidget {
                 ),
               ],
             ),
+          if (getPlatform() == PlatformOS.isAndroid && psOn("bankSync"))
+            Row(
+              children: [
+                Expanded(
+                  child: SettingsContainerOpenPage(
+                    openPage: BankPage(),
+                    title: "ps-bank-title".tr(),
+                    description: "ps-bank-short".tr(),
+                    icon: Icons.account_balance_rounded,
+                    isOutlined: true,
+                    isWideOutlined: true,
+                  ),
+                ),
+              ],
+            ),
           if (hasSideNavigation == false)
             Row(
               children: [
@@ -1176,7 +1191,7 @@ class IncreaseTextContrastSetting extends StatelessWidget {
           : Icons.exposure_rounded,
       descriptionColor: appStateSettings["increaseTextContrast"]
           ? getColor(context, "black").withOpacity(0.84)
-          : Theme.of(context).colorScheme.secondary.withOpacity(0.45),
+          : getColor(context, "textLight"),
     );
   }
 }
@@ -1223,6 +1238,7 @@ void openFontPicker(BuildContext context) {
         itemsAreFonts: true,
         items: [
           // These values match that of pubspec font family
+          "IBMPlexSans",
           "DMSans",
           "Metropolis",
           // SF Pro removed - users on iOS can just select Platform font
@@ -1244,8 +1260,10 @@ void openFontPicker(BuildContext context) {
 }
 
 String fontNameDisplayFilter(String value) {
-  if (value == "DMSans") {
-    return "DM Sans (" + "default".tr() + ")";
+  if (value == "IBMPlexSans") {
+    return "IBM Plex (" + "default".tr() + ")";
+  } else if (value == "DMSans") {
+    return "DM Sans";
   } else if (value == "(Platform)") {
     return "platform".tr().capitalizeFirst;
   } else if (value == "RobotoCondensed") {

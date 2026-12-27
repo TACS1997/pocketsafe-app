@@ -634,7 +634,7 @@ class SelectedCategoryHorizontalExtraButton extends StatelessWidget {
                         width: 3,
                       ),
                       borderRadius:
-                          BorderRadiusDirectional.all(Radius.circular(18)),
+                          BorderRadiusDirectional.all(Radius.circular(0)),
                     )
                   : BoxDecoration(
                       border: Border.all(
@@ -642,7 +642,7 @@ class SelectedCategoryHorizontalExtraButton extends StatelessWidget {
                         width: 0,
                       ),
                       borderRadius:
-                          BorderRadiusDirectional.all(Radius.circular(15)),
+                          BorderRadiusDirectional.all(Radius.circular(0)),
                     ),
               width: 70,
               height: 70,

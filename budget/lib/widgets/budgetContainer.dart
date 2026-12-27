@@ -86,7 +86,7 @@ class BudgetContainer extends StatelessWidget {
             // height: height,
             child: ClipRRect(
               clipBehavior: Clip.antiAlias,
-              borderRadius: BorderRadiusDirectional.circular(15),
+              borderRadius: BorderRadiusDirectional.circular(0),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -751,7 +751,7 @@ class BudgetProgress extends StatelessWidget {
             key: ValueKey(1),
             padding: padding,
             child: ClipRRect(
-              borderRadius: BorderRadiusDirectional.circular(50),
+              borderRadius: BorderRadiusDirectional.circular(0),
               child: Container(
                 height: large ? 24.2 : 19.2,
                 child: Stack(
@@ -760,7 +760,7 @@ class BudgetProgress extends StatelessWidget {
                   children: [
                     Container(
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadiusDirectional.circular(50),
+                        borderRadius: BorderRadiusDirectional.circular(0),
                         color: backgroundColor ??
                             (appStateSettings["materialYou"]
                                 ? large
@@ -794,13 +794,13 @@ class BudgetProgress extends StatelessWidget {
                                     : 0.15,
                         child: ClipRRect(
                           borderRadius: directionalityReverse(context) == -1
-                              ? BorderRadiusDirectional.circular(50)
+                              ? BorderRadiusDirectional.circular(0)
                               : (percent < 50
                                   ? BorderRadiusDirectional.only(
-                                      topEnd: Radius.circular(50),
-                                      bottomEnd: Radius.circular(50),
+                                      topEnd: Radius.circular(0),
+                                      bottomEnd: Radius.circular(0),
                                     )
-                                  : BorderRadiusDirectional.circular(50)),
+                                  : BorderRadiusDirectional.circular(0)),
                           child: Container(
                             child: AnimatedProgress(
                               percent: percent + ghostPercent,
@@ -814,13 +814,13 @@ class BudgetProgress extends StatelessWidget {
                       ),
                     ClipRRect(
                       borderRadius: directionalityReverse(context) == -1
-                          ? BorderRadiusDirectional.circular(50)
+                          ? BorderRadiusDirectional.circular(0)
                           : (percent < 50
                               ? BorderRadiusDirectional.only(
-                                  topEnd: Radius.circular(50),
-                                  bottomEnd: Radius.circular(50),
+                                  topEnd: Radius.circular(0),
+                                  bottomEnd: Radius.circular(0),
                                 )
-                              : BorderRadiusDirectional.circular(50)),
+                              : BorderRadiusDirectional.circular(0)),
                       child: Container(
                         child: AnimatedProgress(
                           percent: percent,
@@ -945,7 +945,7 @@ class _AnimatedProgressState extends State<AnimatedProgress> {
                       : 0,
                   child: Container(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadiusDirectional.circular(20),
+                      borderRadius: BorderRadiusDirectional.circular(0),
                       color: dynamicPastel(context, widget.color,
                               amountDark: 0.1, amountLight: 0.3)
                           .withOpacity(0.8),
@@ -1070,7 +1070,7 @@ class _TodayIndicatorState extends State<TodayIndicator> {
                     child: SlideFadeTransition(
                       child: Container(
                         decoration: BoxDecoration(
-                            borderRadius: BorderRadiusDirectional.circular(6),
+                            borderRadius: BorderRadiusDirectional.circular(0),
                             color:
                                 Theme.of(context).brightness == Brightness.light
                                     ? Color(0xFF1F1F1F)
@@ -1102,7 +1102,7 @@ class _TodayIndicatorState extends State<TodayIndicator> {
                     height: widget.large ? 27 : 22,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadiusDirectional.vertical(
-                          bottom: Radius.circular(5)),
+                          bottom: Radius.circular(0)),
                       color: getColor(context, "black").withOpacity(0.4),
                     ),
                   ),
@@ -1122,7 +1122,7 @@ class _TodayIndicatorState extends State<TodayIndicator> {
               height: widget.large ? 27 : 22,
               decoration: BoxDecoration(
                 borderRadius: BorderRadiusDirectional.vertical(
-                    bottom: Radius.circular(5)),
+                    bottom: Radius.circular(0)),
                 color: getColor(context, "black").withOpacity(0.4),
               ),
             ),
@@ -1461,7 +1461,7 @@ class HorizontalBarChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadiusDirectional.circular(90),
+      borderRadius: BorderRadiusDirectional.circular(0),
       child: SizedBox(
         height: 20,
         child: Row(

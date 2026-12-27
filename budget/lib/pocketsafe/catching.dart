@@ -55,13 +55,12 @@ void applyPocketSafeDefaults() {
   }
 }
 
-/// Diagnostics build only (--dart-define=PS_FRAMELOG=true): logs slow frames to logcat as "PSFRAME".
+/// Diagnostics build only (--dart-define=PS_FRAMELOG=true): logs every frame to logcat as "PSFRAME".
 void logSlowFrames() {
   if (!const bool.fromEnvironment("PS_FRAMELOG")) return;
   SchedulerBinding.instance.addTimingsCallback((timings) {
     for (final t in timings) {
-      if (t.totalSpan.inMilliseconds > 8 /* 120 Hz frame budget */)
-        print("PSFRAME total=${t.totalSpan.inMilliseconds} build=${t.buildDuration.inMilliseconds} raster=${t.rasterDuration.inMilliseconds}");
+      print("PSFRAME total=${t.totalSpan.inMilliseconds} build=${t.buildDuration.inMilliseconds} raster=${t.rasterDuration.inMilliseconds}");
     }
   });
 }

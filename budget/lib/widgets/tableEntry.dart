@@ -19,7 +19,7 @@ class TableEntry extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       padding: padding,
       child: ClipRRect(
-        borderRadius: BorderRadiusDirectional.circular(10),
+        borderRadius: BorderRadiusDirectional.circular(0),
         child: Table(
           defaultColumnWidth: IntrinsicColumnWidth(),
           defaultVerticalAlignment: TableCellVerticalAlignment.middle,

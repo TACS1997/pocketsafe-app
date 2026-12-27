@@ -1470,7 +1470,7 @@ class LoadingShimmerDriveFiles extends StatelessWidget {
                               Container(
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadiusDirectional.all(
-                                      Radius.circular(5)),
+                                      Radius.circular(0)),
                                   color: Colors.white,
                                 ),
                                 height: 20,
@@ -1480,7 +1480,7 @@ class LoadingShimmerDriveFiles extends StatelessWidget {
                               Container(
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadiusDirectional.all(
-                                      Radius.circular(5)),
+                                      Radius.circular(0)),
                                   color: Colors.white,
                                 ),
                                 height: 14,

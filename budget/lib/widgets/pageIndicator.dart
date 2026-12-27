@@ -43,7 +43,7 @@ class PageIndicator extends StatelessWidget {
                         margin: EdgeInsetsDirectional.symmetric(horizontal: 3),
                         decoration: BoxDecoration(
                           color: color,
-                          borderRadius: BorderRadiusDirectional.circular(10),
+                          borderRadius: BorderRadiusDirectional.circular(0),
                         ),
                       ),
                     ),

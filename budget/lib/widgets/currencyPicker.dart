@@ -299,8 +299,7 @@ class CurrencyItem extends StatelessWidget {
                     : getColor(context, "lightDarkAccent")),
         child: AnimatedContainer(
           decoration: BoxDecoration(
-            borderRadius: BorderRadiusDirectional.circular(
-                getPlatform() == PlatformOS.isIOS ? 10 : 15),
+            borderRadius: BorderRadiusDirectional.circular(0),
             border: Border.all(
               width: appStateSettings["materialYou"] ? 2 : 0,
               color: appStateSettings["materialYou"] == true && selected

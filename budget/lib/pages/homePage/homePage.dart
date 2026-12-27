@@ -10,9 +10,9 @@ import 'package:budget/pages/homePage/homePageLineGraph.dart';
 import 'package:budget/pages/homePage/homePageNetWorth.dart';
 import 'package:budget/pages/homePage/homePageObjectives.dart';
 import 'package:budget/pages/homePage/homePagePieChart.dart';
-import 'package:budget/pages/homePage/homePageWalletList.dart';
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/widgets/slidingSelectorIncomeExpense.dart';
 import 'package:budget/pages/homePage/homePageWalletSwitcher.dart';
-import 'package:budget/pages/homePage/homeTransactions.dart';
 import 'package:budget/pages/homePage/homePageUsername.dart';
 import 'package:budget/pages/homePage/homePageBudgets.dart';
 import 'package:budget/pages/homePage/homePageUpcomingTransactions.dart';
@@ -38,7 +38,6 @@ import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:budget/widgets/scrollbarWrap.dart';
-import 'package:budget/widgets/slidingSelectorIncomeExpense.dart';
 import 'package:budget/widgets/linearGradientFadedEdges.dart';
 import 'package:budget/widgets/pullDownToRefreshSync.dart';
 import 'package:budget/widgets/util/rightSideClipper.dart';
@@ -76,11 +75,18 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
             : Curves.elasticOut);
   }
 
+  void _choose(HomePageWidgetDisplay which) async {
+    await openBottomSheet(context, EditHomePagePinnedWalletsPopup(homePageWidgetDisplay: which), useCustomController: true);
+    homePageStateKey.currentState?.refreshState();
+  }
+
   bool showElevation = false;
   late ScrollController _scrollController;
   late AnimationController _animationControllerHeader;
   late AnimationController _animationControllerHeader2;
   int selectedSlidingSelector = 1;
+  final _listTop = GlobalKey();
+  bool listSwitched = false;
 
   void initState() {
     super.initState();
@@ -128,6 +134,7 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
     bool showUsername = appStateSettings["username"] != "";
     bool showGreeting = appStateSettings["enableGreetingMessage"] == true;
     Widget slidingSelector = GestureDetector(
+      key: _listTop,
       onLongPress: () async {
         HapticFeedback.heavyImpact();
         await openBottomSheet(
@@ -143,8 +150,10 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
               ? null
               : ["all", "outgoing", "incoming"],
           useHorizontalPaddingConstrained: false,
+          scrollToTop: false, // done below, once the new list is read
           onSelected: (index) {
             setState(() {
+              listSwitched = true;
               selectedSlidingSelector = index;
             });
           }),
@@ -158,8 +167,7 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                 children: [
                   slidingSelector,
                   SizedBox(height: 8),
-                  HomeTransactions(
-                      selectedSlidingSelector: selectedSlidingSelector),
+                  LivroMovements(show: selectedSlidingSelector, onChanged: () => scrollToTopOfPage(_listTop.currentContext, gap: MediaQuery.paddingOf(context).top)),
                   SizedBox(height: 7),
                   Center(
                     child: ViewAllTransactionsButton(),
@@ -185,7 +193,7 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
           ? HomePageWalletSwitcher()
           : null,
       "walletsList": isHomeScreenSectionEnabled(context, "showWalletList")
-          ? HomePageWalletList()
+          ? LivroAccounts(edit: () => _choose(HomePageWidgetDisplay.WalletList))
           : null,
       "budgets": isHomeScreenSectionEnabled(context, "showPinnedBudgets")
           ? HomePageBudgets()
@@ -279,11 +287,7 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                       children: [
                         useSmallBanner
                             ? Expanded(
-                                child: HomePageWelcomeBannerSmall(
-                                  showUsername: showUsername,
-                                  showGreeting: showGreeting,
-                                  username: appStateSettings["username"] ?? "",
-                                ),
+                                child: LivroTitle(),
                               )
                             : SizedBox.shrink(),
                         if (appStateSettings["psBillSplitterOnHome"] == true)
@@ -365,13 +369,16 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                               ),
                             ),
                           )
-                        : SizedBox(height: 5),
+                        : LivroTopRule(),
                     // Not full screen
                     if (enableDoubleColumn(context) != true) ...[
                       KeepAliveClientMixin(child: HomePageRatingBox()),
                       for (String sectionKey
                           in appStateSettings["homePageOrder"])
                         homePageSections[sectionKey] ?? SizedBox.shrink(),
+                      // PocketSafe: room below, so a short list at the end of the page can still sit at the top of it
+                      if (listSwitched && areAllDisabledAfterTransactionsList(homePageSections))
+                        SizedBox(height: MediaQuery.sizeOf(context).height * 0.6),
                     ],
                     // Full screen top section
                     if (enableDoubleColumn(context) == true) ...[
@@ -512,7 +519,7 @@ class _HomePageRatingBoxState extends State<HomePageRatingBox> {
                 margin: EdgeInsetsDirectional.symmetric(horizontal: 13),
                 decoration: BoxDecoration(
                   borderRadius:
-                      BorderRadiusDirectional.all(Radius.circular(15)),
+                      BorderRadiusDirectional.all(Radius.circular(0)),
                   color: getColor(context, "lightDarkAccentHeavyLight"),
                   boxShadow: boxShadowCheck(boxShadowGeneral(context)),
                 ),

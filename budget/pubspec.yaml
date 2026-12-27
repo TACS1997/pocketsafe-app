@@ -15,7 +15,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # In iOS, build-name is used as CFBundleShortVersionString while build-number used as CFBundleVersion.
 # Read more about iOS versioning at
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
-version: 0.30.0+65
+version: 0.33.0+68
 
 environment:
   sdk: ">= 3.0.0"
@@ -202,6 +202,17 @@ flutter:
       fonts:
         - asset: assets/fonts/Inconsolata-Regular.ttf
         - asset: assets/fonts/Inconsolata-Bold.ttf
+          weight: 700
+    # the account book look (SIL OFL)
+    - family: IBMPlexSans
+      fonts:
+        - asset: assets/fonts/IBMPlexSans-Regular.ttf
+        - asset: assets/fonts/IBMPlexSans-SemiBold.ttf
+          weight: 700
+    - family: IBMPlexMono
+      fonts:
+        - asset: assets/fonts/IBMPlexMono-Regular.ttf
+        - asset: assets/fonts/IBMPlexMono-SemiBold.ttf
           weight: 700
     - family: Icons
       fonts:

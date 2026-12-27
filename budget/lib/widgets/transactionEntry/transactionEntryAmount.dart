@@ -1,3 +1,4 @@
+import 'package:budget/pocketsafe/negativeRed.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -9,7 +10,6 @@ import 'package:budget/widgets/textWidgets.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/src/provider.dart';
 
-import 'incomeAmountArrow.dart';
 
 class TransactionEntryAmount extends StatelessWidget {
   const TransactionEntryAmount({
@@ -47,15 +47,7 @@ class TransactionEntryAmount extends StatelessWidget {
                                           TransactionSpecialType.debt) &&
                                   transaction.paid == false)
                               ? SizedBox.shrink()
-                              : IncomeOutcomeArrow(
-                                  isIncome: transaction.income,
-                                  color: getTransactionAmountColor(
-                                    context,
-                                    transaction,
-                                  ),
-                                  width: 15,
-                                  iconSize: 24,
-                                ),
+                              : TextFont(text: transaction.income ? "+" : "−", fontSize: 16, textColor: getTransactionAmountColor(context, transaction)),
                     ),
                     TextFont(
                       text: convertToMoney(
@@ -63,8 +55,7 @@ class TransactionEntryAmount extends StatelessWidget {
                         number,
                         finalNumber: count,
                       ),
-                      fontSize: 19 - (showOtherCurrency ? 1 : 0),
-                      fontWeight: FontWeight.bold,
+                      fontSize: 16 - (showOtherCurrency ? 1 : 0),
                       textColor:
                           getTransactionAmountColor(context, transaction),
                     ),
@@ -123,7 +114,7 @@ Color getTransactionAmountColor(BuildContext context, Transaction transaction) {
               : transaction.paid
                   ? transaction.income == true
                       ? getColor(context, "incomeAmount")
-                      : getColor(context, "expenseAmount")
+                      : psAmountColour(context, -1, getColor(context, "black"))
                   : transaction.skipPaid
                       ? getColor(context, "textLight")
                       : transaction.dateCreated.millisecondsSinceEpoch <=

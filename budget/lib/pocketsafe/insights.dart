@@ -276,9 +276,9 @@ class _HomePageInsightsState extends State<HomePageInsights> {
               d?.forecasts.firstOrNull;
           return Material(
             color: psCardBg(context, key: "home:insights"),
-            borderRadius: BorderRadius.circular(15),
+            borderRadius: BorderRadius.circular(0),
             child: InkWell(
-              borderRadius: BorderRadius.circular(15),
+              borderRadius: BorderRadius.circular(0),
               onTap: () async {
                 await pushRoute(context, InsightsPage());
                 if (mounted) setState(() => future = loadInsights());

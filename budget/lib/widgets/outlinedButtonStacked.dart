@@ -181,12 +181,12 @@ class OutlinedContainer extends StatelessWidget {
         color: filled == true
             ? Theme.of(context).colorScheme.secondary.withOpacity(0.2)
             : Colors.transparent,
-        borderRadius: BorderRadiusDirectional.circular(borderRadiusValue),
+        borderRadius: BorderRadiusDirectional.circular(0),
       ),
       child: clip
           ? ClipRRect(
               borderRadius:
-                  BorderRadiusDirectional.circular(borderRadiusValue - 1),
+                  BorderRadiusDirectional.circular(0),
               child: child,
             )
           : child,

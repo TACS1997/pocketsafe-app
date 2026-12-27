@@ -268,7 +268,7 @@ class _ImportCSVState extends State<ImportCSV> {
                         padding: EdgeInsetsDirectional.symmetric(
                             vertical: 10, horizontal: 15),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadiusDirectional.circular(10),
+                          borderRadius: BorderRadiusDirectional.circular(0),
                           color: containerColor,
                         ),
                         child: CustomDateFormatInput(
@@ -290,7 +290,7 @@ class _ImportCSVState extends State<ImportCSV> {
                           padding: EdgeInsetsDirectional.symmetric(
                               vertical: 10, horizontal: 15),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadiusDirectional.circular(10),
+                            borderRadius: BorderRadiusDirectional.circular(0),
                             color: containerColor,
                           ),
                           child: Row(

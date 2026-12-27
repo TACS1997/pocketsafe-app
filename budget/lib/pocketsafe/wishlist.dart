@@ -243,7 +243,7 @@ class _WarrantyPageState extends State<WarrantyPage> {
             final photo = i["photo"] as String?;
             return ListTile(
               leading: photo != null && File(photo).existsSync()
-                  ? ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.file(File(photo), width: 44, height: 44, fit: BoxFit.cover))
+                  ? ClipRRect(borderRadius: BorderRadius.circular(0), child: Image.file(File(photo), width: 44, height: 44, fit: BoxFit.cover))
                   : Icon(over ? Icons.gpp_bad_rounded : Icons.verified_user_rounded),
               title: Text(i["name"]),
               subtitle: Text((over ? "ps-war-ended" : "ps-war-until").tr(namedArgs: {"date": DateFormat.yMMMd(context.locale.toString()).format(end)}),

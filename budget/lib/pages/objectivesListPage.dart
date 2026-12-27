@@ -760,7 +760,7 @@ class ObjectiveContainer extends StatelessWidget {
         child: Opacity(
           opacity: 0.25,
           child: ClipRRect(
-            borderRadius: BorderRadiusDirectional.circular(borderRadius),
+            borderRadius: BorderRadiusDirectional.circular(0),
             child: ColorFiltered(
               colorFilter: ColorFilter.mode(
                 Colors.grey,

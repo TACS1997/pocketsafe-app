@@ -484,7 +484,7 @@ class _SignInWithGoogleFlyInState extends State<SignInWithGoogleFlyIn> {
                   child: Container(
                     decoration: BoxDecoration(
                       borderRadius:
-                          BorderRadiusDirectional.all(Radius.circular(13)),
+                          BorderRadiusDirectional.all(Radius.circular(0)),
                       color: getColor(context, "lightDarkAccentHeavyLight"),
                       boxShadow: boxShadowCheck(boxShadowSharp(context)),
                     ),

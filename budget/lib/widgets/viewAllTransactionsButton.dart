@@ -71,7 +71,7 @@ class LowKeyButton extends StatelessWidget {
                   textAlign: TextAlign.center,
                   fontSize: 14,
                   textColor:
-                      textColor ?? getColor(context, "black").withOpacity(0.5),
+                      textColor ?? getColor(context, "black").withOpacity(0.75),
                   maxLines: 5,
                 ),
               ),

@@ -1,3 +1,4 @@
+import 'package:budget/pocketsafe/tips.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/main.dart' show pageNavigationFrameworkKey;
 import 'package:budget/widgets/navigationFramework.dart' show navigatorKey;
@@ -15,7 +16,10 @@ class OpenRoutes extends NavigatorObserver {
   }
 
   @override
-  void didPop(Route route, Route? previousRoute) => routes.remove(route);
+  void didPop(Route route, Route? previousRoute) {
+    routes.remove(route);
+    if (routes.length == 1) maybeShowTip();
+  }
 
   @override
   void didRemove(Route route, Route? previousRoute) => routes.remove(route);

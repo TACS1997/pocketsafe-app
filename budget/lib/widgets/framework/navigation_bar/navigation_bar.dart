@@ -653,7 +653,7 @@ class NavigationIndicator extends StatelessWidget {
     this.color,
     this.width = _kIndicatorWidth,
     this.height = _kIndicatorHeight,
-    this.borderRadius = const BorderRadius.all(Radius.circular(16)),
+    this.borderRadius = const BorderRadius.all(Radius.circular(0)),
     this.shape,
   });
 
@@ -683,7 +683,7 @@ class NavigationIndicator extends StatelessWidget {
   /// This is used to create a [RoundedRectangleBorder] shape for the indicator.
   /// This is ignored if [shape] is non-null.
   ///
-  /// Defaults to `BorderRadiusDirectional.circular(16)`.
+  /// Defaults to `BorderRadiusDirectional.circular(0)`.
   final BorderRadius borderRadius;
 
   /// The shape of the indicator.
@@ -1332,7 +1332,7 @@ class _NavigationBarDefaultsM2 extends NavigationBarThemeData {
           height: 80.0,
           elevation: 0.0,
           indicatorShape: const RoundedRectangleBorder(
-              borderRadius: BorderRadiusDirectional.all(Radius.circular(16))),
+              borderRadius: BorderRadiusDirectional.all(Radius.circular(0))),
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         );
 

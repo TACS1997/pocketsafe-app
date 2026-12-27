@@ -754,7 +754,7 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
       : Container(
           width: 42,
           height: 42,
-          decoration: BoxDecoration(color: Theme.of(context).colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(0)),
           child: Icon(Icons.question_mark_rounded, size: 20, color: Theme.of(context).colorScheme.onSecondaryContainer),
         );
 
@@ -1054,7 +1054,7 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
           padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(18)),
+          decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(0)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               side("ps-statement-bank", bank == null ? "–" : caughtMoney(context, bank)),

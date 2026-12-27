@@ -394,11 +394,11 @@ class SettingsContainerOutlined extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border.all(
             color: (appStateSettings["materialYou"]
-                ? Theme.of(context).colorScheme.secondary.withOpacity(0.5)
+                ? getColor(context, "textLight")
                 : getColor(context, "lightDarkAccentHeavy")),
             width: 2,
           ),
-          borderRadius: BorderRadiusDirectional.circular(10),
+          borderRadius: BorderRadiusDirectional.circular(0),
         ),
         padding: EdgeInsetsDirectional.only(
           start: horizontalPadding ?? 3,
@@ -459,10 +459,7 @@ class SettingsContainerOutlined extends StatelessWidget {
                   maxLines: 5,
                   textColor: appStateSettings["increaseTextContrast"]
                       ? getColor(context, "textLight")
-                      : Theme.of(context)
-                          .colorScheme
-                          .secondary
-                          .withOpacity(0.5),
+                      : getColor(context, "textLight"),
                 ),
               ],
             );
@@ -470,11 +467,11 @@ class SettingsContainerOutlined extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border.all(
             color: (appStateSettings["materialYou"]
-                ? Theme.of(context).colorScheme.secondary.withOpacity(0.5)
+                ? getColor(context, "textLight")
                 : getColor(context, "lightDarkAccentHeavy")),
             width: 2,
           ),
-          borderRadius: BorderRadiusDirectional.circular(10),
+          borderRadius: BorderRadiusDirectional.circular(0),
         ),
         padding: EdgeInsetsDirectional.only(
           start: horizontalPadding ?? 13,
@@ -573,12 +570,7 @@ class SettingsContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadiusDirectional.circular(
-          (enableBorderRadius || getIsFullScreen(context)) && isOutlined != true
-              ? getPlatform() == PlatformOS.isIOS
-                  ? 10
-                  : 15
-              : 0),
+      borderRadius: BorderRadiusDirectional.circular(0),
       child: isOutlined == true
           ? SettingsContainerOutlined(
               title: title,
@@ -598,9 +590,10 @@ class SettingsContainer extends StatelessWidget {
               color: backgroundColor ?? Colors.transparent,
               onTap: onTap,
               onLongPress: onLongPress,
-              child: Padding(
+              child: Container(
+                margin: EdgeInsetsDirectional.symmetric(horizontal: horizontalPadding ?? 18),
+                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
                 padding: EdgeInsetsDirectional.symmetric(
-                  horizontal: horizontalPadding ?? 18,
                   // (enableBorderRadius &&
                   //         getWidthNavigationSidebar(context) <= 0 &&
                   //         icon != null
@@ -702,17 +695,17 @@ class SettingsHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsetsDirectional.only(
-        start: 63,
-        end: 63,
-        top: 15,
-        bottom: 7,
-      ),
-      child: TextFont(
-        text: title.capitalizeFirst,
-        fontSize: 15,
-        fontWeight: FontWeight.bold,
-        textColor: Theme.of(context).colorScheme.primary,
+      padding: EdgeInsetsDirectional.only(start: 18, end: 18, top: 32),
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.only(bottom: 7),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 2, color: getColor(context, "black")))),
+        child: TextFont(
+          text: title.capitalizeFirst,
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+          textColor: Theme.of(context).colorScheme.primary,
+        ),
       ),
     );
   }

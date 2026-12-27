@@ -167,7 +167,7 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
               boxShadow: boxShadowCheck(
                 boxShadowGeneral(context),
               ),
-              borderRadius: BorderRadiusDirectional.circular(200)),
+              borderRadius: BorderRadiusDirectional.circular(0)),
           child: PieChartWrapper(
             pieChartDisplayStateKey: _pieChartDisplayStateKey,
             data: dataFilterUnassignedTransactions,
@@ -849,7 +849,7 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                 margin: EdgeInsetsDirectional.symmetric(horizontal: 13),
                 decoration: BoxDecoration(
                   borderRadius:
-                      BorderRadiusDirectional.all(Radius.circular(15)),
+                      BorderRadiusDirectional.all(Radius.circular(0)),
                   color: appStateSettings["materialYou"]
                       ? dynamicPastel(context,
                           Theme.of(context).colorScheme.secondaryContainer,

@@ -2350,7 +2350,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                               child: ClipRRect(
                                 child: transactionAmountAndCategoryHeader,
                                 borderRadius:
-                                    BorderRadiusDirectional.circular(15),
+                                    BorderRadiusDirectional.circular(0),
                               ),
                             ),
                             transactionTextInput,
@@ -3583,7 +3583,7 @@ class HorizontalBreak extends StatelessWidget {
       height: 2,
       decoration: BoxDecoration(
         color: color ?? getColor(context, "dividerColor"),
-        borderRadius: BorderRadiusDirectional.all(Radius.circular(15)),
+        borderRadius: BorderRadiusDirectional.all(Radius.circular(0)),
       ),
     );
   }
@@ -4515,8 +4515,7 @@ class _TransactionNotesTextInputState extends State<TransactionNotesTextInput> {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadiusDirectional.circular(
-          getPlatform() == PlatformOS.isIOS ? 8 : 15),
+      borderRadius: BorderRadiusDirectional.circular(0),
       child: Column(
         children: [
           Focus(
@@ -5107,8 +5106,7 @@ class _TitleInputState extends State<TitleInput> {
     return Padding(
       padding: widget.padding,
       child: ClipRRect(
-        borderRadius: BorderRadiusDirectional.circular(
-            getPlatform() == PlatformOS.isIOS ? 8 : 15),
+        borderRadius: BorderRadiusDirectional.circular(0),
         child: Column(
           children: [
             Focus(

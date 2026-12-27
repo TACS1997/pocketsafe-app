@@ -54,10 +54,10 @@ class _HomePagePieChartState extends State<HomePagePieChart>
         child: Container(
           decoration: BoxDecoration(
             boxShadow: boxShadowCheck(boxShadowGeneral(context)),
-            borderRadius: BorderRadiusDirectional.circular(borderRadius),
+            borderRadius: BorderRadiusDirectional.circular(0),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadiusDirectional.circular(borderRadius),
+            borderRadius: BorderRadiusDirectional.circular(0),
             child: Tappable(
               borderRadius: borderRadius,
               onLongPress: openPieChartSettings,
@@ -599,7 +599,7 @@ class TopCategoriesSpentLegend extends StatelessWidget {
                   width: 10,
                   height: 10,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadiusDirectional.circular(100),
+                    borderRadius: BorderRadiusDirectional.circular(0),
                     color: HexColor(categoryWithTotal.category.colour),
                   ),
                 ),

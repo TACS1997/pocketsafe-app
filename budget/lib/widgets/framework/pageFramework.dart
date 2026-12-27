@@ -597,11 +597,10 @@ class PageFrameworkState extends State<PageFramework>
           child: Transform.rotate(
             angle: pi / 2,
             child: Material(
-              elevation: 10,
+              elevation: 2,
               shadowColor:
                   Theme.of(context).colorScheme.shadow.withOpacity(0.8),
-              borderRadius: BorderRadiusDirectional.circular(
-                  getPlatform() == PlatformOS.isIOS ? 10 : 15),
+              borderRadius: BorderRadiusDirectional.circular(0),
               child: ButtonIcon(
                 icon: appStateSettings["outlinedIcons"]
                     ? Icons.chevron_left_outlined
@@ -653,16 +652,15 @@ class PageFrameworkState extends State<PageFramework>
             double height = getIsFullScreen(context) == false ? 60 : 70;
             double borderRadius = getPlatform() == PlatformOS.isIOS ? 10 : 15;
             return Material(
-              elevation: 10,
+              elevation: 2,
               shadowColor:
                   Theme.of(context).colorScheme.shadow.withOpacity(0.8),
-              borderRadius: BorderRadiusDirectional.circular(borderRadius),
+              borderRadius: BorderRadiusDirectional.circular(0),
               child: Container(
                 height: height,
                 width: size,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadiusDirectional.circular(
-                      getPlatform() == PlatformOS.isIOS ? 10 : 15),
+                  borderRadius: BorderRadiusDirectional.circular(0),
                   color: Theme.of(context).colorScheme.secondaryContainer,
                 ),
                 child: Column(
@@ -1040,7 +1038,7 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
       //   borderRadius: BorderRadiusDirectional.vertical(
       //     bottom: getWidthNavigationSidebar(context) > 0
       //         ? Radius.circular(0)
-      //         : Radius.circular(15),
+      //         : Radius.circular(0),
       //   ),
       // ),
     );

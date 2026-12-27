@@ -39,7 +39,7 @@ class Tappable extends StatelessWidget {
       return FadedButton(
         child: child,
         onTap: onTap,
-        borderRadius: customBorderRadius ?? BorderRadius.circular(borderRadius),
+        borderRadius: customBorderRadius ?? BorderRadius.circular(0),
         color: color ?? Theme.of(context).colorScheme.background,
         onLongPress: onLongPress != null
             ? () {
@@ -56,12 +56,12 @@ class Tappable extends StatelessWidget {
       color: color ?? Theme.of(context).colorScheme.background,
       type: type,
       borderRadius:
-          customBorderRadius ?? BorderRadiusDirectional.circular(borderRadius),
+          customBorderRadius ?? BorderRadiusDirectional.circular(0),
       child: InkWell(
         splashFactory: kIsWeb
             ? InkRipple.splashFactory
             : InkSparkle.constantTurbulenceSeedSplashFactory,
-        borderRadius: customBorderRadius ?? BorderRadius.circular(borderRadius),
+        borderRadius: customBorderRadius ?? BorderRadius.circular(0),
         onTap: onTap,
         onHighlightChanged: onHighlightChanged,
         child: child,

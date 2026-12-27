@@ -186,7 +186,7 @@ class TransactionEntryTypeButton extends StatelessWidget {
                                   .withOpacity(0.1)
                               : getColor(context, "lightDarkAccent"),
                           borderRadius:
-                              BorderRadiusDirectional.all(Radius.circular(10))),
+                              BorderRadiusDirectional.all(Radius.circular(0))),
                       child: TextFont(
                         text: getTransactionActionNameFromType(transaction),
                         fontSize: 14,

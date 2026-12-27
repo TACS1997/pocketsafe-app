@@ -168,7 +168,7 @@ class HeatMap extends StatelessWidget {
         padding:
             EdgeInsetsDirectional.only(start: 0, end: 0, bottom: 12, top: 15),
         decoration: BoxDecoration(
-          borderRadius: BorderRadiusDirectional.all(Radius.circular(15)),
+          borderRadius: BorderRadiusDirectional.all(Radius.circular(0)),
           color: backgroundColor,
           boxShadow: boxShadowCheck(boxShadowGeneral(context)),
         ),
@@ -275,8 +275,7 @@ class HeatMap extends StatelessWidget {
                                             width: 1,
                                           ),
                                           borderRadius:
-                                              BorderRadiusDirectional.circular(
-                                                  5),
+                                              BorderRadiusDirectional.circular(0),
                                         ),
                                       ),
                                       borderRadius: 5,

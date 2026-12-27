@@ -744,7 +744,7 @@ class BillSplitterItemEntry extends StatelessWidget {
                                   SizedBox(height: 5),
                                   ClipRRect(
                                     borderRadius:
-                                        BorderRadiusDirectional.circular(100),
+                                        BorderRadiusDirectional.circular(0),
                                     child: Stack(
                                       children: [
                                         Container(
@@ -799,7 +799,7 @@ class BillSplitterItemEntry extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: dynamicPastel(
                           context, Theme.of(context).colorScheme.error),
-                      borderRadius: BorderRadiusDirectional.circular(100),
+                      borderRadius: BorderRadiusDirectional.circular(0),
                     ),
                     padding: EdgeInsetsDirectional.all(5),
                     child: Icon(
@@ -1041,8 +1041,8 @@ class _AddBillItemPageState extends State<AddBillItemPage> {
           Container(
             decoration: BoxDecoration(
               borderRadius: getPlatform() == PlatformOS.isIOS
-                  ? BorderRadiusDirectional.circular(10)
-                  : BorderRadiusDirectional.circular(20),
+                  ? BorderRadiusDirectional.circular(0)
+                  : BorderRadiusDirectional.circular(0),
               color: Theme.of(context).colorScheme.secondaryContainer,
             ),
             child: SettingsContainerSwitch(
@@ -1771,8 +1771,7 @@ class _SummaryPersonRowEntryState extends State<SummaryPersonRowEntry> {
                                       SizedBox(height: 5),
                                       ClipRRect(
                                         borderRadius:
-                                            BorderRadiusDirectional.circular(
-                                                100),
+                                            BorderRadiusDirectional.circular(0),
                                         child: Stack(
                                           children: [
                                             Container(

@@ -63,37 +63,10 @@ Future<T?> openPopup<T extends Object?>(
     transitionDuration: Duration(milliseconds: 200),
     pageBuilder: (_, __, ___) {
       double borderRadius = getPlatform() == PlatformOS.isIOS ? 10 : 25;
-      Color tertiaryButtonColor = appStateSettings["materialYou"] == false &&
-              Theme.of(context).brightness == Brightness.light
-          ? dynamicPastel(context, Theme.of(context).colorScheme.tertiary,
-              amount: 0.3)
-          : appStateSettings["materialYou"]
-              ? dynamicPastel(context, Theme.of(context).colorScheme.tertiary,
-                  amount: 0.15)
-              : dynamicPastel(
-                  context, Theme.of(context).colorScheme.tertiaryContainer,
-                  amount: 0.15);
-      Color onTertiaryButtonColor = appStateSettings["materialYou"] ||
-              Theme.of(context).brightness == Brightness.light
-          ? dynamicPastel(context, Theme.of(context).colorScheme.onTertiary,
-              amount: 0.25)
-          : Theme.of(context).colorScheme.onTertiaryContainer;
-      Color primaryButtonColor = appStateSettings["materialYou"] == false &&
-              Theme.of(context).brightness == Brightness.light
-          ? dynamicPastel(context, Theme.of(context).colorScheme.primary,
-              amount: 0.3)
-          : appStateSettings["materialYou"]
-              ? dynamicPastel(context, Theme.of(context).colorScheme.primary,
-                  amount: 0.15)
-              : Theme.of(context).colorScheme.secondaryContainer;
-      Color onPrimaryButtonColor = appStateSettings["materialYou"] ||
-              Theme.of(context).brightness == Brightness.light
-          ? dynamicPastel(
-              context,
-              Theme.of(context).colorScheme.onPrimary,
-              amount: 0.25,
-            )
-          : Theme.of(context).colorScheme.onSecondaryContainer;
+      // PocketSafe Livro: full colours, so the words on them can be read
+      final scheme = Theme.of(context).colorScheme;
+      final tertiaryButtonColor = scheme.outlineVariant, onTertiaryButtonColor = scheme.onSurface;
+      final primaryButtonColor = scheme.primary, onPrimaryButtonColor = scheme.onPrimary;
       return WillPopScope(
         //Stop back button
         onWillPop: () async => barrierDismissible,
@@ -113,7 +86,7 @@ Future<T?> openPopup<T extends Object?>(
                         Theme.of(context).colorScheme.secondaryContainer,
                         amount: 0.5)
                     : getColor(context, "lightDarkAccent"),
-                borderRadius: BorderRadiusDirectional.circular(borderRadius),
+                borderRadius: BorderRadiusDirectional.circular(0),
                 boxShadow: boxShadowGeneral(context),
               ),
               child: SingleChildScrollView(
@@ -395,8 +368,7 @@ Future<T?> openPopupCustom<T extends Object?>(
                       amount: 0.5)
                   : getColor(context, "lightDarkAccent"),
               borderRadius: borderRadius ??
-                  BorderRadiusDirectional.circular(
-                      getPlatform() == PlatformOS.isIOS ? 10 : 25),
+                  BorderRadiusDirectional.circular(0),
               boxShadow: boxShadowGeneral(context),
             ),
             child: SingleChildScrollView(
@@ -472,8 +444,7 @@ Future<T?> openLoadingPopup<T extends Object?>(BuildContext context) {
                       context, Theme.of(context).colorScheme.secondaryContainer,
                       amount: 0.5)
                   : getColor(context, "lightDarkAccent"),
-              borderRadius: BorderRadiusDirectional.circular(
-                  getPlatform() == PlatformOS.isIOS ? 10 : 25),
+              borderRadius: BorderRadiusDirectional.circular(0),
             ),
             child: CircularProgressIndicator(),
           ),

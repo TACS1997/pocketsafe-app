@@ -98,10 +98,8 @@ class SelectedTransactionsAppBar extends StatelessWidget {
                       top: MediaQuery.paddingOf(context).top + 2),
                   decoration: BoxDecoration(
                     // borderRadius: BorderRadiusDirectional.only(
-                    //   bottomstart: Radius.circular(
-                    //       getIsFullScreen(context) ? 20 : 10),
-                    //   bottomend: Radius.circular(
-                    //       getIsFullScreen(context) ? 20 : 10),
+                    //   bottomstart: Radius.circular(0),
+                    //   bottomend: Radius.circular(0),
                     // ),
                     boxShadow: boxShadowCheck(boxShadowSharp(context)),
                     color: Theme.of(context).colorScheme.secondaryContainer,

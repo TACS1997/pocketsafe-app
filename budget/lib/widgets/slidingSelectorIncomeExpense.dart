@@ -1,3 +1,4 @@
+import 'package:budget/pocketsafe/livro.dart' show scrollToTopOfPage;
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/functions.dart';
@@ -15,6 +16,7 @@ class SlidingSelectorIncomeExpense extends StatelessWidget {
     this.customPadding,
     this.options,
     this.initialIndex,
+    this.scrollToTop = true,
   }) : super(key: key);
 
   final Function(int) onSelected;
@@ -24,11 +26,14 @@ class SlidingSelectorIncomeExpense extends StatelessWidget {
   final List<String>? options;
   final int? initialIndex;
 
+  /// PocketSafe: after a change, bring this to the top of the page so what it changed is in view.
+  final bool scrollToTop;
+
   @override
   Widget build(BuildContext context) {
     BorderRadius borderRadius = getPlatform() == PlatformOS.isIOS
-        ? BorderRadius.circular(10)
-        : BorderRadius.circular(15);
+        ? BorderRadius.circular(0)
+        : BorderRadius.circular(0);
     return Padding(
       padding: EdgeInsetsDirectional.symmetric(
           horizontal: useHorizontalPaddingConstrained == false
@@ -64,6 +69,7 @@ class SlidingSelectorIncomeExpense extends StatelessWidget {
                   splashBorderRadius: borderRadius,
                   onTap: (value) {
                     onSelected(value + 1);
+                    if (scrollToTop) Future.delayed(Duration(milliseconds: 250), () => context.mounted ? scrollToTopOfPage(context) : null);
                   },
                   dividerColor: Colors.transparent,
                   indicatorColor: Colors.transparent,

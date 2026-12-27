@@ -154,8 +154,7 @@ class TextInput extends StatelessWidget {
                         ? Theme.of(context).colorScheme.secondaryContainer
                         : getColor(context, "canvasContainer")),
             borderRadius: borderRadius ??
-                BorderRadiusDirectional.circular(
-                    getPlatform() == PlatformOS.isIOS ? 8 : 15),
+                BorderRadiusDirectional.circular(0),
           ),
           child: Center(
             child: TextFormField(
@@ -258,7 +257,7 @@ class TextInput extends StatelessWidget {
                 enabledBorder: bubbly == false
                     ? UnderlineInputBorder(
                         borderRadius:
-                            BorderRadius.vertical(top: Radius.circular(10)),
+                            BorderRadius.vertical(top: Radius.circular(0)),
                         borderSide: BorderSide(
                           color: appStateSettings["materialYou"]
                               ? Theme.of(context)
@@ -279,7 +278,7 @@ class TextInput extends StatelessWidget {
                 focusedBorder: bubbly == false
                     ? UnderlineInputBorder(
                         borderRadius:
-                            BorderRadius.vertical(top: Radius.circular(5.0)),
+                            BorderRadius.vertical(top: Radius.circular(0)),
                         borderSide: BorderSide(
                           color: Theme.of(context).colorScheme.secondary,
                           width: 2,
@@ -289,7 +288,7 @@ class TextInput extends StatelessWidget {
                 border: bubbly == false
                     ? null
                     : OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10.0),
+                        borderRadius: BorderRadius.circular(0),
                         borderSide: BorderSide.none,
                       ),
               ),

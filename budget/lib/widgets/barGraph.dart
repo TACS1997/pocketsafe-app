@@ -206,10 +206,10 @@ BarChartGroupData makeGroupData(int x, double y1, double y2, color) {
         ),
         width: 13,
         borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(5),
-          bottomRight: Radius.circular(5),
-          topLeft: Radius.circular(8),
-          topRight: Radius.circular(8),
+          bottomLeft: Radius.circular(0),
+          bottomRight: Radius.circular(0),
+          topLeft: Radius.circular(0),
+          topRight: Radius.circular(0),
         ),
       ),
       // BarChartRodData(

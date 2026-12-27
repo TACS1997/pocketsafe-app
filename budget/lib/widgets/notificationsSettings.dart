@@ -224,8 +224,7 @@ class _UpcomingTransactionsNotificationsSettingsState
               margin:
                   EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 10),
               decoration: BoxDecoration(
-                borderRadius: BorderRadiusDirectional.circular(
-                    getPlatform() == PlatformOS.isIOS ? 10 : 15),
+                borderRadius: BorderRadiusDirectional.circular(0),
                 color: appStateSettings["materialYou"]
                     ? dynamicPastel(context,
                         Theme.of(context).colorScheme.secondaryContainer,
@@ -233,8 +232,7 @@ class _UpcomingTransactionsNotificationsSettingsState
                     : getColor(context, "lightDarkAccent"),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadiusDirectional.circular(
-                    getPlatform() == PlatformOS.isIOS ? 10 : 15),
+                borderRadius: BorderRadiusDirectional.circular(0),
                 child: StreamBuilder<List<Transaction>>(
                   stream: database.watchAllOverdueUpcomingTransactions(false),
                   builder: (context, snapshot) {

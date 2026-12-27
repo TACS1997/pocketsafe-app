@@ -1034,8 +1034,7 @@ class NumberPadAmount extends StatelessWidget {
       padding: padding,
       child: Center(
         child: ClipRRect(
-          borderRadius: BorderRadiusDirectional.circular(
-              getPlatform() == PlatformOS.isIOS ? 10 : 20),
+          borderRadius: BorderRadiusDirectional.circular(0),
           child: GestureDetector(
             onLongPress: () async {
               HapticFeedback.heavyImpact();

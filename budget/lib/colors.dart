@@ -1,4 +1,5 @@
 import 'dart:math' show Random;
+import 'package:budget/pocketsafe/livro.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:flutter/foundation.dart';
@@ -403,6 +404,7 @@ ColorScheme getColorScheme(Brightness brightness) => _colorSchemes[(
     )] ??= _getColorScheme(brightness);
 
 ColorScheme _getColorScheme(Brightness brightness) {
+  if (livroPalette) return livroScheme(brightness);
   if (isGrayScale(
     getSettingConstants(appStateSettings)["accentColor"],
     threshold: 15,
@@ -557,6 +559,7 @@ Color getBottomNavbarBackgroundColor({
   required Brightness brightness,
   required Color lightDarkAccent,
 }) {
+  if (livroPalette) return colorScheme.background;
   if (getPlatform() == PlatformOS.isIOS) {
     return brightness == Brightness.light
         ? lightenPastel(colorScheme.secondaryContainer,
@@ -594,7 +597,7 @@ class CustomColorTheme extends StatelessWidget {
   final Color? accentColor;
   @override
   Widget build(BuildContext context) {
-    if (accentColor == null) return child;
+    if (accentColor == null || livroPalette) return child; // in the book's own colours, pages don't take the colour of their category
 
     ColorScheme colorScheme = _colorSchemes[(
       "custom",
@@ -637,8 +640,9 @@ ThemeData generateThemeDataWithExtension(
     brightness: brightness,
     themeData: themeData,
   );
+  if (livroPalette) colors = AppColors(colors: livroColors(brightness, colors.colors));
 
-  return themeData.copyWith(
+  return livroShapes(themeData).copyWith(
     extensions: <ThemeExtension<dynamic>>[colors],
     appBarTheme: AppBarTheme(
       systemOverlayStyle: getSystemUiOverlayStyle(colors, brightness),

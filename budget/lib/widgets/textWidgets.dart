@@ -1,4 +1,5 @@
 import 'package:budget/colors.dart';
+import 'package:budget/pocketsafe/livro.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/util/contextMenu.dart';
 import 'package:flutter/material.dart';
@@ -87,7 +88,7 @@ class TextFont extends StatelessWidget {
       letterSpacing: letterSpacing,
       fontWeight: this.fontWeight,
       fontSize: this.fontSize,
-      fontFamily: appStateSettings["font"],
+      fontFamily: livroFont(text),
       fontFamilyFallback: ['Inter'],
       color: finalTextColor,
       decoration: TextDecoration.underline,

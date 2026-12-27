@@ -394,8 +394,8 @@ Future<DateTimeRangeOrAllTime> showCustomDateRangePicker(
   dynamic result = await openPopupCustom(
     context,
     borderRadius: appStateSettings["materialYou"] == true
-        ? BorderRadius.circular(20)
-        : BorderRadius.circular(5),
+        ? BorderRadius.circular(0)
+        : BorderRadius.circular(0),
     padding: EdgeInsetsDirectional.zero,
     child: DateRangePickerPopup(
       initialDateRange: initialDateRange,

@@ -456,8 +456,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
       animation: _tabController.animation!,
       builder: (BuildContext context, Widget? child) {
         return ClipRRect(
-          borderRadius: BorderRadiusDirectional.circular(
-              getPlatform() == PlatformOS.isIOS ? 10 : 15),
+          borderRadius: BorderRadiusDirectional.circular(0),
           child: SizeTransition(
             sizeFactor: _tabController.animation!,
             axis: Axis.horizontal,
@@ -552,8 +551,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                       double animationProgress =
                           _tabController.animation?.value ?? 0;
                       return ClipRRect(
-                        borderRadius: BorderRadiusDirectional.circular(
-                            getPlatform() == PlatformOS.isIOS ? 10 : 15),
+                        borderRadius: BorderRadiusDirectional.circular(0),
                         child: Stack(
                           alignment: AlignmentDirectional.center,
                           children: [
@@ -756,10 +754,10 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                   decoration: BoxDecoration(
                     color: getColor(context, "lightDarkAccentHeavyLight"),
                     boxShadow: boxShadowCheck(boxShadowGeneral(context)),
-                    borderRadius: BorderRadiusDirectional.circular(15),
+                    borderRadius: BorderRadiusDirectional.circular(0),
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadiusDirectional.circular(15),
+                    borderRadius: BorderRadiusDirectional.circular(0),
                     child: Column(
                       mainAxisSize: MainAxisSize.max,
                       children: [
@@ -2170,7 +2168,7 @@ class WalletDetailsLineGraph extends StatelessWidget {
           child: Container(
             margin: EdgeInsetsDirectional.symmetric(horizontal: 13),
             decoration: BoxDecoration(
-              borderRadius: BorderRadiusDirectional.all(Radius.circular(15)),
+              borderRadius: BorderRadiusDirectional.all(Radius.circular(0)),
               color: getColor(context, "lightDarkAccentHeavyLight"),
               boxShadow: boxShadowCheck(boxShadowGeneral(context)),
             ),
@@ -2310,8 +2308,7 @@ class _AllSpendingPastSpendingGraphState
         child: AddTopAndBottomBorderIfIOS(
           enabled: getPlatform() == PlatformOS.isIOS,
           child: ClipRRect(
-            borderRadius: BorderRadiusDirectional.circular(
-                getPlatform() == PlatformOS.isIOS ? 0 : 18),
+            borderRadius: BorderRadiusDirectional.circular(0),
             child: Stack(
               children: [
                 Tappable(

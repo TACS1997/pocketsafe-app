@@ -175,7 +175,7 @@ class _TextSelectionToolbarContainer extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     return Material(
-      borderRadius: const BorderRadius.all(Radius.circular(9)),
+      borderRadius: const BorderRadius.all(Radius.circular(0)),
       clipBehavior: Clip.antiAlias,
       color: getToolbarColor(context, theme.colorScheme),
       elevation: 1.0,
@@ -270,7 +270,7 @@ Widget contextMenuBuilder(
 //   await showMenu(
 //     context: context,
 //     position: positionRelativeRect,
-//     shape: RoundedRectangleBorder(borderRadius: BorderRadiusDirectional.circular(8)),
+//     shape: RoundedRectangleBorder(borderRadius: BorderRadiusDirectional.circular(0)),
 //     color: Colors.transparent,
 //     elevation: 0,
 //     items: [
@@ -363,7 +363,7 @@ Widget contextMenuBuilder(
 //                                   child: Column(
 //                                     children: [
 //                                       ClipRRect(
-//                                         borderRadius: BorderRadiusDirectional.circular(8),
+//                                         borderRadius: BorderRadiusDirectional.circular(0),
 //                                         child: DeferPointer(
 //                                           child: Row(
 //                                             mainAxisSize: MainAxisSize.min,

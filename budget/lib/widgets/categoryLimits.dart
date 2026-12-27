@@ -503,9 +503,7 @@ class SubCategoriesContainer extends StatelessWidget {
                 .secondaryContainer
                 .withOpacity(getPlatform() == PlatformOS.isIOS ? 0.15 : 0.5),
             borderRadius: BorderRadiusDirectional.vertical(
-              top: Radius.circular(
-                getPlatform() == PlatformOS.isIOS ? 0 : 14,
-              ),
+              top: Radius.circular(0),
             ),
           ),
           padding: EdgeInsetsDirectional.symmetric(
@@ -536,7 +534,7 @@ class SubCategoriesContainer extends StatelessWidget {
     return Padding(
       padding: EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 3),
       child: ClipRRect(
-        borderRadius: BorderRadiusDirectional.circular(15),
+        borderRadius: BorderRadiusDirectional.circular(0),
         child: Tappable(
           onTap: onTap,
           color: Colors.transparent,
@@ -548,7 +546,7 @@ class SubCategoriesContainer extends StatelessWidget {
                     : getColor(context, "lightDarkAccentHeavy")),
                 width: 2,
               ),
-              borderRadius: BorderRadiusDirectional.circular(15),
+              borderRadius: BorderRadiusDirectional.circular(0),
             ),
             child: content,
           ),

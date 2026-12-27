@@ -179,7 +179,7 @@ class AboutPageState extends State<AboutPage> {
       ),
       // PocketSafe: the bundled fonts (SIL Open Font License; Roboto Condensed: Apache 2.0).
       AboutInfoBox(
-        title: "DM Sans, Inter, Metropolis, Inconsolata (SIL OFL 1.1) · Roboto Condensed (Apache 2.0)",
+        title: "IBM Plex Sans, IBM Plex Mono, DM Sans, Inter, Metropolis, Inconsolata (SIL OFL 1.1) · Roboto Condensed (Apache 2.0)",
         link: "https://openfontlicense.org/",
       ),
       AboutInfoBox(
@@ -830,9 +830,7 @@ class AboutLinks extends StatelessWidget {
       padding:
           const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 5),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(
-          getPlatform() == PlatformOS.isIOS ? 10 : 15,
-        ),
+        borderRadius: BorderRadius.circular(0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

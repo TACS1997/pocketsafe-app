@@ -26,7 +26,7 @@ class TransactionEntryNote extends StatelessWidget {
                 start: 15, end: 15, top: 10, bottom: 8),
             margin: EdgeInsetsDirectional.symmetric(horizontal: 15),
             decoration: BoxDecoration(
-              borderRadius: BorderRadiusDirectional.circular(10),
+              borderRadius: BorderRadiusDirectional.circular(0),
               color: getColor(context, "lightDarkAccent"),
               boxShadow: boxShadowCheck(
                 [

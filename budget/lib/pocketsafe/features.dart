@@ -51,6 +51,7 @@ const List<(String, IconData)> psFeatureList = [
   ("ageOfMoney", Icons.hourglass_bottom_rounded),
   ("warranty", Icons.verified_user_rounded),
   ("wishlist", Icons.favorite_border_rounded),
+  ("tips", Icons.lightbulb_outline_rounded),
   ("partnerInTotals", Icons.people_outline_rounded),
 ];
 

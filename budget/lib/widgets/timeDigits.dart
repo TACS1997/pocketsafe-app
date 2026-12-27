@@ -62,7 +62,7 @@ class TimeDigits extends StatelessWidget {
         Container(
           decoration: BoxDecoration(
             color: backgroundColor,
-            borderRadius: BorderRadiusDirectional.circular(5),
+            borderRadius: BorderRadiusDirectional.circular(0),
           ),
           padding: EdgeInsetsDirectional.symmetric(horizontal: 7, vertical: 5),
           child: TextFont(
@@ -82,7 +82,7 @@ class TimeDigits extends StatelessWidget {
         Container(
           decoration: BoxDecoration(
             color: backgroundColor,
-            borderRadius: BorderRadiusDirectional.circular(5),
+            borderRadius: BorderRadiusDirectional.circular(0),
           ),
           padding: EdgeInsetsDirectional.symmetric(horizontal: 7, vertical: 5),
           child: TextFont(
@@ -99,7 +99,7 @@ class TimeDigits extends StatelessWidget {
             : Container(
                 decoration: BoxDecoration(
                   color: backgroundColor,
-                  borderRadius: BorderRadiusDirectional.circular(5),
+                  borderRadius: BorderRadiusDirectional.circular(0),
                 ),
                 padding:
                     EdgeInsetsDirectional.symmetric(horizontal: 4, vertical: 5),

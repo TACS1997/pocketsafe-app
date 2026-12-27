@@ -223,7 +223,7 @@ class SpendingHeatmap extends StatelessWidget {
                           : v == 0
                               ? Colors.green.withOpacity(0.18)
                               : Color.lerp(scheme.secondaryContainer, Colors.redAccent, t),
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(0),
                       border: future ? Border.all(color: scheme.secondaryContainer) : null,
                     ),
                     child: Text("$d", style: TextStyle(fontSize: 12)),
@@ -267,7 +267,7 @@ class _ReportsPageState extends State<ReportsPage> {
               ]),
               SizedBox(height: 3),
               ClipRRect(
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(0),
                 child: LinearProgressIndicator(value: max == 0 ? 0 : t.amount / max, minHeight: 7),
               ),
             ]),
@@ -470,11 +470,11 @@ class _FlowPainter extends CustomPainter {
     }
 
     for (int i = 0; i < left.length; i++) {
-      canvas.drawRRect(RRect.fromRectAndRadius(lb[i], Radius.circular(3)), Paint()..color = scheme.primary);
+      canvas.drawRRect(RRect.fromRectAndRadius(lb[i], Radius.circular(0)), Paint()..color = scheme.primary);
       label(left[i].name, money(left[i].amount), lb[i], true);
     }
     for (int i = 0; i < right.length; i++) {
-      canvas.drawRRect(RRect.fromRectAndRadius(rb[i], Radius.circular(3)), Paint()..color = palette[i % palette.length]);
+      canvas.drawRRect(RRect.fromRectAndRadius(rb[i], Radius.circular(0)), Paint()..color = palette[i % palette.length]);
       label(right[i].name, money(right[i].amount), rb[i], false);
     }
   }
@@ -533,7 +533,7 @@ class _PerShopPageState extends State<PerShopPage> {
                 TextFont(text: psMoney(context, t.amount), fontSize: 15, fontWeight: FontWeight.bold),
               ]),
               SizedBox(height: 3),
-              ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: max == 0 ? 0 : t.amount / max, minHeight: 6)),
+              ClipRRect(borderRadius: BorderRadius.circular(0), child: LinearProgressIndicator(value: max == 0 ? 0 : t.amount / max, minHeight: 6)),
             ]),
           ),
         SizedBox(height: 40),
@@ -623,12 +623,12 @@ class _BillCalendarPageState extends State<BillCalendarPage> {
               for (int i = 1; i < firstWeekday; i++) SizedBox.shrink(),
               for (int d = 1; d <= days; d++)
                 InkWell(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(0),
                   onTap: () => setState(() => selected = d),
                   child: Container(
                     decoration: BoxDecoration(
                       color: selected == d ? scheme.primaryContainer : scheme.secondaryContainer.withOpacity(0.5),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(0),
                     ),
                     padding: const EdgeInsets.all(4),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

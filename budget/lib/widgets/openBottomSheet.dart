@@ -202,7 +202,7 @@ Future openBottomSheet(
           }
         },
         color: bottomPaddingColor,
-        cornerRadius: getPlatform() == PlatformOS.isIOS ? 10 : 20,
+        cornerRadius: 0,
         duration: Duration(milliseconds: 300),
         builder: customBuilder != null
             ? null
@@ -252,7 +252,7 @@ bool checkIfDefaultThemeData(BuildContext? context) {
 //   FocusScope.of(context).unfocus();
 //   showModalBottomSheet(
 //     shape: RoundedRectangleBorder(
-//       borderRadius: BorderRadiusDirectional.circular(16),
+//       borderRadius: BorderRadiusDirectional.circular(0),
 //     ),
 //     isScrollControlled: true,
 //     isDismissible: false,
@@ -274,8 +274,8 @@ bool checkIfDefaultThemeData(BuildContext? context) {
 //               decoration: BoxDecoration(
 //                 color: getColor(context, "lightDarkAccent"),
 //                 borderRadius: BorderRadiusDirectional.only(
-//                   topend: Radius.circular(20),
-//                   topstart: Radius.circular(20),
+//                   topend: Radius.circular(0),
+//                   topstart: Radius.circular(0),
 //                 ),
 //               ),
 //               child: child,

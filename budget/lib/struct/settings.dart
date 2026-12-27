@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
+import 'package:budget/pocketsafe/livro.dart';
 import 'package:budget/pages/editHomePage.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/tappable.dart';
@@ -87,6 +88,7 @@ Future<bool> initializeSettings() async {
   if (userSettings["locale"] != "System" && !supportedLocales.containsKey(userSettings["locale"])) userSettings["locale"] = "System";
 
   clearFiltersOnStart(userSettings);
+  livroLook(userSettings);
 
   appStateSettings = userSettings;
   print(

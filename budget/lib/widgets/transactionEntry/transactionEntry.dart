@@ -305,16 +305,8 @@ class TransactionEntry extends StatelessWidget {
               selectTransaction: selectTransaction,
             )
           : SizedBox.shrink();
-      Widget categoryIcon = CategoryIcon(
-        cacheImage: true,
-        category: category,
-        categoryPk: transaction.categoryFk,
-        size: 27,
-        sizePadding: 20,
-        margin: EdgeInsetsDirectional.zero,
-        borderRadius: 100,
-        onTap: openContainer,
-      );
+      // PocketSafe Livro: the category in words, under the name
+      Widget categoryIcon = SizedBox(width: 3);
       Widget actionButton(EdgeInsetsDirectional padding) {
         Widget actionButton = TransactionEntryActionButton(
           padding: padding,
@@ -361,7 +353,7 @@ class TransactionEntry extends StatelessWidget {
                       transform: Matrix4.translationValues(
                           (padding.start - padding.end) / 2, 0, 0),
                       decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(100),
+                          borderRadius: BorderRadius.circular(0),
                           color: Theme.of(context).colorScheme.secondary),
                       padding: EdgeInsetsDirectional.symmetric(
                           vertical: 2, horizontal: 4),
@@ -548,6 +540,11 @@ class TransactionEntry extends StatelessWidget {
                           padding: const EdgeInsetsDirectional.only(start: 3),
                           child: transactionLabel,
                         ),
+                        if (transaction.name.trim() != "")
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 3),
+                            child: transactionCategoryName,
+                          ),
                         tags,
                       ],
                     ),
@@ -648,12 +645,8 @@ class TransactionEntry extends StatelessWidget {
                     child: OpenContainerNavigation(
                       borderRadius: 0,
                       customBorderRadius: BorderRadiusDirectional.vertical(
-                        top: Radius.circular(
-                          isTransactionBeforeSelected ? 0 : borderRadius,
-                        ),
-                        bottom: Radius.circular(
-                          isTransactionAfterSelected ? 0 : borderRadius,
-                        ),
+                        top: Radius.circular(0),
+                        bottom: Radius.circular(0),
                       ),
                       closedColor: containerColor == null
                           ? Theme.of(context).colorScheme.background
@@ -708,20 +701,13 @@ class TransactionEntry extends StatelessWidget {
                                     : 4,
                               ),
                               decoration: BoxDecoration(
+                                border: Border(bottom: BorderSide(color: getColor(context, "dividerColor"))),
                                 color: selected
                                     ? selectedColor
                                     : Colors.transparent,
                                 borderRadius: BorderRadiusDirectional.vertical(
-                                  top: Radius.circular(
-                                    isTransactionBeforeSelected
-                                        ? 0
-                                        : borderRadius,
-                                  ),
-                                  bottom: Radius.circular(
-                                    isTransactionAfterSelected
-                                        ? 0
-                                        : borderRadius,
-                                  ),
+                                  top: Radius.circular(0),
+                                  bottom: Radius.circular(0),
                                 ),
                               ),
                               child: transactionContents(

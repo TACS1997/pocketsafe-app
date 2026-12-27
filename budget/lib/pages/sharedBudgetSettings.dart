@@ -251,7 +251,7 @@ class _SharedBudgetSettingsState extends State<SharedBudgetSettings> {
                         margin: const EdgeInsetsDirectional.only(
                             bottom: 8.0, top: 4.0),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadiusDirectional.circular(15),
+                          borderRadius: BorderRadiusDirectional.circular(0),
                           color: getColor(context, "lightDarkAccent")
                               .withOpacity(0.5),
                           border: Border.all(
@@ -301,7 +301,7 @@ class _SharedBudgetSettingsState extends State<SharedBudgetSettings> {
                           padding: const EdgeInsetsDirectional.symmetric(
                               horizontal: 25, vertical: 15),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadiusDirectional.circular(15),
+                            borderRadius: BorderRadiusDirectional.circular(0),
                             color: getColor(context, "lightDarkAccent")
                                 .withOpacity(0.5),
                           ),
@@ -312,7 +312,7 @@ class _SharedBudgetSettingsState extends State<SharedBudgetSettings> {
                               Container(
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadiusDirectional.all(
-                                      Radius.circular(5)),
+                                      Radius.circular(0)),
                                   color: Colors.white,
                                 ),
                                 height: 15,
@@ -321,7 +321,7 @@ class _SharedBudgetSettingsState extends State<SharedBudgetSettings> {
                               Container(
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadiusDirectional.all(
-                                      Radius.circular(5)),
+                                      Radius.circular(0)),
                                   color: Colors.white,
                                 ),
                                 height: 17,

@@ -268,7 +268,7 @@ class _ColorPickerState extends State<ColorPicker> {
                 width: widget.width,
                 height: 15,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadiusDirectional.circular(15),
+                  borderRadius: BorderRadiusDirectional.circular(0),
                   gradient: LinearGradient(colors: _colors),
                 ),
                 child: AnimatedScale(
@@ -319,7 +319,7 @@ class _ColorPickerState extends State<ColorPicker> {
                 width: widget.width,
                 height: 15,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadiusDirectional.circular(15),
+                  borderRadius: BorderRadiusDirectional.circular(0),
                   gradient: LinearGradient(
                       colors: getShadeColors(_currentColor) ?? []),
                 ),
@@ -516,7 +516,7 @@ class _RingColorPickerState extends State<RingColorPicker> {
             width: widget.colorPickerHeight / 1.8,
             height: widget.colorPickerHeight / 1.8,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(5),
+              borderRadius: BorderRadius.circular(0),
               child: ColorPickerArea(
                   currentHsvColor, onColorChanging, PaletteType.hsv),
             ),

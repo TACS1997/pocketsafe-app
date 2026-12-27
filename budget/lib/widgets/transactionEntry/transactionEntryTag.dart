@@ -286,7 +286,7 @@ class TransactionTag extends StatelessWidget {
     Widget tagWidget = Container(
       decoration: BoxDecoration(
         color: color.withOpacity(progress != null ? 0.15 : 0.25),
-        borderRadius: BorderRadiusDirectional.circular(6),
+        borderRadius: BorderRadiusDirectional.circular(0),
       ),
       padding: padding,
       child: Row(
@@ -322,7 +322,7 @@ class TransactionTag extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsetsDirectional.only(start: 3),
             child: ClipRRect(
-              borderRadius: BorderRadiusDirectional.circular(6),
+              borderRadius: BorderRadiusDirectional.circular(0),
               child: Stack(
                 children: [
                   tagWidget,
@@ -339,7 +339,7 @@ class TransactionTag extends StatelessWidget {
                           child: Container(
                             decoration: BoxDecoration(
                               color: color.withOpacity(0.2),
-                              borderRadius: BorderRadiusDirectional.circular(6),
+                              borderRadius: BorderRadiusDirectional.circular(0),
                             ),
                           ),
                         ),

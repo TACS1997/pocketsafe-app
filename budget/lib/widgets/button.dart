@@ -303,7 +303,7 @@ class SelectedIconForIconButton extends StatelessWidget {
         color: isSelected
             ? Theme.of(context).colorScheme.tertiary.withOpacity(0.1)
             : Colors.transparent,
-        borderRadius: BorderRadiusDirectional.circular(100),
+        borderRadius: BorderRadiusDirectional.circular(0),
       ),
       padding: EdgeInsetsDirectional.all(8),
       child: Icon(

@@ -231,8 +231,8 @@ class MonthSelectorState extends State<MonthSelector> {
                                         decoration: BoxDecoration(
                                           borderRadius:
                                               BorderRadiusDirectional.only(
-                                            topEnd: Radius.circular(40),
-                                            topStart: Radius.circular(40),
+                                            topEnd: Radius.circular(0),
+                                            topStart: Radius.circular(0),
                                           ),
                                           color: appStateSettings["materialYou"]
                                               ? dynamicPastel(
@@ -283,8 +283,8 @@ class MonthSelectorState extends State<MonthSelector> {
                               child: Container(
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadiusDirectional.only(
-                                    topEnd: Radius.circular(40),
-                                    topStart: Radius.circular(40),
+                                    topEnd: Radius.circular(0),
+                                    topStart: Radius.circular(0),
                                   ),
                                   color: getColor(context, "black"),
                                 ),

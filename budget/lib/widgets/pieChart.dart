@@ -397,7 +397,7 @@ class _Badge extends StatelessWidget {
                         height: 20,
                         padding: EdgeInsetsDirectional.symmetric(horizontal: 5),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadiusDirectional.circular(5),
+                          borderRadius: BorderRadiusDirectional.circular(0),
                           border: Border.all(
                             color: color,
                             width: 1.5,

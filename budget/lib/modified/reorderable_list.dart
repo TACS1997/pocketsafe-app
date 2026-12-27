@@ -602,7 +602,7 @@ class SliverReorderableListState extends State<SliverReorderableList>
       _autoScroller?.stopAutoScroll();
       _autoScroller = EdgeDraggingAutoScroller(_scrollable,
           onScrollViewScrolled: _handleScrollableAutoScrolled,
-          velocityScalar: 1);
+          velocityScalar: 30); // PocketSafe: 1 was too slow to notice
     }
   }
 
@@ -898,8 +898,13 @@ class SliverReorderableListState extends State<SliverReorderableList>
 
   Rect get _dragTargetRect {
     final Offset origin = _dragInfo!.dragPosition - _dragInfo!.dragOffset;
-    return Rect.fromLTWH(origin.dx, origin.dy, _dragInfo!.itemSize.width,
+    final Rect item = Rect.fromLTWH(origin.dx, origin.dy, _dragInfo!.itemSize.width,
         _dragInfo!.itemSize.height);
+    if (_scrollDirection == Axis.horizontal) return item;
+    // PocketSafe: scrolls when the finger gets near the edge (the title bar covers the top one), and only then
+    final double finger = _dragInfo!.dragPosition.dy;
+    final EdgeInsets padding = MediaQuery.paddingOf(context);
+    return Rect.fromLTRB(item.left, finger - padding.top - kToolbarHeight - 40, item.right, finger + padding.bottom + 70);
   }
 
   Offset _itemOffsetAt(int index) {

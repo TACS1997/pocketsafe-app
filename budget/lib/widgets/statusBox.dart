@@ -28,7 +28,7 @@ class StatusBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadiusDirectional.all(Radius.circular(15)),
+        borderRadius: BorderRadiusDirectional.all(Radius.circular(0)),
         border: Border.all(color: color, width: 2),
       ),
       margin: padding ?? EdgeInsetsDirectional.all(10),

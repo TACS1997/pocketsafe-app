@@ -82,7 +82,7 @@ class DropdownSelectState extends State<DropdownSelect> {
         color: widget.backgroundColor == null
             ? getColor(context, "lightDarkAccent")
             : widget.backgroundColor,
-        borderRadius: BorderRadiusDirectional.circular(10),
+        borderRadius: BorderRadiusDirectional.circular(0),
       ),
       child: DropdownButton<String>(
         key: _dropdownButtonKey,
@@ -95,7 +95,7 @@ class DropdownSelectState extends State<DropdownSelect> {
         value: currentValue ?? widget.initial,
         elevation: 15,
         iconSize: 32,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(0),
         icon: Icon(appStateSettings["outlinedIcons"]
             ? Icons.arrow_drop_down_outlined
             : Icons.arrow_drop_down_rounded),
@@ -271,7 +271,7 @@ class CustomPopupMenuButton extends StatelessWidget {
             padding: EdgeInsetsDirectional.all(buttonPadding),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadiusDirectional.all(
-                Radius.circular(getPlatform() == PlatformOS.isIOS ? 5 : 10),
+                Radius.circular(0),
               ),
             ),
             onSelected: (value) {

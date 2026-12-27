@@ -109,7 +109,6 @@ class FAB extends StatelessWidget {
     //             Theme.of(context).colorScheme.onPrimary,
     //             amount: 0.35);
     return OpenContainerNavigation(
-      closedElevation: 10,
       borderRadius: borderRadius,
       closedColor: containerColor,
       button: (openContainer) {

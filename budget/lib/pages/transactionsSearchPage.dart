@@ -413,7 +413,7 @@ class AppliedFilterChip extends StatelessWidget {
           padding:
               EdgeInsetsDirectional.only(start: 14, end: 14, top: 7, bottom: 7),
           decoration: BoxDecoration(
-            borderRadius: BorderRadiusDirectional.circular(8),
+            borderRadius: BorderRadiusDirectional.circular(0),
             border: Border.all(
               color: customBorderColor == null
                   ? Theme.of(context).colorScheme.secondaryContainer

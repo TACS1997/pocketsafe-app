@@ -221,11 +221,11 @@ class _HomePageObjectivesState extends State<HomePageObjectives> {
                       decoration: BoxDecoration(
                         boxShadow: boxShadowCheck(boxShadowGeneral(context)),
                         borderRadius:
-                            BorderRadiusDirectional.circular(borderRadius),
+                            BorderRadiusDirectional.circular(0),
                       ),
                       child: ClipRRect(
                         borderRadius:
-                            BorderRadiusDirectional.circular(borderRadius),
+                            BorderRadiusDirectional.circular(0),
                         child: Tappable(
                           color: psCardBg(context),
                           borderRadius: borderRadius,
@@ -298,7 +298,7 @@ class EditHomePagePinnedGoalsPopup extends StatelessWidget {
             children: [
               if (showGoalsTotalLabelSetting)
                 ClipRRect(
-                  borderRadius: BorderRadiusDirectional.circular(15),
+                  borderRadius: BorderRadiusDirectional.circular(0),
                   child: TotalSpentToggle(isForGoalTotal: true),
                 ),
               if (allObjectives.length <= 0)

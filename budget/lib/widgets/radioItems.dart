@@ -263,12 +263,8 @@ class _CheckItemsState<T> extends State<CheckItems<T>> {
           duration: Duration(milliseconds: 150),
           child: Tappable(
             customBorderRadius: BorderRadius.vertical(
-              top: Radius.circular(
-                isBeforeSelected ? 0 : borderRadius,
-              ),
-              bottom: Radius.circular(
-                isAfterSelected ? 0 : borderRadius,
-              ),
+              top: Radius.circular(0),
+              bottom: Radius.circular(0),
             ),
             key: ValueKey(selected.toString()),
             onLongPress: widget.onLongPress != null

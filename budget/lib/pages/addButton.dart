@@ -49,7 +49,7 @@ class AddButton extends StatelessWidget {
               width: 1.5,
               color: color,
             ),
-            borderRadius: BorderRadiusDirectional.circular(borderRadius),
+            borderRadius: BorderRadiusDirectional.circular(0),
           ),
           width: width,
           height: height,

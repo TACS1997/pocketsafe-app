@@ -83,7 +83,7 @@ class CategoryIcon extends StatelessWidget {
                         width: 3,
                       ),
                       borderRadius: BorderRadiusDirectional.all(
-                          Radius.circular(borderRadius)),
+                          Radius.circular(0)),
                     )
                   : BoxDecoration(
                       border: Border.all(
@@ -91,7 +91,7 @@ class CategoryIcon extends StatelessWidget {
                         width: 0,
                       ),
                       borderRadius: BorderRadiusDirectional.all(
-                          Radius.circular(borderRadius)),
+                          Radius.circular(0)),
                     ),
               child: Tappable(
                 color: noBackground && category != null

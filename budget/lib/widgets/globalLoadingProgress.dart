@@ -57,8 +57,8 @@ class GlobalLoadingProgressState extends State<GlobalLoadingProgress> {
                     context, Theme.of(context).colorScheme.primary,
                     amount: 0.5),
                 borderRadius: BorderRadiusDirectional.only(
-                  bottomEnd: Radius.circular(5),
-                  topEnd: Radius.circular(5),
+                  bottomEnd: Radius.circular(0),
+                  topEnd: Radius.circular(0),
                 ),
               ),
             ),
@@ -117,16 +117,17 @@ class GlobalLoadingIndeterminateState
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.primaryContainer,
               borderRadius: BorderRadiusDirectional.only(
-                bottomEnd: Radius.circular(5),
-                topEnd: Radius.circular(5),
+                bottomEnd: Radius.circular(0),
+                topEnd: Radius.circular(0),
               ),
             ),
             child: ClipRRect(
               borderRadius: BorderRadiusDirectional.only(
-                bottomEnd: Radius.circular(5),
-                topEnd: Radius.circular(5),
+                bottomEnd: Radius.circular(0),
+                topEnd: Radius.circular(0),
               ),
-              child: IndeterminateProgressBar(),
+              // PocketSafe: it kept the whole app redrawing all the time while hidden
+              child: visible ? IndeterminateProgressBar() : null,
             ),
           ),
         ),
