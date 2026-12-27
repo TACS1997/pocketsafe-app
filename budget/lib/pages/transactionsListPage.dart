@@ -5,7 +5,6 @@ import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
-import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/scrollbarWrap.dart';
 import 'package:budget/database/tables.dart';
@@ -62,6 +61,8 @@ class TransactionsListPageState extends State<TransactionsListPage>
     }
   }
 
+  final month = ValueNotifier(DateTime.now().firstDayOfMonth());
+
   @override
   void initState() {
     super.initState();
@@ -74,8 +75,8 @@ class TransactionsListPageState extends State<TransactionsListPage>
 
   @override
   void dispose() {
-    _scrollController.dispose();
     _pageController.dispose();
+    month.dispose();
     super.dispose();
   }
 
@@ -132,6 +133,13 @@ class TransactionsListPageState extends State<TransactionsListPage>
   Widget build(BuildContext context) {
     return PageFramework(
       title: "transactions".tr(),
+      titleWidget: ValueListenableBuilder(
+        valueListenable: month,
+        builder: (context, DateTime m, _) => TextFont(
+          text: DateFormat(m.year == DateTime.now().year ? "LLLL" : "LLLL y", context.locale.toString()).format(m).capitalizeFirst,
+          fontSize: 26, fontWeight: FontWeight.bold, letterSpacing: -0.4, maxLines: 1,
+        ),
+      ),
       listID: pageId,
       scrollController: _scrollController,
       selectedTransactionsAppBar: SelectedTransactionsAppBar(pageID: pageId),
@@ -240,12 +248,7 @@ class TransactionsListPageState extends State<TransactionsListPage>
                             .justDay(monthOffset: pageOffset);
                         monthSelectorStateKey.currentState
                             ?.setSelectedDateStart(startDate, pageOffset);
-                        double middle = -(MediaQuery.sizeOf(context).width -
-                                    getWidthNavigationSidebar(context)) /
-                                2 +
-                            100 / 2;
-                        monthSelectorStateKey.currentState
-                            ?.scrollTo(middle + (pageOffset - 1) * 100 + 100);
+                        month.value = startDate;
                       },
                       itemBuilder: (BuildContext context, int index) {
                         final int pageOffset =

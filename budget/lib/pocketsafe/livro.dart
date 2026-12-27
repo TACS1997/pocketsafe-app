@@ -80,6 +80,8 @@ const _accent = "0xff0b6b45";
 
 /// Once: the pages and choices this look is made for. Afterwards everything can be changed as usual.
 void livroLook(Map<String, dynamic> settings) {
+  // the slip has everything on one page, so it opens there; asking for the title first stays in Settings
+  if (settings["livroSlip"] != true) settings.addAll({"askForTransactionTitle": false, "livroSlip": true});
   if (settings["livro"] == true) return;
   final look = <String, dynamic>{
     "font": "IBMPlexSans", "materialYou": false, "accentSystemColor": false, "accentColor": _accent,
@@ -103,10 +105,10 @@ final _figures = RegExp(r"^[−+\-~≈×]? ?(?:[^\d\s\p{L}]{1,2}|[A-Z]{3}|R\$)? 
 String? livroFont(String text) =>
     appStateSettings["font"] == "IBMPlexSans" && text.length < 24 && _figures.hasMatch(text) ? "IBMPlexMono" : appStateSettings["font"];
 
-const _side = EdgeInsetsDirectional.symmetric(horizontal: 16);
+const livroSide = EdgeInsetsDirectional.symmetric(horizontal: 16);
 
-class _Rule extends StatelessWidget {
-  const _Rule({this.height = 1, this.ink = false});
+class LivroRule extends StatelessWidget {
+  const LivroRule({super.key, this.height = 1, this.ink = false});
   final double height;
   final bool ink;
   @override
@@ -132,7 +134,7 @@ class LivroTitle extends StatelessWidget {
 class LivroTopRule extends StatelessWidget {
   const LivroTopRule({super.key});
   @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 16, 4), child: _Rule(height: 3, ink: true));
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 16, 4), child: LivroRule(height: 3, ink: true));
 }
 
 /// A part of Home set apart from the rest: a band across the page with its own title.
@@ -149,7 +151,7 @@ class LivroZone extends StatelessWidget {
           border: Border.symmetric(horizontal: BorderSide(width: 2, color: getColor(context, "black"))),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: _side.add(const EdgeInsets.only(bottom: 12)), child: TextFont(text: title, fontSize: 22, fontWeight: FontWeight.bold)),
+          Padding(padding: livroSide.add(const EdgeInsets.only(bottom: 12)), child: TextFont(text: title, fontSize: 22, fontWeight: FontWeight.bold)),
           ...children,
         ]),
       );
@@ -185,7 +187,7 @@ class LivroAccounts extends StatelessWidget {
         double balance(WalletWithDetails w) => authorisedBalance(w.wallet.walletPk, w.totalSpent ?? 0);
         final total = s.data!.fold(0.0, (double t, w) => t + balance(w) * amountRatioToPrimaryCurrency(all, w.wallet.currency));
         return Padding(
-          padding: _side,
+          padding: livroSide,
           child: Column(children: [
             for (final w in chosen.isEmpty ? s.data! : chosen)
               InkWell(
@@ -210,7 +212,7 @@ class LivroAccounts extends StatelessWidget {
                   ]),
                 ),
               ),
-            _Rule(ink: true),
+            LivroRule(ink: true),
             InkWell(
               onLongPress: edit,
               child: Padding(
@@ -227,9 +229,9 @@ class LivroAccounts extends StatelessWidget {
                 ),
               ]),
             )),
-            _Rule(ink: true),
+            LivroRule(ink: true),
             SizedBox(height: 2),
-            _Rule(ink: true),
+            LivroRule(ink: true),
             SizedBox(height: 24),
           ]),
         );
@@ -275,7 +277,7 @@ class LivroBudget extends StatelessWidget {
           onTap: () => pushRoute(context, BudgetPage(budgetPk: budget.budgetPk, dateForRange: now)),
           onLongPress: edit,
           child: Container(
-            margin: _side.add(const EdgeInsetsDirectional.only(bottom: 16)),
+            margin: livroSide.add(const EdgeInsetsDirectional.only(bottom: 16)),
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
             decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface, border: Border.all(color: getColor(context, "textLight").withOpacity(0.55))),
             child: Column(children: [
@@ -283,7 +285,7 @@ class LivroBudget extends StatelessWidget {
                 text: "ps-livro-of".tr(namedArgs: {"spent": convertToMoney(all, spent), "amount": convertToMoney(all, amount)}),
                 fontSize: 14, textColor: spent > amount + 0.005 ? getColor(context, "expenseAmount") : getColor(context, "textLight"),
               )),
-              _Rule(ink: true),
+              LivroRule(ink: true),
               CapNote(budget: budget, spent: spent, range: range, color: getColor(context, "textLight")!),
               for (final c in rows.take(5).where((c) => c.total * sign > 0))
                 Padding(
@@ -360,10 +362,10 @@ class LivroMovements extends StatelessWidget {
           final waiting = allWaiting.where((r) => _shown(r.$1)).toList();
           final paid = [for (var i = 0; i < allPaid.length; i++) if (_shown(allPaid[i].$1)) (allPaid[i].$1, allPaid[i].$2, after[i])].take(12).toList();
           return Padding(
-            padding: _side.add(const EdgeInsetsDirectional.only(bottom: 10)),
+            padding: livroSide.add(const EdgeInsetsDirectional.only(bottom: 10)),
             child: Column(children: [
               _Heading("transactions".tr()),
-              _Rule(ink: true),
+              LivroRule(ink: true),
               for (final (t, c) in waiting) _row(context, all, t, c, null),
               for (var i = 0; i < paid.length; i++) _row(context, all, paid[i].$1, paid[i].$2, paid[i].$3, account: wallets.length > 1),
               if (paid.isEmpty && waiting.isEmpty)

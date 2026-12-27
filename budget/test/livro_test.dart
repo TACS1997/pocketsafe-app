@@ -5,7 +5,15 @@ import 'dart:ui' as ui;
 import 'package:budget/colors.dart';
 import 'package:budget/database/initializeDefaultDatabase.dart';
 import 'package:budget/database/tables.dart';
+import 'package:budget/pages/aboutPage.dart';
+import 'package:budget/pages/addTransactionPage.dart';
+import 'package:budget/pages/budgetPage.dart';
+import 'package:budget/pages/creditDebtTransactionsPage.dart';
 import 'package:budget/pages/homePage/homePage.dart';
+import 'package:budget/pages/settingsPage.dart';
+import 'package:budget/pages/transactionsListPage.dart';
+import 'package:budget/pocketsafe/budgetPace.dart';
+import 'package:budget/widgets/selectAmount.dart';
 import 'package:budget/pocketsafe/livro.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -13,10 +21,11 @@ import 'package:budget/struct/defaultCategories.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/languageMap.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/widgets/openPopup.dart' show RoutesToPopAfterDelete;
 import 'package:budget/widgets/bottomNavBar.dart';
 import 'package:budget/widgets/navigationFramework.dart' show navigatorKey;
 import 'package:budget/widgets/watchAllWallets.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -63,6 +72,13 @@ void main() {
     s["showWalletSwitcher"] = true;
     livroLook(s);
     expect([s["showWalletSwitcher"], s["font"]], [true, "DMSans"]);
+  });
+
+  test("a budget's pace counts today, and what is left is shared by the days still to come", () {
+    final month = DateTimeRange(start: DateTime(2026, 6, 1), end: DateTime(2026, 6, 30));
+    expect(budgetPace(100, 300, month, DateTime(2026, 6, 15, 23)), (below: 50.0, perDay: 200 / 16)); // half gone, 16 days with today
+    expect(budgetPace(310, 300, month, DateTime(2026, 6, 30)), (below: -10.0, perDay: -10.0)); // the last day
+    expect(budgetPace(0, 310, DateTimeRange(start: DateTime(2026, 3, 1), end: DateTime(2026, 3, 31)), DateTime(2026, 3, 31, 23)).below, 310); // across the clock change
   });
 
   test("figures get the figures' typeface, words don't", () {
@@ -132,11 +148,14 @@ void main() {
       expect(find.text("Conta à ordem"), findsWidgets);
       expect(find.textContaining("4,522.40"), findsOneWidget); // 3200 + 1450 − 86.40 − 1.20 − 40
       expect(find.textContaining("1,322.40"), findsWidgets); // the account, and after its last movement
-      if (shots != null)
+      Future shoot(WidgetTester t, String page) async {
+        if (shots == null) return;
         await t.runAsync(() async {
           final image = await (t.renderObject(find.byKey(ValueKey("shot"))) as RenderRepaintBoundary).toImage(pixelRatio: 1);
-          await File("$shots/livro-$name.png").writeAsBytes((await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List());
+          await File("$shots/$page-$name.png").writeAsBytes((await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List());
         });
+      }
+      await shoot(t, "livro");
       if (lang.languageCode == "en") {
         await t.tap(find.text("Income"));
         for (var i = 0; i < 4; i++) {
@@ -146,6 +165,48 @@ void main() {
         expect(find.text("Salário"), findsOneWidget);
         expect(find.text("Supermercado"), findsNothing);
         expect(find.textContaining("1,450.00"), findsNWidgets(2)); // the amount, and the balance right after it
+      }
+      for (final m in [
+        movement("Jantar da Ana", -25, first.add(Duration(minutes: 3)), type: TransactionSpecialType.credit),
+        movement("Bilhetes do Rui", 18, first.add(Duration(minutes: 4)), type: TransactionSpecialType.debt),
+        movement("Almoço pago", -9, first.add(Duration(minutes: 5)), type: TransactionSpecialType.credit, paid: false),
+      ]) await database.createOrUpdateTransaction(m, insert: false);
+      await database.createOrUpdateObjective(Objective(
+          objectivePk: "loan", type: ObjectiveType.loan, name: "Carro", amount: 5000, order: 0, dateCreated: first, endDate: DateTime(now.year + 2), income: false, pinned: false, archived: false, walletFk: "0"));
+      await database.createOrUpdateTransaction(movement("Prestação", -1500, first.subtract(Duration(days: 3))).copyWith(objectiveLoanFk: Value("loan")), insert: false);
+      final budget = await database.getBudgetInstance("b");
+      for (final (page, height, widget) in <(String, double, Widget)>[
+        ("transactions", 2340, TransactionsListPage()),
+        ("loans", 2340, CreditDebtTransactions(isCredit: null)),
+        ("budget", 3600, BudgetPage(budgetPk: budget.budgetPk)),
+        ("new", 2340, AddTransactionPage(routesToPopAfterDelete: RoutesToPopAfterDelete.None)),
+        ("more", 3600, MoreActionsPage()),
+        ("settings", 3600, SettingsPageFramework()),
+        ("about", 3600, AboutPage()),
+        ("credits", 3600, CreditsPage()),
+      ]) {
+        t.view.physicalSize = Size(1080, height);
+        navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => widget));
+        for (var i = 0; i < 6; i++) {
+          await t.runAsync(() => Future.delayed(Duration(milliseconds: 120)));
+          await t.pump(Duration(milliseconds: 300));
+        }
+        expect(t.takeException(), null, reason: page);
+        if (page == "budget") for (var i = 0; i < 6; i++) await t.pump(Duration(milliseconds: 600)); // the chart grows
+        await shoot(t, page);
+        if (page == "new") {
+          for (final k in ["1", "2", getDecimalSeparator(), "5"]) await t.tap(find.descendant(of: find.byType(NumberPadAmount), matching: find.text(k)));
+          await t.pump(Duration(milliseconds: 300));
+          expect(find.textContaining("12.5"), findsOneWidget);
+          await t.tap(find.text("more".tr()));
+          for (var i = 0; i < 4; i++) await t.pump(Duration(milliseconds: 300));
+          expect(find.byType(NumberPadAmount), findsNothing);
+          expect(find.byType(TransactionNotesTextInput), findsOneWidget);
+          expect(t.takeException(), null, reason: page);
+          await shoot(t, "new-more");
+        }
+        navigatorKey.currentState!.pop();
+        for (var i = 0; i < 3; i++) await t.pump(Duration(milliseconds: 300));
       }
       await t.pumpWidget(SizedBox());
       await t.pump(Duration(seconds: 5));

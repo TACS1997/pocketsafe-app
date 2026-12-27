@@ -1,4 +1,5 @@
 // The real statement check page on a throwaway in-memory database, with made-up lines.
+import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/database/initializeDefaultDatabase.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart' show psMask;
@@ -333,7 +334,7 @@ void main() {
     await tapText(t, "New 1");
     await tapText(t, "Loja Nova");
     await t.pump(Duration(seconds: 2));
-    expect(find.text("Add Transaction"), findsOneWidget);
+    expect(find.byType(AddTransactionPage), findsOneWidget);
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.textContaining("9.99"), findsWidgets);
     await close(t);

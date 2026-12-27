@@ -1,4 +1,9 @@
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/widgets/textWidgets.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:budget/pocketsafe/people.dart' show SharedBadge, psIsPersonDebt, psLoanLabel, psShowTotal;
 import 'package:budget/pocketsafe/splitPage.dart';
+import 'package:budget/pages/objectivePage.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -6,18 +11,11 @@ import 'package:budget/pages/addObjectivePage.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/editObjectivesPage.dart';
 import 'package:budget/pages/objectivesListPage.dart';
-import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
-import 'package:budget/widgets/animatedExpanded.dart';
-import 'package:budget/widgets/button.dart';
-import 'package:budget/widgets/dropdownSelect.dart';
-import 'package:budget/widgets/extraInfoBoxes.dart';
 import 'package:budget/widgets/fab.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
-import 'package:budget/widgets/incomeExpenseTabSelector.dart';
 import 'package:budget/widgets/listItem.dart';
-import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:budget/widgets/noResults.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
@@ -25,16 +23,11 @@ import 'package:budget/widgets/outlinedButtonStacked.dart';
 import 'package:budget/widgets/selectedTransactionsAppBar.dart';
 import 'package:budget/widgets/fadeIn.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
-import 'package:budget/widgets/slidingSelectorIncomeExpense.dart';
 import 'package:budget/widgets/transactionEntry/transactionEntry.dart';
-import 'package:budget/widgets/util/sliverPinnedOverlapInjector.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:implicitly_animated_reorderable_list/implicitly_animated_reorderable_list.dart';
-import 'package:implicitly_animated_reorderable_list/transitions.dart';
 import 'package:budget/widgets/textInput.dart';
-import 'package:sliver_tools/sliver_tools.dart';
 
 class CreditDebtTransactions extends StatefulWidget {
   const CreditDebtTransactions({required this.isCredit, super.key});
@@ -44,20 +37,12 @@ class CreditDebtTransactions extends StatefulWidget {
   State<CreditDebtTransactions> createState() => CreditDebtTransactionsState();
 }
 
-class CreditDebtTransactionsState extends State<CreditDebtTransactions>
-    with SingleTickerProviderStateMixin {
-  String pageId = "CreditDebt";
-  late ScrollController _scrollController = ScrollController();
-  late TabController _tabController = TabController(
-    length: 2,
-    vsync: this,
-  );
-
-  late bool? isCredit = widget.isCredit;
+class CreditDebtTransactionsState extends State<CreditDebtTransactions> {
+  final String pageId = "CreditDebt";
+  late bool? isCredit = widget.isCredit; // null: both sides
   String? searchValue;
-  FocusNode _searchFocusNode = FocusNode();
-  int? numberLongTerm;
-  bool tabPicked = false;
+  bool allSettled = false;
+  final FocusNode _searchFocusNode = FocusNode();
   GlobalKey<PageFrameworkState> pageState = GlobalKey();
 
   void scrollToTop() {
@@ -65,284 +50,101 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
   }
 
   @override
-  void initState() {
-    super.initState();
-    pickTab();
-  }
-
-  /// PocketSafe: opens on the first tab that has something in it.
-  Future<void> pickTab() async {
-    final [oneTime, longTerm] = await Future.wait<List>([
-      database.watchAllCreditDebtTransactions(isCredit, null).first,
-      database.watchAllObjectives(objectiveType: ObjectiveType.loan, hideArchived: true, isIncome: isCredit).first,
-    ]);
-    if (!mounted) return;
-    if (oneTime.isEmpty && longTerm.isNotEmpty) _tabController.index = 1;
-    setState(() => tabPicked = true);
-  }
-
-  @override
   void dispose() {
-    _tabController.dispose();
-    // PageFramework takes care of the dispose lifecycle
-    // _scrollController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
-  List<Widget> oneTimeLoanList(bool hasSomeLongTermLoans) {
-    return [
-      StreamBuilder<List<Transaction>>(
-        stream: database.watchAllCreditDebtTransactions(isCredit, searchValue),
-        builder: (context, snapshot) {
-          if (snapshot.hasData) {
-            if (snapshot.data!.length <= 0) {
-              return SliverToBoxAdapter(
-                child: Center(
-                  child: Column(
-                    children: [
-                      NoResults(
-                        message: "no-transactions-found".tr(),
-                      ),
-                      if (hasSomeLongTermLoans)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(top: 20),
-                          child: ExtraInfoButton(
-                            onTap: () {
-                              _tabController.animateTo(1);
-                            },
-                            color: Theme.of(context)
-                                .colorScheme
-                                .secondaryContainer
-                                .withOpacity(0.4),
-                            icon: appStateSettings["outlinedIcons"]
-                                ? Icons.av_timer_outlined
-                                : Icons.av_timer_rounded,
-                            text: "view-long-term-loans".tr(),
-                          ),
+  /// One side of the account: what they owe me, or what I owe. A tap shows only that side, another shows both again.
+  Widget side(BuildContext context, bool lent) {
+    final all = Provider.of<AllWallets>(context);
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: isCredit == lent,
+        child: InkWell(
+          onTap: () => setState(() => isCredit = isCredit == lent ? null : lent),
+          child: AnimatedOpacity(
+            duration: Duration(milliseconds: 200),
+            opacity: isCredit == !lent ? 0.4 : 1,
+            child: Padding(
+              padding: EdgeInsetsDirectional.only(top: 8, bottom: 12, start: lent ? 0 : 12, end: lent ? 12 : 0),
+              child: StreamBuilder<TotalWithCount?>(
+                stream: database.watchTotalWithCountOfCreditDebt(allWallets: all, isCredit: lent, searchString: searchValue, selectedTab: null),
+                builder: (context, a) => StreamBuilder<TotalWithCount?>(
+                  stream: database.watchTotalWithCountOfCreditDebtLongTermLoansOffset(allWallets: all, isCredit: lent, searchString: searchValue, selectedTab: null),
+                  builder: (context, b) {
+                    // what I lent went out, so it is negative until it comes back
+                    final total = ((a.data?.total ?? 0) + (b.data?.total ?? 0)) * (lent ? -1 : 1);
+                    return Column(crossAxisAlignment: lent ? CrossAxisAlignment.start : CrossAxisAlignment.end, children: [
+                      TextFont(text: (lent ? "ps-owed-to-me" : "ps-owed-by-me").tr(), fontSize: 15, textColor: getColor(context, "textLight")),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: TextFont(
+                          text: convertToMoney(all, total.abs() < 0.005 ? 0 : total),
+                          fontSize: 27,
+                          fontWeight: FontWeight.bold,
+                          textColor: total.abs() < 0.005 ? getColor(context, "black") : getColor(context, lent ? "incomeAmount" : "expenseAmount"),
                         ),
-                    ],
-                  ),
+                      ),
+                    ]);
+                  },
                 ),
-              );
-            }
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-            return SliverImplicitlyAnimatedList<Transaction>(
-              spawnIsolate: false,
-              items: snapshot.data!,
-              areItemsTheSame: (a, b) => a.transactionPk == b.transactionPk,
-              insertDuration: Duration(milliseconds: 500),
-              removeDuration: Duration(milliseconds: 500),
-              updateDuration: Duration(milliseconds: 500),
-              itemBuilder: (BuildContext context, Animation<double> animation,
-                  Transaction item, int index) {
-                return SizeFadeTransition(
-                  sizeFraction: 0.7,
-                  key: ValueKey(item.transactionPk),
-                  curve: Curves.easeInOut,
-                  animation: animation,
-                  child: TransactionEntry(
-                    openPage: AddTransactionPage(
-                      transaction: item,
-                      routesToPopAfterDelete: RoutesToPopAfterDelete.One,
-                    ),
-                    transaction: item,
-                    listID: "CreditDebt",
-                    key: ValueKey(item.transactionPk),
-                    transactionAfter:
-                        nullIfIndexOutOfRange(snapshot.data!, index + 1),
-                    transactionBefore:
-                        nullIfIndexOutOfRange(snapshot.data!, index - 1),
-                  ),
-                );
-              },
-            );
-          } else {
-            return SliverToBoxAdapter();
-          }
-        },
-      ),
-      SliverToBoxAdapter(
-        child: SizedBox(height: 75),
-      ),
+  Widget count(BuildContext context, int n) => TextFont(text: "$n", fontSize: 14, textColor: getColor(context, "textLight"));
+
+  Widget entries(List<Transaction> list) => SliverList.builder(
+        itemCount: list.length,
+        itemBuilder: (context, i) => TransactionEntry(
+          key: ValueKey(list[i].transactionPk),
+          openPage: AddTransactionPage(transaction: list[i], routesToPopAfterDelete: RoutesToPopAfterDelete.One),
+          transaction: list[i],
+          listID: pageId,
+          transactionAfter: nullIfIndexOutOfRange(list, i + 1),
+          transactionBefore: nullIfIndexOutOfRange(list, i - 1),
+        ),
+      );
+
+  /// With my people, long loans, and what is paid back.
+  List<Widget> sections(BuildContext context, List<Transaction> oneTime, List<Objective> loans) {
+    final open = oneTime.where((t) => t.paid).toList(), settled = oneTime.where((t) => !t.paid).toList();
+    bool withPerson(Objective o) => o.income || getIsDifferenceOnlyLoan(o) || psIsPersonDebt(o.objectivePk); // what I lent is always to someone
+    final people = loans.where(withPerson).toList(), long = loans.where((o) => !withPerson(o)).toList();
+    final shown = allSettled || searchValue != null ? settled : settled.take(5).toList();
+    Widget box(Widget child) => SliverToBoxAdapter(child: child);
+    return [
+      if (open.isEmpty && people.isEmpty && long.isEmpty)
+        box(Padding(padding: const EdgeInsets.only(top: 20), child: NoResults(message: (searchValue == null ? "ps-loans-none" : "no-transactions-found").tr()))),
+      if (open.isNotEmpty || people.isNotEmpty) ...[
+        box(LivroHeading("ps-people".tr(), end: count(context, open.length + people.length))),
+        SliverList.list(children: [for (final o in people) LivroLoan(objective: o, key: ValueKey(o.objectivePk))]),
+        entries(open),
+      ],
+      if (long.isNotEmpty) ...[
+        box(LivroHeading("long-term".tr(), end: count(context, long.length))),
+        SliverList.list(children: [for (final o in long) LivroLoan(objective: o, key: ValueKey(o.objectivePk))]),
+      ],
+      if (settled.isNotEmpty) ...[
+        box(LivroHeading("ps-loans-settled".tr(), end: count(context, settled.length))),
+        entries(shown),
+        if (shown.length < settled.length)
+          box(LivroRow(title: "ps-loans-settled-all".tr(namedArgs: {"n": "${settled.length}"}), titleColour: Theme.of(context).colorScheme.primary, onTap: () => setState(() => allSettled = true))),
+      ],
+      box(SizedBox(height: 90)),
     ];
   }
 
   @override
   Widget build(BuildContext context) {
-    List<Widget> longTermLoansList = [
-      // PocketSafe: what I owe splits into loans (a bank) and debts (to one of my people)
-      if (isCredit != true) ...[
-        ObjectiveList(
-          showExamplesIfEmpty: false,
-          objectiveType: ObjectiveType.loan,
-          showAddButton: false,
-          searchFor: searchValue,
-          isIncome: false,
-          psWithPerson: false,
-          psHeader: "ps-loans-bank".tr(),
-        ),
-        ObjectiveList(
-          showExamplesIfEmpty: false,
-          objectiveType: ObjectiveType.loan,
-          showAddButton: false, // the + at the side adds one
-          searchFor: searchValue,
-          isIncome: false,
-          psWithPerson: true,
-          psHeader: "ps-loans-people".tr(),
-        ),
-        // "All" also has what I lent, apart from what I owe
-        if (isCredit == null)
-          ObjectiveList(
-            showExamplesIfEmpty: false,
-            objectiveType: ObjectiveType.loan,
-            showAddButton: false,
-            searchFor: searchValue,
-            isIncome: true,
-            psHeader: "lent".tr(),
-          ),
-      ] else
-        ObjectiveList(
-          showExamplesIfEmpty: false,
-          objectiveType: ObjectiveType.loan,
-          showAddButton: true,
-          searchFor: searchValue,
-          isIncome: isCredit,
-        ),
-    ];
-
-    List<Widget> loanInfoAppBar = [
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsetsDirectional.only(bottom: 8.0),
-          child: CenteredAmountAndNumTransactions(
-            totalWithCountStream: database.watchTotalWithCountOfCreditDebt(
-              allWallets: Provider.of<AllWallets>(context),
-              isCredit: isCredit,
-              searchString: searchValue,
-              selectedTab: _tabController.index,
-            ),
-            totalWithCountStream2:
-                database.watchTotalWithCountOfCreditDebtLongTermLoansOffset(
-              allWallets: Provider.of<AllWallets>(context),
-              isCredit: isCredit,
-              searchString: searchValue,
-              selectedTab: _tabController.index,
-            ),
-            showIncomeArrow: false,
-            getInitialText: (totalAmount) {
-              if (totalAmount < 0) {
-                return "you-get".tr();
-              } else if (totalAmount > 0) {
-                return "you-owe".tr();
-              } else {
-                return null;
-              }
-            },
-            getTextColor: (totalAmount) {
-              return isCredit == null
-                  ? totalAmount == 0
-                      ? getColor(context, "black")
-                      : totalAmount < 0
-                          ? getColor(context, "unPaidUpcoming")
-                          : getColor(context, "unPaidOverdue")
-                  : isCredit == true
-                      ? getColor(context, "unPaidUpcoming")
-                      : getColor(context, "unPaidOverdue");
-            },
-            textColor: Colors.black,
-          ),
-        ),
-      ),
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: EdgeInsetsDirectional.symmetric(
-              horizontal: getHorizontalPaddingConstrained(context)),
-          child: Row(
-            children: [
-              SizedBox(width: 13),
-              Flexible(
-                child: AnimatedSize(
-                  clipBehavior: Clip.none,
-                  duration: Duration(milliseconds: 500),
-                  child: SlidingSelectorIncomeExpense(
-                    useHorizontalPaddingConstrained: false,
-                    initialIndex: isCredit == null
-                        ? 0
-                        : isCredit == true
-                            ? 1
-                            : 2,
-                    onSelected: (int index) {
-                      if (index == 1)
-                        isCredit = null;
-                      else if (index == 2)
-                        isCredit = true;
-                      else if (index == 3) isCredit = false;
-                      setState(() {});
-                    },
-                    options: ["all", "lent", "borrowed"],
-                    customPadding: EdgeInsetsDirectional.zero,
-                  ),
-                ),
-              ),
-              AnimatedSizeSwitcher(
-                child: searchValue == null
-                    ? Padding(
-                        padding: const EdgeInsetsDirectional.only(start: 7.0),
-                        child: ButtonIcon(
-                          key: ValueKey(1),
-                          onTap: () {
-                            setState(() {
-                              searchValue = "";
-                            });
-                            _searchFocusNode.requestFocus();
-                          },
-                          icon: Icons.search,
-                        ),
-                      )
-                    : Container(
-                        key: ValueKey(2),
-                      ),
-              ),
-              SizedBox(width: 13),
-            ],
-          ),
-        ),
-      ),
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: EdgeInsetsDirectional.symmetric(
-              horizontal: getHorizontalPaddingConstrained(context)),
-          child: AnimatedExpanded(
-            expand: searchValue != null,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(top: 8),
-              child: TextInput(
-                labelText: "search-loans-placeholder".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.search_outlined
-                    : Icons.search_rounded,
-                focusNode: _searchFocusNode,
-                onSubmitted: (value) {
-                  setState(() {
-                    searchValue = value == "" ? null : value;
-                  });
-                },
-                onChanged: (value) {
-                  setState(() {
-                    searchValue = value == "" ? null : value;
-                  });
-                },
-                autoFocus: false,
-              ),
-            ),
-          ),
-        ),
-      ),
-      SliverToBoxAdapter(
-        child: SizedBox(height: 10),
-      ),
-    ];
-
+    final ink = getColor(context, "black");
+    final type = isCredit == false ? TransactionSpecialType.debt : TransactionSpecialType.credit;
     return WillPopScope(
       onWillPop: () async {
         if ((globalSelectedID.value[pageId] ?? []).length > 0) {
@@ -353,261 +155,129 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
           return true;
         }
       },
-      child: StreamBuilder<List<Objective?>>(
-          stream: database.watchAllObjectives(
-            objectiveType: ObjectiveType.loan,
-            hideArchived: true,
-            showDifferenceLoans: null,
-          ),
-          builder: (context, allLoanObjectivesSnapshot) {
-            return PageFramework(
-              key: pageState,
-              scrollController: _scrollController,
-              resizeToAvoidBottomInset: true,
-              actions: [
-                // PocketSafe: split an expense with friends; shares land in their loans here
+      child: StreamBuilder<List<Objective>>(
+        stream: database.watchAllObjectives(objectiveType: ObjectiveType.loan, searchFor: searchValue),
+        builder: (context, loans) => StreamBuilder<List<Transaction>>(
+          stream: database.watchAllCreditDebtTransactions(isCredit, searchValue),
+          builder: (context, oneTime) => PageFramework(
+            key: pageState,
+            resizeToAvoidBottomInset: true,
+            horizontalPaddingConstrained: true,
+            listID: pageId,
+            title: isCredit == true ? "lent".tr() : isCredit == false ? "ps-debts-title".tr() : "loans".tr(),
+            dragDownToDismiss: true,
+            actions: [
+              // PocketSafe: split an expense with friends; shares land in their loans here
+              IconButton(tooltip: "ps-split-new-entry".tr(), icon: Icon(Icons.call_split_rounded), onPressed: () => pushRoute(context, SplitEntryPage())),
+              if (loans.data?.isNotEmpty == true)
                 IconButton(
-                  tooltip: "ps-split-new-entry".tr(),
-                  icon: Icon(Icons.call_split_rounded),
-                  onPressed: () => pushRoute(context, SplitEntryPage()),
+                  tooltip: "edit".tr(),
+                  icon: Icon(appStateSettings["outlinedIcons"] ? Icons.edit_outlined : Icons.edit_rounded),
+                  onPressed: () => pushRoute(context, EditObjectivesPage(objectiveType: ObjectiveType.loan)),
                 ),
-                (allLoanObjectivesSnapshot.data?.length ?? 0) <= 0
-                    ? StreamBuilder<List<Objective?>>(
-                        stream: database.watchAllObjectives(
-                            objectiveType: ObjectiveType.loan,
-                            hideArchived: false,
-                            showDifferenceLoans: null,
-                            limit: 1),
-                        builder: (context, snapshot) {
-                          if (snapshot.hasData == false)
-                            return SizedBox.shrink();
-                          if ((snapshot.data?.length ?? 0) <= 0)
-                            return SizedBox.shrink();
-                          return CustomPopupMenuButton(
-                            showButtons: enableDoubleColumn(context),
-                            keepOutFirst: true,
-                            items: [
-                              DropdownItemMenu(
-                                id: "edit-loans",
-                                label: "edit".tr(),
-                                icon: appStateSettings["outlinedIcons"]
-                                    ? Icons.edit_outlined
-                                    : Icons.edit_rounded,
-                                action: () {
-                                  pushRoute(
-                                    context,
-                                    EditObjectivesPage(
-                                      objectiveType: ObjectiveType.loan,
-                                    ),
-                                  );
-                                },
-                              ),
-                            ],
-                          );
-                        },
-                      )
-                    : SizedBox.shrink(),
-              ],
-              floatingActionButton: AnimateFABDelayed(
-                fab: AddFAB(
-                  tooltip: isCredit == true || isCredit == null
-                      ? "add-credit".tr()
-                      : "add-debt".tr(),
-                  onTap: () {
-                    openBottomSheet(
-                      context,
-                      AddLoanPopup(
-                        selectedTransactionType:
-                            isCredit == true || isCredit == null
-                                ? TransactionSpecialType.credit
-                                : TransactionSpecialType.debt,
+              IconButton(
+                tooltip: "search-loans-placeholder".tr(),
+                icon: Icon(searchValue == null ? Icons.search_rounded : Icons.search_off_rounded),
+                onPressed: () {
+                  setState(() => searchValue = searchValue == null ? "" : null);
+                  if (searchValue != null) WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocusNode.requestFocus());
+                },
+              ),
+            ],
+            floatingActionButton: AnimateFABDelayed(
+              fab: AddFAB(
+                tooltip: isCredit == false ? "add-debt".tr() : "add-credit".tr(),
+                onTap: () => openBottomSheet(context, AddLoanPopup(selectedTransactionType: type)),
+              ),
+            ),
+            selectedTransactionsAppBar: SelectedTransactionsAppBar(pageID: pageId, enableSettleAllButton: true),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: livroSide,
+                  child: Column(children: [
+                    if (searchValue != null)
+                      TextInput(
+                        labelText: "search-loans-placeholder".tr(),
+                        icon: Icons.search_rounded,
+                        focusNode: _searchFocusNode,
+                        padding: const EdgeInsetsDirectional.only(bottom: 8),
+                        onChanged: (value) => setState(() => searchValue = value),
+                        autoFocus: false,
                       ),
-                    );
-                  },
+                    IntrinsicHeight(
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [side(context, true), Container(width: 1, color: ink), side(context, false)]),
+                    ),
+                    LivroRule(ink: true),
+                    SizedBox(height: 2),
+                    LivroRule(ink: true),
+                  ]),
                 ),
               ),
-              listID: pageId,
-              // PocketSafe: the title says which list this is
-              title: isCredit == true ? "lent".tr() : isCredit == false ? "ps-debts-title".tr() : "loans".tr(),
-              dragDownToDismiss: true,
-              bodyBuilder: (scrollController, scrollPhysics, sliverAppBar) {
-                if (allLoanObjectivesSnapshot.hasData == false || !tabPicked)
-                  return SizedBox.shrink();
-                if ((allLoanObjectivesSnapshot.data?.length ?? 0) <= 0) {
-                  numberLongTerm = 0;
-                  _tabController.index = 0;
-                  return CustomScrollView(
-                    controller: _scrollController,
-                    slivers: [
-                      sliverAppBar,
-                      // PocketSafe: same air under the title bar as other pages
-                      SliverToBoxAdapter(child: SizedBox(height: 18)),
-                      ...loanInfoAppBar,
-                      ...oneTimeLoanList(false)
-                    ],
-                  );
-                }
-                // Set the tab to long term if none were added previously, but one was added
-                if (numberLongTerm == 0) {
-                  _tabController.index = 1;
-                  numberLongTerm = allLoanObjectivesSnapshot.data?.length ?? 0;
-                }
-                return NestedScrollView(
-                  controller: _scrollController,
-                  headerSliverBuilder:
-                      (BuildContext contextHeader, bool innerBoxIsScrolled) {
-                    return <Widget>[
-                      SliverOverlapAbsorber(
-                        handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
-                            contextHeader),
-                        sliver: MultiSliver(
-                          children: [
-                            sliverAppBar,
-                            SliverToBoxAdapter(child: SizedBox(height: 18)),
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: EdgeInsetsDirectional.only(bottom: 13),
-                                child: Padding(
-                                  padding: EdgeInsetsDirectional.symmetric(
-                                    horizontal: getHorizontalPaddingConstrained(
-                                          context,
-                                          enabled:
-                                              enableDoubleColumn(context) ==
-                                                  false,
-                                        ) +
-                                        13,
-                                  ),
-                                  child: Padding(
-                                    padding: EdgeInsetsDirectional.symmetric(
-                                      horizontal:
-                                          getHorizontalPaddingConstrained(
-                                              context),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: IncomeExpenseTabSelector(
-                                            hasBorderRadius: true,
-                                            onTabChanged: (_) {},
-                                            initialTabIsIncome: false,
-                                            showIcons: false,
-                                            tabController: _tabController,
-                                            expenseLabel: "one-time".tr(),
-                                            expenseCustomIcon: Icon(
-                                              appStateSettings["outlinedIcons"]
-                                                  ? Icons
-                                                      .event_available_outlined
-                                                  : Icons
-                                                      .event_available_rounded,
-                                            ),
-                                            incomeLabel: "long-term".tr(),
-                                            incomeCustomIcon: Icon(
-                                              appStateSettings["outlinedIcons"]
-                                                  ? Icons.av_timer_outlined
-                                                  : Icons.av_timer_rounded,
-                                            ),
-                                          ),
-                                        ),
-                                        AnimatedBuilder(
-                                          animation: _tabController.animation!,
-                                          builder: (BuildContext context,
-                                              Widget? child) {
-                                            return ClipRRect(
-                                              borderRadius:
-                                                  BorderRadiusDirectional
-                                                      .circular(15),
-                                              child: SizeTransition(
-                                                sizeFactor:
-                                                    _tabController.animation!,
-                                                axis: Axis.horizontal,
-                                                child: FadeTransition(
-                                                  opacity:
-                                                      _tabController.animation!,
-                                                  child: Padding(
-                                                    padding:
-                                                        const EdgeInsetsDirectional
-                                                            .only(start: 7),
-                                                    child: ButtonIcon(
-                                                      size: 48,
-                                                      iconPadding: 25,
-                                                      key: ValueKey(2),
-                                                      onTap: () {
-                                                        pushRoute(
-                                                          context,
-                                                          EditObjectivesPage(
-                                                            objectiveType:
-                                                                ObjectiveType
-                                                                    .loan,
-                                                          ),
-                                                        );
-                                                      },
-                                                      icon: appStateSettings[
-                                                              "outlinedIcons"]
-                                                          ? Icons.edit_outlined
-                                                          : Icons.edit_rounded,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            );
-                                          },
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            ...loanInfoAppBar,
-                          ],
-                        ),
-                      ),
-                    ];
-                  },
-                  body: Builder(
-                    builder: (contextPageView) {
-                      return TabBarView(
-                        controller: _tabController,
-                        children: [
-                          CustomScrollView(
-                            slivers: [
-                              SliverPinnedOverlapInjector(
-                                handle: NestedScrollView
-                                    .sliverOverlapAbsorberHandleFor(
-                                  contextPageView,
-                                ),
-                              ),
-                              ...oneTimeLoanList(true)
-                            ],
-                          ),
-                          CustomScrollView(
-                            slivers: [
-                              SliverPinnedOverlapInjector(
-                                handle: NestedScrollView
-                                    .sliverOverlapAbsorberHandleFor(
-                                  contextPageView,
-                                ),
-                              ),
-                              ObjectiveListDifferenceLoan(
-                                searchFor: searchValue,
-                              ),
-                              ...longTermLoansList
-                            ],
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                );
-              },
-              selectedTransactionsAppBar: SelectedTransactionsAppBar(
-                pageID: pageId,
-                enableSettleAllButton: true,
-              ),
-            );
-          }),
+              if (loans.hasData && oneTime.hasData)
+                ...sections(context, oneTime.data!, [
+                  for (final o in loans.data!)
+                    if (!o.archived && (getIsDifferenceOnlyLoan(o) ? appStateSettings["longTermLoansDifferenceFeature"] != false : isCredit == null || o.income == isCredit)) o
+                ]),
+            ],
+          ),
+        ),
+      ),
     );
   }
+}
+
+/// A loan that is paid bit by bit: what's left (or paid) of it, a bar, and when it ends.
+class LivroLoan extends StatelessWidget {
+  const LivroLoan({super.key, required this.objective});
+  final Objective objective;
+  @override
+  Widget build(BuildContext context) => WatchTotalAndAmountOfObjective(
+        objective: objective,
+        builder: (amount, total, part) {
+          final muted = getColor(context, "textLight"), running = getIsDifferenceOnlyLoan(objective);
+          // a running account may lean either way; the others say it themselves
+          final lent = running ? getDifferenceOfLoan(objective, total, amount) < 0 : objective.income;
+          final done = part >= 1;
+          final showTotal = running ? appStateSettings["showTotalSpentForObjective"] == true : psShowTotal(objective);
+          final colour = getColor(context, done ? "black" : lent ? "incomeAmount" : "expenseAmount");
+          final status = getObjectiveStatus(context, objective, total, part, amount);
+          return InkWell(
+            onTap: () => pushRoute(context, ObjectivePage(objectivePk: objective.objectivePk)),
+            onLongPress: () => pushRoute(context, AddObjectivePage(routesToPopAfterDelete: RoutesToPopAfterDelete.One, objective: objective)),
+            child: Container(
+              margin: livroSide,
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: TextFont(text: objective.name, fontSize: 16, maxLines: 2)),
+                  SharedBadge(type: "loan", pk: objective.objectivePk, size: 22),
+                  SizedBox(width: 10),
+                  TextFont(
+                    text: getObjectiveAmountSpentLabel(context: context, objective: objective, showTotalSpent: showTotal, objectiveAmount: amount, totalAmount: total),
+                    fontSize: 15, textColor: colour,
+                  ),
+                  if (!running)
+                    TextFont(text: objectiveRemainingAmountText(showTotalSpent: showTotal, objectiveAmount: amount, totalAmount: total, context: context), fontSize: 13, textColor: muted),
+                ]),
+                if (running)
+                  TextFont(text: (done ? "settled" : lent ? "to-collect" : "to-pay").tr().capitalizeFirst, fontSize: 13, textColor: muted)
+                else ...[
+                  SizedBox(height: 8),
+                  LivroBar(part: part),
+                  SizedBox(height: 5),
+                  Row(children: [
+                    TextFont(text: "ps-loan-paid".tr(namedArgs: {"percent": convertToPercent(part * 100)}), fontSize: 13, textColor: muted),
+                    SizedBox(width: 12),
+                    Expanded(child: TextFont(text: status != "" ? status : psLoanLabel(objective), fontSize: 13, textColor: muted, textAlign: TextAlign.end, maxLines: 2)),
+                  ]),
+                ],
+              ]),
+            ),
+          );
+        },
+      );
 }
 
 class AddLoanPopup extends StatelessWidget {

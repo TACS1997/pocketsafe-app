@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/pages/addCategoryPage.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/defaultPreferences.dart';
@@ -48,8 +49,10 @@ class CategoryEntry extends StatelessWidget {
     this.useHorizontalPaddingConstrained = true,
     this.getPercentageAfterText,
     this.percentageOffset = 0,
+    this.ruled = false,
   }) : super(key: key);
 
+  final bool ruled; // PocketSafe: a ruled line that says in words what is left of the limit
   final TransactionCategory category;
   final int transactionCount;
   final double totalSpent;
@@ -77,6 +80,24 @@ class CategoryEntry extends StatelessWidget {
   final bool useHorizontalPaddingConstrained;
   final String Function(double categorySpent)? getPercentageAfterText;
   final double percentageOffset;
+
+  Widget ruledRow(BuildContext context, double spent, double? limit, bool over, double part) {
+    final all = Provider.of<AllWallets>(context);
+    final count = max(transactionCount, 0);
+    final share = "${convertToPercent(part * 100, useLessThanZero: true)} ${isSubcategory ? "of-category".tr().toLowerCase() : getPercentageAfterText?.call(categorySpent) ?? ""}";
+    final note = limit == null
+        ? share
+        : over
+            ? "ps-pace-row-over".tr(namedArgs: {"limit": convertToMoney(all, limit)})
+            : "ps-pace-row-left".tr(namedArgs: {"left": convertToMoney(all, limit - spent), "limit": convertToMoney(all, limit)});
+    final came = showIncomeExpenseIcons && categorySpent > 0; // money that came in, not spending
+    return LivroRow(
+      title: isSubcategory ? "– ${category.name}" : category.name,
+      sub: "$note · $count ${(count == 1 ? "transaction" : "transactions").tr().toLowerCase()}",
+      value: (came ? "+" : "") + convertToMoney(all, spent),
+      valueColour: over ? overSpentColor ?? getColor(context, "expenseAmount") : came ? getColor(context, "incomeAmount") : null,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +161,7 @@ class CategoryEntry extends StatelessWidget {
       ),
       child: Builder(
         builder: (context) {
-          Widget mainCategoryWidget = Padding(
+          Widget mainCategoryWidget = ruled ? ruledRow(context, amountSpent, categoryBudgetLimit == null ? null : spendingLimit, isOverspent, percentSpent) : Padding(
             padding: hasSubCategories
                 ? EdgeInsetsDirectional.zero
                 : EdgeInsetsDirectional.only(
@@ -349,7 +370,7 @@ class CategoryEntry extends StatelessWidget {
               },
               key: ValueKey(category.categoryPk),
               mainCategory: Padding(
-                padding: const EdgeInsetsDirectional.only(
+                padding: ruled ? EdgeInsetsDirectional.zero : const EdgeInsetsDirectional.only(
                     start: 20, end: 25, top: 8, bottom: 8),
                 child: mainCategoryWidget,
               ),
@@ -364,6 +385,7 @@ class CategoryEntry extends StatelessWidget {
                       .forEach((index, subcategoryWithTotal) {
                     categoryEntries.add(
                       CategoryEntry(
+                        ruled: ruled,
                         percentageOffset: totalSpentPercent,
                         onTap: onTap,
                         todayPercent: todayPercent,

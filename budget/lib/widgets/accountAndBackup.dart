@@ -895,15 +895,6 @@ class _BackupManagementState extends State<BackupManagement> {
                       child: AboutInfoBox(
                         title: "web-app".tr(),
                         link: "https://budget-track.web.app/",
-                        color: appStateSettings["materialYou"]
-                            ? Theme.of(context).colorScheme.secondaryContainer
-                            : getColor(context, "lightDarkAccentHeavyLight"),
-                        padding: EdgeInsetsDirectional.only(
-                          start: 5,
-                          end: 5,
-                          bottom: 10,
-                          top: 5,
-                        ),
                       ),
                     ),
                   ],

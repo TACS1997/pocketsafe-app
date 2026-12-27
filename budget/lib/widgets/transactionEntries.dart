@@ -6,13 +6,10 @@ import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/struct/listenableSelector.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
-import 'package:budget/widgets/countNumber.dart';
 import 'package:budget/widgets/dateDivider.dart';
-import 'package:budget/widgets/openContainerNavigation.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
-import 'package:budget/widgets/transactionEntry/incomeAmountArrow.dart';
 import 'package:budget/widgets/transactionEntry/transactionEntry.dart';
 import 'package:budget/widgets/viewAllTransactionsButton.dart';
 import 'package:flutter/material.dart';
@@ -389,11 +386,10 @@ class _TransactionEntriesState extends State<TransactionEntries> {
                                         Provider.of<AllWallets>(context),
                                         netSpent,
                                       )
-                                    : transactionListForDay.length > 1
-                                        ? convertToMoney(
-                                            Provider.of<AllWallets>(context),
-                                            totalSpentForDay)
-                                        : ""),
+                                    : convertToMoney(
+                                        Provider.of<AllWallets>(context),
+                                        totalSpentForDay),
+                            showMonth: widget.enableSpendingSummary == false),
                       );
 
                 if (widget.renderType == TransactionEntriesRenderType.slivers) {
@@ -1004,144 +1000,29 @@ class TransactionsEntriesSpendingSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    double borderRadius = getPlatform() == PlatformOS.isIOS ? 5 : 10;
+    final all = Provider.of<AllWallets>(context);
+    Widget sum(String sign, double amount, Color? colour) => TextFont(text: sign + convertToMoney(all, amount), fontSize: 15, textColor: colour);
     return AnimatedExpanded(
       axis: Axis.vertical,
       expand: show,
-      child: Padding(
-        padding: EdgeInsetsDirectional.symmetric(
-          horizontal: getHorizontalPaddingConstrained(context) + 13,
-          vertical: 5,
-        ),
-        child: OpenContainerNavigation(
-          borderRadius: borderRadius,
-          openPage: WalletDetailsPage(
-            wallet: null,
-            initialSearchFilters: SearchFilters(
-              dateTimeRange: dateTimeRange,
-            ),
+      child: InkWell(
+        onTap: () => pushRoute(context, WalletDetailsPage(wallet: null, initialSearchFilters: SearchFilters(dateTimeRange: dateTimeRange))),
+        onLongPress: onLongPress,
+        child: Container(
+          margin: EdgeInsetsDirectional.symmetric(horizontal: getHorizontalPaddingConstrained(context) + 16),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          width: double.infinity,
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(children: [
+              sum("+", income.abs(), getColor(context, "incomeAmount")),
+              SizedBox(width: 16),
+              sum("−", expense.abs(), getColor(context, "expenseAmount")),
+              SizedBox(width: 16),
+              sum("= ", netSpending, psAmountColour(context, netSpending, getColor(context, "black"))),
+            ]),
           ),
-          button: (openContainer) {
-            return Tappable(
-              borderRadius: borderRadius,
-              color: appStateSettings["materialYou"]
-                  ? dynamicPastel(
-                      context, Theme.of(context).colorScheme.secondaryContainer,
-                      amountDark: 0.5, amountLight: 0)
-                  : getColor(context, "canvasContainer"),
-              onTap: () {
-                // setState(() {
-                //   isExpanded = !isExpanded;
-                // });
-                openContainer();
-              },
-              onLongPress: onLongPress,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(
-                    vertical: 5, horizontal: 5),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          IncomeOutcomeArrow(
-                            color: getColor(context, "expenseAmount"),
-                            isIncome: false,
-                            iconSize: 20,
-                            width: 17,
-                          ),
-                          Flexible(
-                            child: CountNumber(
-                              count: expense.abs(),
-                              duration: Duration(milliseconds: 450),
-                              initialCount: (0),
-                              textBuilder: (number) {
-                                return TextFont(
-                                  text: convertToMoney(
-                                      Provider.of<AllWallets>(context), number,
-                                      finalNumber: expense.abs()),
-                                  fontSize: 15,
-                                  textColor: getColor(context, "expenseAmount"),
-                                  autoSizeText: true,
-                                  minFontSize: 9,
-                                  maxLines: 1,
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          IncomeOutcomeArrow(
-                            color: getColor(context, "incomeAmount"),
-                            isIncome: true,
-                            iconSize: 20,
-                            width: 17,
-                          ),
-                          Flexible(
-                            child: CountNumber(
-                              count: income.abs(),
-                              duration: Duration(milliseconds: 450),
-                              initialCount: (0),
-                              textBuilder: (number) {
-                                return TextFont(
-                                  text: convertToMoney(
-                                      Provider.of<AllWallets>(context), number,
-                                      finalNumber: income.abs()),
-                                  fontSize: 15,
-                                  textColor: getColor(context, "incomeAmount"),
-                                  autoSizeText: true,
-                                  minFontSize: 9,
-                                  maxLines: 1,
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Flexible(
-                            child: CountNumber(
-                              count: netSpending,
-                              duration: Duration(milliseconds: 450),
-                              initialCount: (0),
-                              textBuilder: (number) {
-                                return TextFont(
-                                  text: "=" +
-                                      " " +
-                                      convertToMoney(
-                                          Provider.of<AllWallets>(context),
-                                          number,
-                                          finalNumber: netSpending.abs()),
-                                  fontSize: 15,
-                                  textColor: psAmountColour(context, netSpending, getColor(context, "black")),
-                                  autoSizeText: true,
-                                  minFontSize: 9,
-                                  maxLines: 1,
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
         ),
       ),
     );

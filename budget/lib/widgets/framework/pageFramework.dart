@@ -891,9 +891,38 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
       ),
     );
 
+    // PocketSafe: the title is written from the left, with a thick ruled line under it (the small header, on by default)
+    final bool ruled = appStateSettings["forceSmallHeader"] == true || centeredTitleSmallWithDefault;
+    // that line is what sets it apart from the page, so both have the same colour
+    final Color? appBarBackgroundColor = this.appBarBackgroundColor ?? (ruled ? Theme.of(context).colorScheme.background : null);
+    final String titleString = capitalizeTitle ? title.capitalizeFirst : title;
+
     Widget appBar = SliverAppBar(
       surfaceTintColor: Colors.transparent,
-      bottom: bottom,
+      centerTitle: false,
+      titleSpacing: backButtonEnabled ? 4 : 16,
+      title: ruled
+          ? MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(1.0)),
+              child: titleWidget ??
+                  TextFont(
+                    key: ValueKey(titleString),
+                    text: titleString,
+                    marquee: true,
+                    fontSize: backButtonEnabled ? 21 : 26,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: -0.4,
+                    textColor: textColor ?? getColor(context, "black"),
+                  ),
+            )
+          : null,
+      bottom: bottom ??
+          (ruled && (title != "" || titleWidget != null)
+              ? PreferredSize(
+                  preferredSize: Size.fromHeight(3),
+                  child: Container(height: 3, margin: const EdgeInsets.symmetric(horizontal: 16), color: getColor(context, "black")),
+                )
+              : null),
       shadowColor: getPlatform() == PlatformOS.isIOS
           ? Colors.transparent
           : Theme.of(context).shadowColor.withAlpha(130),
@@ -909,7 +938,7 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
                   : backIcon,
             )
           : Container(),
-      leadingWidth: homeButton ? 100 : null,
+      leadingWidth: homeButton ? 100 : ruled && !backButtonEnabled ? 0 : null,
       backgroundColor: calculateAppBarBGColor(
         context: context,
         appBarBackgroundColor: appBarBackgroundColor,
@@ -933,12 +962,11 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
                     MediaQuery.paddingOf(context).top) /
                 (expandedHeightCalculated - collapsedHeight);
         if (collapsedHeight == expandedHeightCalculated) percent = 1;
-        String titleString = capitalizeTitle ? title.capitalizeFirst : title;
         return FlexibleSpaceBar(
           centerTitle: centeredTitleWithDefault,
           titlePadding:
               EdgeInsetsDirectional.symmetric(vertical: 15, horizontal: homeButton && centeredTitleWithDefault ? 108 : 18),
-          title: MediaQuery(
+          title: ruled ? null : MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(1.0)),
             child: Transform.translate(

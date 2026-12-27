@@ -77,6 +77,7 @@ class SelectAmount extends StatefulWidget {
     this.decimals,
     this.amountTappableBuilder,
     this.showCalculation = true,
+    this.takeFocus = true,
   }) : super(key: key);
   final Function(double, String) setSelectedAmount;
   final String amountPassed;
@@ -101,6 +102,7 @@ class SelectAmount extends StatefulWidget {
   final Widget Function(void Function() onLongPress, String amountConverted)?
       amountTappableBuilder;
   final bool showCalculation;
+  final bool takeFocus; // PocketSafe: false when it sits on a page, next to text fields
 
   @override
   _SelectAmountState createState() => _SelectAmountState();
@@ -282,7 +284,7 @@ class _SelectAmountState extends State<SelectAmount> {
       }
       return KeyEventResult.handled;
     });
-    _focusNode.requestFocus();
+    if (widget.takeFocus) _focusNode.requestFocus();
   }
 
   @override
@@ -351,7 +353,7 @@ class _SelectAmountState extends State<SelectAmount> {
                 ? calculateResult(amount)
                 : double.tryParse(amount) ?? 0),
         amount);
-    bottomSheetControllerGlobal.reMeasure();
+    _reMeasure();
   }
 
   void removeToAmount() {
@@ -371,7 +373,7 @@ class _SelectAmountState extends State<SelectAmount> {
                 ? calculateResult(amount)
                 : double.tryParse(amount) ?? 0),
         amount);
-    bottomSheetControllerGlobal.reMeasure();
+    _reMeasure();
   }
 
   void removeAll() {
@@ -385,7 +387,12 @@ class _SelectAmountState extends State<SelectAmount> {
                 ? calculateResult(amount)
                 : double.tryParse(amount) ?? 0),
         amount);
-    bottomSheetControllerGlobal.reMeasure();
+    _reMeasure();
+  }
+
+  // on a page there is no sheet to measure again
+  void _reMeasure() {
+    if (widget.takeFocus) bottomSheetControllerGlobal.reMeasure();
   }
 
   bool includesOperations(String input, bool includeDecimal) {
@@ -489,7 +496,7 @@ class _SelectAmountState extends State<SelectAmount> {
         this.amount = amount.toString();
       });
       widget.setSelectedAmount(amount, amount.toString());
-      bottomSheetControllerGlobal.reMeasure();
+      _reMeasure();
     }
   }
 
@@ -815,7 +822,7 @@ class _SelectAmountState extends State<SelectAmount> {
                         },
                         onSelected: (TransactionWallet wallet) {
                           setSelectedWallet(wallet);
-                          bottomSheetControllerGlobal.reMeasure();
+                          _reMeasure();
                         },
                         getLabel: (TransactionWallet wallet) {
                           return getWalletStringName(

@@ -15,14 +15,11 @@ import 'package:budget/database/tables.dart' hide AppSettings;
 import 'package:budget/pages/aboutPage.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/billSplitter.dart';
-import 'package:budget/pages/budgetsListPage.dart';
 import 'package:budget/pages/creditDebtTransactionsPage.dart';
 import 'package:budget/pages/editHomePage.dart';
 import 'package:budget/pages/editObjectivesPage.dart';
 import 'package:budget/pages/homePage/homePageNetWorth.dart';
-import 'package:budget/pages/objectivesListPage.dart';
 import 'package:budget/pages/transactionsListPage.dart';
-import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/languageMap.dart';
@@ -39,7 +36,6 @@ import 'package:budget/pages/editBudgetPage.dart';
 import 'package:budget/pages/editCategoriesPage.dart';
 import 'package:budget/pages/editWalletsPage.dart';
 import 'package:budget/pages/notificationsPage.dart';
-import 'package:budget/pages/subscriptionsPage.dart';
 import 'package:budget/widgets/accountAndBackup.dart';
 import 'package:budget/widgets/importDB.dart';
 import 'package:budget/widgets/navigationFramework.dart';
@@ -57,6 +53,8 @@ import 'package:budget/pocketsafe/shopCategories.dart';
 import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/struct/initializeBiometrics.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:budget/pocketsafe/morePanel.dart';
 import 'package:budget/widgets/sliderSelector.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
@@ -148,223 +146,46 @@ class MoreActionsPageState extends State<MoreActionsPage> {
 class MorePages extends StatelessWidget {
   const MorePages({super.key});
 
+  // PocketSafe: what waits for you at the bank, four pages with their figure, then everything else in a list.
   @override
   Widget build(BuildContext context) {
-    bool hasSideNavigation = getIsFullScreen(context);
-
-    return Padding(
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 4),
-      child: Column(
-        children: [
-          // PocketSafe: check last month's statement against what's recorded
-          if (getPlatform() == PlatformOS.isAndroid)
-            Row(
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.only(top: 5, bottom: 5, start: 4, end: 4),
-                    child: SettingsContainer(
-                    title: "ps-statement-title".tr(),
-                    description: "ps-statement-short".tr(),
-                    icon: Icons.fact_check_rounded,
-                    onTap: () => openStatementCheck(context),
-                    isOutlined: true,
-                    isWideOutlined: true,
-                  ),
-                  ),
-                ),
-              ],
-            ),
-          if (getPlatform() == PlatformOS.isAndroid && psOn("bankSync"))
-            Row(
-              children: [
-                Expanded(
-                  child: SettingsContainerOpenPage(
-                    openPage: BankPage(),
-                    title: "ps-bank-title".tr(),
-                    description: "ps-bank-short".tr(),
-                    icon: Icons.account_balance_rounded,
-                    isOutlined: true,
-                    isWideOutlined: true,
-                  ),
-                ),
-              ],
-            ),
-          if (hasSideNavigation == false)
-            Row(
-              children: [
-                Expanded(
-                  child: SettingsContainerOpenPage(
-                    openPage: WalletDetailsPage(wallet: null),
-                    title: navBarIconsData["allSpending"]!.labelLong.tr(),
-                    icon: navBarIconsData["allSpending"]!.iconData,
-                    description: appStateSettings["showExtraInfoText"] == false
-                        ? null
-                        : "all-spending-description".tr(),
-                    isOutlined: true,
-                    isWideOutlined: true,
-                  ),
-                ),
-              ],
-            ),
-          // PocketSafe: About, Feedback and the Google login live in Settings (owner: app things go there)
-          // PocketSafe: Insights (forecast, vs last month, subscription finder)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Expanded(
-                child: SettingsContainerOpenPage(
-                  openPage: InsightsPage(),
-                  title: "ps-insights".tr(),
-                  icon: Icons.insights_rounded,
-                  isOutlined: true,
-                ),
-              ),
-              // PocketSafe: People
-              Expanded(
-                child: SettingsContainerOpenPage(
-                  openPage: ps.PeoplePage(),
-                  title: "ps-people".tr(),
-                  icon: Icons.people_rounded,
-                  isOutlined: true,
-                ),
-              ),
-            ],
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              appStateSettings["showBillSplitterShortcut"] == true &&
-                      hasSideNavigation == false
-                  ? Expanded(
-                      child: SettingsContainerOpenPage(
-                        openPage: BillSplitter(),
-                        title: "bill-splitter".tr(),
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.summarize_outlined
-                            : Icons.summarize_rounded,
-                        isOutlined: true,
-                      ),
-                    )
-                  : SizedBox.shrink(),
-              notificationsGlobalEnabled
-                      ? Expanded(
-                          child: SettingsContainerOpenPage(
-                            openPage: NotificationsPage(),
-                            title: navBarIconsData["notifications"]!.label.tr(),
-                            icon: navBarIconsData["notifications"]!.iconData,
-                            isOutlined: true,
-                          ),
-                        )
-                      : SizedBox.shrink(),
-            ],
-          ),
-          if (hasSideNavigation == false)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Expanded(
-                  child: SettingsContainerOpenPage(
-                    openPage: SubscriptionsPage(),
-                    title: navBarIconsData["subscriptions"]!.label.tr(),
-                    icon: navBarIconsData["subscriptions"]!.iconData,
-                    isOutlined: true,
-                  ),
-                ),
-                Expanded(
-                  child: SettingsContainerOpenPage(
-                    openPage:
-                        UpcomingOverdueTransactions(overdueTransactions: null),
-                    title: navBarIconsData["scheduled"]!.label.tr(),
-                    icon: navBarIconsData["scheduled"]!.iconData,
-                    isOutlined: true,
-                  ),
-                ),
-              ],
-            ),
-          if (hasSideNavigation == false)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Expanded(
-                  child: SettingsContainerOpenPage(
-                    openPage: ObjectivesListPage(
-                      backButton: true,
-                    ),
-                    title: navBarIconsData["goals"]!.label.tr(),
-                    icon: navBarIconsData["goals"]!.iconData,
-                    isOutlined: true,
-                  ),
-                ),
-                Expanded(
-                  child: SettingsContainerOpenPage(
-                    openPage: CreditDebtTransactions(isCredit: null),
-                    title: navBarIconsData["loans"]!.label.tr(),
-                    icon: navBarIconsData["loans"]!.iconData,
-                    isOutlined: true,
-                  ),
-                ),
-              ],
-            ),
-          if (hasSideNavigation == false)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Expanded(
-                  flex: 1,
-                  child: SettingsContainerOpenPage(
-                    isOutlinedColumn: true,
-                    openPage: EditWalletsPage(),
-                    title: navBarIconsData["accountDetails"]!.label.tr(),
-                    icon: navBarIconsData["accountDetails"]!.iconData,
-                    isOutlined: true,
-                  ),
-                ),
-                Expanded(
-                  flex: 1,
-                  child: SettingsContainerOpenPage(
-                    isOutlinedColumn: true,
-                    // If budget page not pinned to home, open budget list page
-                    openPage: appStateSettings["customNavBarShortcut0"] !=
-                                "budgets" &&
-                            appStateSettings["customNavBarShortcut1"] !=
-                                "budgets" &&
-                            appStateSettings["customNavBarShortcut2"] !=
-                                "budgets"
-                        ? BudgetsListPage(enableBackButton: true)
-                        : EditBudgetPage(),
-                    title: navBarIconsData["budgetDetails"]!.label.tr(),
-                    icon: navBarIconsData["budgetDetails"]!.iconData,
-                    iconScale: navBarIconsData["budgetDetails"]!.iconScale,
-                    isOutlined: true,
-                  ),
-                ),
-                Expanded(
-                  flex: 1,
-                  child: SettingsContainerOpenPage(
-                    isOutlinedColumn: true,
-                    openPage: EditCategoriesPage(),
-                    title: navBarIconsData["categoriesDetails"]!.label.tr(),
-                    icon: navBarIconsData["categoriesDetails"]!.iconData,
-                    isOutlined: true,
-                  ),
-                ),
-                Expanded(
-                  flex: 1,
-                  child: SettingsContainerOpenPage(
-                    isOutlinedColumn: true,
-                    openPage: EditAssociatedTitlesPage(),
-                    title: navBarIconsData["titlesDetails"]!.label.tr(),
-                    icon: navBarIconsData["titlesDetails"]!.iconData,
-                    isOutlined: true,
-                  ),
-                )
-              ],
-            ),
-          if (hasSideNavigation) SettingsPageContent(),
-        ],
-      ),
-    );
+    final bool hasSideNavigation = getIsFullScreen(context); // these pages are in the side bar then
+    final bool android = getPlatform() == PlatformOS.isAndroid;
+    Widget row(String title, Widget page, {String? sub}) => LivroRow(
+          title: title,
+          sub: sub,
+          end: Icon(Icons.chevron_right_rounded, size: 22, color: getColor(context, "textLight")),
+          onTap: () => pushRoute(context, page),
+        );
+    return Column(children: [
+      if (android && psOn("bankSync")) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: MoreBankBlock()),
+      if (hasSideNavigation == false) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: MoreTiles()),
+      LivroHeading("ps-more-see".tr()),
+      if (android)
+        LivroRow(
+          title: "ps-statement-title".tr(),
+          sub: "ps-statement-short".tr(),
+          end: Icon(Icons.chevron_right_rounded, size: 22, color: getColor(context, "textLight")),
+          onTap: () => openStatementCheck(context),
+        ),
+      if (hasSideNavigation == false) row(navBarIconsData["allSpending"]!.labelLong.tr(), WalletDetailsPage(wallet: null)),
+      row("ps-insights".tr(), InsightsPage()),
+      if (hasSideNavigation == false) row(navBarIconsData["loans"]!.label.tr(), CreditDebtTransactions(isCredit: null)),
+      row("ps-people".tr(), ps.PeoplePage()),
+      if (appStateSettings["showBillSplitterShortcut"] == true && hasSideNavigation == false) row("bill-splitter".tr(), BillSplitter()),
+      if (hasSideNavigation == false) ...[
+        LivroHeading("ps-more-organise".tr()),
+        row(navBarIconsData["accountDetails"]!.label.tr(), EditWalletsPage()),
+        row(navBarIconsData["categoriesDetails"]!.label.tr(), EditCategoriesPage()),
+        row(navBarIconsData["titlesDetails"]!.label.tr(), EditAssociatedTitlesPage()),
+      ],
+      LivroHeading("ps-more-app".tr()),
+      if (notificationsGlobalEnabled) row(navBarIconsData["notifications"]!.label.tr(), NotificationsPage()),
+      if (hasSideNavigation == false) row("settings".tr(), SettingsPageFramework()),
+      row("about-app".tr(namedArgs: {"app": globalAppName}), AboutPage()),
+      if (hasSideNavigation) SettingsPageContent(),
+      SizedBox(height: 40),
+    ]);
   }
 }
 
@@ -442,18 +263,21 @@ class SettingsPageContent extends StatefulWidget {
 
 class _SettingsPageContentState extends State<SettingsPageContent> {
   String query = "";
+  static final Set<String> open = {}; // the areas left open, until the app closes
 
-  // PocketSafe: settings split into areas; each opens its own page. A search box on top finds any row.
+  // PocketSafe: settings split into areas that open and close on this page. A search box on top finds any row.
   @override
   Widget build(BuildContext context) {
     final areas = <PsSettingsArea>[];
     Widget area(String key, IconData icon, List<Widget> Function(BuildContext) children) {
       areas.add((key, children));
-      return SettingsContainerOpenPage(
-        openPage: SettingsAreaPage(title: "ps-area-$key".tr(), children: children),
+      return SettingsArea(
         title: "ps-area-$key".tr(),
         description: "ps-area-$key-desc".tr(),
         icon: icon,
+        open: open.contains(key),
+        onTap: () => setState(() => open.remove(key) || open.add(key)),
+        children: children,
       );
     }
 
@@ -659,7 +483,7 @@ class _SettingsPageContentState extends State<SettingsPageContent> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsetsDirectional.only(start: 18, end: 18, bottom: 8),
+          padding: const EdgeInsetsDirectional.only(start: 16, end: 16, bottom: 4),
           child: TextInput(
             labelText: "ps-settings-search".tr(),
             icon: Icons.search_rounded,
@@ -673,18 +497,46 @@ class _SettingsPageContentState extends State<SettingsPageContent> {
   }
 }
 
-/// One settings area: its rows on their own page.
-class SettingsAreaPage extends StatelessWidget {
-  const SettingsAreaPage({required this.title, required this.children, super.key});
-  final String title;
+/// One settings area: its name, and its rows under it once open.
+class SettingsArea extends StatelessWidget {
+  const SettingsArea({required this.title, required this.description, required this.icon, required this.open, required this.onTap, required this.children, super.key});
+  final String title, description;
+  final IconData icon;
+  final bool open;
+  final VoidCallback onTap;
   final List<Widget> Function(BuildContext) children;
   @override
-  Widget build(BuildContext context) => PageFramework(
-        title: title,
-        dragDownToDismiss: true,
-        horizontalPaddingConstrained: true,
-        listWidgets: [...children(context), SizedBox(height: 40)],
-      );
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Semantics(
+          button: true,
+          expanded: open,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.only(top: 18, bottom: 8),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 2, color: getColor(context, "black")))),
+              child: Row(children: [
+                Icon(icon, size: 22, color: Theme.of(context).colorScheme.primary),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    TextFont(text: title, fontSize: 18, fontWeight: FontWeight.bold, maxLines: 2),
+                    if (!open) TextFont(text: description, fontSize: 13, maxLines: 3, textColor: getColor(context, "textLight")),
+                  ]),
+                ),
+                Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: getColor(context, "black")),
+              ]),
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: open ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [...children(context), SizedBox(height: 14)]) : SizedBox(width: double.infinity),
+        ),
+      ]);
 }
 
 class AccentColorSetting extends StatelessWidget {

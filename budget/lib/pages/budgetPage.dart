@@ -1,5 +1,7 @@
 import 'dart:math';
 import 'package:budget/pocketsafe/budgetCap.dart';
+import 'package:budget/pocketsafe/budgetPace.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addBudgetPage.dart';
@@ -28,7 +30,6 @@ import 'package:budget/widgets/lineGraph.dart';
 import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
-import 'package:budget/widgets/pieChart.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:budget/widgets/transactionEntries.dart';
 import 'package:budget/widgets/transactionEntry/transactionEntry.dart';
@@ -101,7 +102,6 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
   bool showAllSubcategories = appStateSettings["showAllSubcategories"] == true;
   TransactionCategory? selectedCategory =
       null; //We shouldn't always rely on this, if for example the user changes the category and we are still on this page. But for less important info and O(1) we can reference it quickly.
-  GlobalKey<PieChartDisplayState> _pieChartDisplayStateKey = GlobalKey();
   bool showAllCategoriesWithCategoryLimit =
       appStateSettings["expandAllCategoriesWithSpendingLimits"] == true;
   final scrollController = ScrollController();
@@ -133,10 +133,6 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
     setState(() {
       showAllSubcategories = !showAllSubcategories;
     });
-    Future.delayed(Duration(milliseconds: 10), () {
-      _pieChartDisplayStateKey.currentState!
-          .setTouchedCategoryPk(selectedCategory?.categoryPk);
-    });
 
     updateSettings("showAllSubcategories", showAllSubcategories,
         updateGlobalState: false);
@@ -149,72 +145,6 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
           showAllCategoriesWithCategoryLimit,
           updateGlobalState: false);
     });
-  }
-
-  Widget pieChart({
-    required double totalSpent,
-    required DateTimeRange budgetRange,
-    required bool showAllSubcategories,
-    required VoidCallback toggleAllSubCategories,
-    required List<CategoryWithTotal> dataFilterUnassignedTransactions,
-    required bool hasSubCategories,
-    required Color? pageBackgroundColor,
-  }) {
-    return Column(
-      children: [
-        Container(
-          decoration: BoxDecoration(
-              boxShadow: boxShadowCheck(
-                boxShadowGeneral(context),
-              ),
-              borderRadius: BorderRadiusDirectional.circular(0)),
-          child: PieChartWrapper(
-            pieChartDisplayStateKey: _pieChartDisplayStateKey,
-            data: dataFilterUnassignedTransactions,
-            totalSpent: totalSpent,
-            middleColor: pageBackgroundColor,
-            setSelectedCategory: (categoryPk, category) async {
-              setState(() {
-                selectedCategory = category;
-              });
-              // If we want to select the subcategories main category when tapped
-              // if (category?.mainCategoryPk != null) {
-              //   TransactionCategory mainCategory = await database
-              //       .getCategoryInstance(category!.mainCategoryPk!);
-              //   setState(() {
-              //     selectedCategory = mainCategory;
-              //   });
-              // } else {
-              //   setState(() {
-              //     selectedCategory = category;
-              //   });
-              // }
-            },
-          ),
-        ),
-        PieChartOptions(
-          isIncomeBudget: widget.budget.income == true,
-          hasSubCategories: hasSubCategories,
-          selectedCategory: selectedCategory,
-          onClearSelection: () {
-            setState(() {
-              selectedCategory = null;
-            });
-            _pieChartDisplayStateKey.currentState?.setTouchedIndex(-1);
-          },
-          onEditSpendingGoals: () {
-            pushRoute(
-              context,
-              EditBudgetLimitsPage(
-                budget: widget.budget,
-              ),
-            );
-          },
-          showAllSubcategories: showAllSubcategories,
-          toggleAllSubCategories: toggleAllSubCategories,
-        ),
-      ],
-    );
   }
 
   @override
@@ -263,47 +193,6 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
         }
       },
       child: PageFramework(
-        belowAppBarPaddingWhenCenteredTitleSmall: 0,
-        subtitle: StreamBuilder<List<CategoryWithTotal>>(
-          stream:
-              database.watchTotalSpentInEachCategoryInTimeRangeFromCategories(
-            allWallets: Provider.of<AllWallets>(context),
-            start: budgetRange.start,
-            end: budgetRange.end,
-            categoryFks: widget.budget.categoryFks,
-            categoryFksExclude: widget.budget.categoryFksExclude,
-            budgetTransactionFilters: widget.budget.budgetTransactionFilters,
-            memberTransactionFilters: widget.budget.memberTransactionFilters,
-            member: selectedMember,
-            onlyShowTransactionsBelongingToBudgetPk:
-                widget.budget.sharedKey != null ||
-                        widget.budget.addedTransactionsOnly == true
-                    ? widget.budget.budgetPk
-                    : null,
-            budget: widget.budget,
-          ),
-          builder: (context, snapshot) {
-            double totalSpent = 0;
-            if (snapshot.hasData) {
-              snapshot.data!.forEach((category) {
-                totalSpent = totalSpent + category.total;
-              });
-              totalSpent = totalSpent * determineBudgetPolarity(widget.budget);
-            }
-
-            if (snapshot.hasData) {
-              return TotalSpent(
-                budget: widget.budget,
-                totalSpent: totalSpent,
-                budgetRange: budgetRange,
-              );
-            } else {
-              return SizedBox.shrink();
-            }
-          },
-        ),
-        subtitleAlignment: AlignmentDirectional.bottomStart,
-        subtitleSize: 10,
         backgroundColor: pageBackgroundColor,
         listID: pageId,
         floatingActionButton: AnimateFABDelayed(
@@ -379,9 +268,8 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
         ],
         title: widget.budget.name,
         capitalizeTitle: false,
-        appBarBackgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-        appBarBackgroundColorStart:
-            Theme.of(context).colorScheme.secondaryContainer,
+        appBarBackgroundColor: pageBackgroundColor,
+        appBarBackgroundColorStart: pageBackgroundColor,
         textColor: getColor(context, "black"),
         dragDownToDismiss: true,
         scrollController: scrollController,
@@ -458,6 +346,7 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                       (index, category) {
                         categoryEntries.add(
                           CategoryEntry(
+                            ruled: true,
                             alwaysHide:
                                 showAllCategoriesWithCategoryLimit == false &&
                                     category.transactionCount == -1,
@@ -515,26 +404,18 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                                 setState(() {
                                   selectedCategory = null;
                                 });
-                                _pieChartDisplayStateKey.currentState
-                                    ?.setTouchedIndex(-1);
                               } else {
                                 if (showAllSubcategories ||
                                     tappedCategory.mainCategoryPk == null) {
                                   setState(() {
                                     selectedCategory = tappedCategory;
                                   });
-                                  _pieChartDisplayStateKey.currentState
-                                      ?.setTouchedCategoryPk(
-                                          tappedCategory.categoryPk);
                                 } else {
                                   // We are tapping a subcategoryEntry and it is not in the pie chart
                                   // because showAllSubcategories is false and mainCategoryPk is not null
                                   setState(() {
                                     selectedCategory = tappedCategory;
                                   });
-                                  _pieChartDisplayStateKey.currentState
-                                      ?.setTouchedCategoryPk(
-                                          tappedCategory.mainCategoryPk);
                                 }
                               }
                             },
@@ -553,123 +434,10 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                     // print(s.totalSpent);
                     return MultiSliver(
                       children: [
-                        SliverToBoxAdapter(
-                          child: Container(
-                            padding: EdgeInsetsDirectional.only(
-                              bottom: showingSelectedPeriodAppBar
-                                  ? isPastBudgetButCurrentPeriod == true
-                                      ? 14
-                                      : 5
-                                  : 20,
-                              start: 22,
-                              end: 22,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .secondaryContainer,
-                            ),
-                            child: AnimatedSizeSwitcher(
-                              child: Column(
-                                key: ValueKey(isPastBudgetButCurrentPeriod),
-                                children: [
-                                  Transform.scale(
-                                    alignment:
-                                        AlignmentDirectional.bottomCenter,
-                                    scale: 1500,
-                                    child: Container(
-                                      height: 10,
-                                      width: 100,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .secondaryContainer,
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: EdgeInsetsDirectional.symmetric(
-                                      horizontal:
-                                          getHorizontalPaddingConstrained(
-                                              context),
-                                    ),
-                                    child: StreamBuilder<double?>(
-                                      stream: database.watchTotalOfBudget(
-                                        allWallets:
-                                            Provider.of<AllWallets>(context),
-                                        start: budgetRange.start,
-                                        end: budgetRange.end,
-                                        categoryFks: widget.budget.categoryFks,
-                                        categoryFksExclude:
-                                            widget.budget.categoryFksExclude,
-                                        budgetTransactionFilters: widget
-                                            .budget.budgetTransactionFilters,
-                                        memberTransactionFilters: widget
-                                            .budget.memberTransactionFilters,
-                                        member: selectedMember,
-                                        onlyShowTransactionsBelongingToBudgetPk:
-                                            widget.budget.sharedKey != null ||
-                                                    widget.budget
-                                                            .addedTransactionsOnly ==
-                                                        true
-                                                ? widget.budget.budgetPk
-                                                : null,
-                                        budget: widget.budget,
-                                        searchFilters: SearchFilters(
-                                            paidStatus: [PaidStatus.notPaid]),
-                                        paidOnly: false,
-                                      ),
-                                      builder: (context, snapshot) {
-                                        final double limit = cappedBudget(
-                                            widget.budget,
-                                            budgetAmount,
-                                            s.totalSpent,
-                                            budgetRange,
-                                            context: context); // PocketSafe
-                                        return BudgetTimeline(
-                                          dateForRange: dateForRange,
-                                          budget: widget.budget,
-                                          large: true,
-                                          percent: limit == 0
-                                              ? 0
-                                              : s.totalSpent /
-                                                  limit *
-                                                  100,
-                                          yourPercent: 0,
-                                          todayPercent: isPastBudget == true
-                                              ? -1
-                                              : todayPercent,
-                                          ghostPercent: limit == 0
-                                              ? 0
-                                              : (((snapshot.data ?? 0) *
-                                                          determineBudgetPolarity(
-                                                              widget.budget)) /
-                                                      limit) *
-                                                  100,
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                  isPastBudget == true
-                                      ? SizedBox.shrink()
-                                      : DaySpending(
-                                          budget: widget.budget,
-                                          totalAmount: s.totalSpent,
-                                          large: true,
-                                          budgetRange: budgetRange,
-                                          padding:
-                                              const EdgeInsetsDirectional.only(
-                                                  top: 15, bottom: 0),
-                                        ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
                         SliverPinnedHeader(
                           child: showingSelectedPeriodAppBar
                               // Based on SelectedPeriodHeaderLabel
                               ? Container(
-                                  transform:
-                                      Matrix4.translationValues(0, -1, 0),
                                   padding: const EdgeInsetsDirectional.only(
                                       bottom: 3, top: 3),
                                   child: Row(
@@ -723,18 +491,59 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                                       ),
                                     ],
                                   ),
-                                  decoration: BoxDecoration(
-                                    boxShadow:
-                                        boxShadowCheck(boxShadowSharp(context)),
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .secondaryContainer,
-                                  ),
+                                  color: pageBackgroundColor ?? Theme.of(context).colorScheme.background,
                                 )
                               : Container(),
                         ),
                         SliverToBoxAdapter(
                             child: Column(children: [
+                          Padding(
+                            padding: EdgeInsetsDirectional.symmetric(horizontal: getHorizontalPaddingConstrained(context) + 16),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              if (!showingSelectedPeriodAppBar)
+                                TextFont(text: timeRangeString, fontSize: 14, textColor: getColor(context, "textLight"), maxLines: 2),
+                              SizedBox(height: 10),
+                              BudgetPaceText(budget: widget.budget, spent: s.totalSpent, range: budgetRange, past: isPastBudget),
+                              SizedBox(height: 12),
+                              TotalSpent(budget: widget.budget, totalSpent: s.totalSpent, budgetRange: budgetRange),
+                              CapNote(budget: widget.budget, spent: s.totalSpent, range: budgetRange, color: getColor(context, "textLight")!),
+                              // what is already scheduled in this period, still to be paid
+                              StreamBuilder<double?>(
+                                stream: database.watchTotalOfBudget(
+                                  allWallets: Provider.of<AllWallets>(context),
+                                  start: budgetRange.start,
+                                  end: budgetRange.end,
+                                  categoryFks: widget.budget.categoryFks,
+                                  categoryFksExclude: widget.budget.categoryFksExclude,
+                                  budgetTransactionFilters: widget.budget.budgetTransactionFilters,
+                                  memberTransactionFilters: widget.budget.memberTransactionFilters,
+                                  member: selectedMember,
+                                  onlyShowTransactionsBelongingToBudgetPk:
+                                      widget.budget.sharedKey != null || widget.budget.addedTransactionsOnly == true ? widget.budget.budgetPk : null,
+                                  budget: widget.budget,
+                                  searchFilters: SearchFilters(paidStatus: [PaidStatus.notPaid]),
+                                  paidOnly: false,
+                                ),
+                                builder: (context, snapshot) {
+                                  final waiting = (snapshot.data ?? 0) * determineBudgetPolarity(widget.budget);
+                                  if (waiting < 0.005) return SizedBox.shrink();
+                                  return TextFont(
+                                    text: "ps-pace-scheduled".tr(namedArgs: {"amount": convertToMoney(Provider.of<AllWallets>(context), waiting)}),
+                                    fontSize: 14, textColor: getColor(context, "textLight"), maxLines: 2,
+                                  );
+                                },
+                              ),
+                            ]),
+                          ),
+                          BudgetLineGraph(
+                            budget: widget.budget,
+                            dateForRange: dateForRange,
+                            isPastBudget: isPastBudget,
+                            selectedCategory: selectedCategory,
+                            budgetRange: budgetRange,
+                            showIfNone: false,
+                            showPace: true,
+                          ),
                           appStateSettings["sharedBudgets"]
                               ? BudgetSpenderSummary(
                                   budget: widget.budget,
@@ -744,27 +553,30 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                                       selectedMember = member;
                                       selectedCategory = null;
                                     });
-                                    _pieChartDisplayStateKey.currentState
-                                        ?.setTouchedIndex(-1);
                                   },
                                 )
                               : SizedBox.shrink(),
-                          if (categoryWithTotals.length > 0)
-                            SizedBox(height: 37),
-
-                          if (categoryWithTotals.length > 0)
-                            pieChart(
-                              budgetRange: budgetRange,
-                              totalSpent: s.totalSpent,
+                          if (categoryWithTotals.length > 0) ...[
+                            LivroHeading("ps-pace-where".tr(), top: 10),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                              child: BudgetStrip(
+                                categories: categoryWithTotals,
+                                sign: determineBudgetPolarity(widget.budget),
+                                selectedPk: selectedCategory?.mainCategoryPk ?? selectedCategory?.categoryPk,
+                                onTap: (c) => setState(() => selectedCategory = selectedCategory?.categoryPk == c.categoryPk ? null : c),
+                              ),
+                            ),
+                            PieChartOptions(
+                              isIncomeBudget: widget.budget.income == true,
+                              hasSubCategories: s.hasSubCategories,
+                              selectedCategory: selectedCategory,
+                              onClearSelection: () => setState(() => selectedCategory = null),
+                              onEditSpendingGoals: () => pushRoute(context, EditBudgetLimitsPage(budget: widget.budget)),
                               showAllSubcategories: showAllSubcategories,
                               toggleAllSubCategories: toggleAllSubcategories,
-                              dataFilterUnassignedTransactions:
-                                  s.dataFilterUnassignedTransactions,
-                              hasSubCategories: s.hasSubCategories,
-                              pageBackgroundColor: pageBackgroundColor,
                             ),
-                          // if (snapshot.data!.length > 0)
-                          //   SizedBox(height: 35),
+                          ],
                           ...categoryEntries,
                           if (categoryWithTotals.length > 0)
                             SizedBox(height: 15),
@@ -838,32 +650,6 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                     textColor: getColor(context, "textLight"),
                     // fontWeight: FontWeight.bold,
                   ),
-                ),
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(bottom: 13),
-              child: Container(
-                margin: EdgeInsetsDirectional.symmetric(horizontal: 13),
-                decoration: BoxDecoration(
-                  borderRadius:
-                      BorderRadiusDirectional.all(Radius.circular(0)),
-                  color: appStateSettings["materialYou"]
-                      ? dynamicPastel(context,
-                          Theme.of(context).colorScheme.secondaryContainer,
-                          amount: 0.5)
-                      : getColor(context, "lightDarkAccentHeavyLight"),
-                  boxShadow: boxShadowCheck(boxShadowGeneral(context)),
-                ),
-                child: BudgetLineGraph(
-                  budget: widget.budget,
-                  dateForRange: dateForRange,
-                  isPastBudget: isPastBudget,
-                  selectedCategory: selectedCategory,
-                  budgetRange: budgetRange,
-                  showIfNone: false,
                 ),
               ),
             ),
@@ -1029,6 +815,7 @@ class BudgetLineGraph extends StatefulWidget {
     required this.budgetRange,
     this.showPastSpending = true,
     this.showIfNone = true,
+    this.showPace = false,
     this.padding = EdgeInsetsDirectional.zero,
     super.key,
   });
@@ -1040,6 +827,7 @@ class BudgetLineGraph extends StatefulWidget {
   final DateTimeRange budgetRange;
   final bool showPastSpending;
   final bool showIfNone;
+  final bool showPace; // PocketSafe: a straight line from nothing to the limit, and the limit itself
   final EdgeInsetsDirectional padding;
 
   @override
@@ -1189,6 +977,21 @@ class _BudgetLineGraphState extends State<BudgetLineGraph> {
                   defaultColor: Theme.of(context).colorScheme.primary)
               : Theme.of(context).colorScheme.primary;
           if (widget.showIfNone == false && allZeroes) return SizedBox.shrink();
+          final int days = widget.budgetRange.end.justDay().difference(widget.budgetRange.start.justDay()).inDays + 1;
+          final bool pace = widget.showPace && widget.selectedCategory == null && appStateSettings["showCumulativeSpending"] && pointsList.first.length > 1;
+          final int pastLines = pointsList.length;
+          if (pace) {
+            pointsList.add([
+              for (final x in [pointsList.first.first.x, pointsList.first.last.x]) Pair(x, budgetAmount * (x + 1) / days),
+            ]);
+            // what was spent stops today; only the pace goes on
+            final int today = DateTime.now().justDay().difference(widget.budgetRange.start.justDay()).inDays;
+            if (today >= 0 && today < pointsList.first.last.x) {
+              pointsList.first.removeWhere((p) => p.x > today);
+              // days without movements have no point of their own
+              if (pointsList.first.last.x < today) pointsList.first.add(Pair(today.toDouble(), pointsList.first.last.y));
+            }
+          }
           return Stack(
             children: [
               Padding(
@@ -1199,9 +1002,9 @@ class _BudgetLineGraphState extends State<BudgetLineGraph> {
                   color: lineColor,
                   verticalLineAt: widget.isPastBudget == true
                       ? null
-                      : (budgetRangeEnd
+                      : (budgetRangeEnd.justDay()
                               .difference(
-                                  (widget.dateForRange ?? DateTime.now()))
+                                  (widget.dateForRange ?? DateTime.now()).justDay())
                               .inDays)
                           .toDouble(),
                   endDate: budgetRangeEnd,
@@ -1215,9 +1018,10 @@ class _BudgetLineGraphState extends State<BudgetLineGraph> {
                                       widget.selectedCategory != null
                                   ? lineColor
                                   : Theme.of(context).colorScheme.tertiary)
-                              .withOpacity((index) / snapshot.data!.length)
+                              .withOpacity((index) / snapshot.data!.length),
+                    if (pointsList.length > pastLines) getColor(context, "textLight"),
                   ],
-                  horizontalLineAt: widget.isPastBudget == true ||
+                  horizontalLineAt: pace || widget.isPastBudget == true ||
                           (widget.budget.reoccurrence ==
                                   BudgetReoccurence.custom &&
                               widget.budget.endDate.millisecondsSinceEpoch <

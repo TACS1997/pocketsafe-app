@@ -248,7 +248,7 @@ class _HomePageInsightsState extends State<HomePageInsights> {
   void _changed() {
     _reload?.cancel();
     _reload = Timer(Duration(milliseconds: 800), () {
-      if (mounted) setState(() => future = loadInsights());
+      if (mounted) setState(() { future = loadInsights(); });
     });
   }
 

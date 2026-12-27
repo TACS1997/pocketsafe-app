@@ -198,7 +198,6 @@ class SettingsContainerOpenPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    ColorScheme colorScheme = Theme.of(context).colorScheme;
     return Padding(
       padding: isOutlined == false || isOutlined == null
           ? EdgeInsetsDirectional.zero
@@ -250,8 +249,8 @@ class SettingsContainerOpenPage extends StatelessWidget {
                     children: [
                       if (afterWidget != null) afterWidget!,
                       MoreChevron(
-                          color: colorScheme.secondary,
-                          size: isOutlined == true ? 20 : 30),
+                          color: getColor(context, "textLight"),
+                          size: 22),
                     ],
                   ),
             isOutlined: isOutlined,
@@ -344,7 +343,7 @@ class _SettingsContainerDropdownState extends State<SettingsContainerDropdown> {
               : widget.initial,
           items: widget.items,
           onChanged: widget.onChanged,
-          backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+          backgroundColor: Theme.of(context).colorScheme.background,
           getLabel: widget.getLabel,
           faintValues: widget.faintValues,
         ),
@@ -591,7 +590,7 @@ class SettingsContainer extends StatelessWidget {
               onTap: onTap,
               onLongPress: onLongPress,
               child: Container(
-                margin: EdgeInsetsDirectional.symmetric(horizontal: horizontalPadding ?? 18),
+                margin: EdgeInsetsDirectional.symmetric(horizontal: horizontalPadding ?? 16),
                 decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
                 padding: EdgeInsetsDirectional.symmetric(
                   // (enableBorderRadius &&
@@ -619,10 +618,8 @@ class SettingsContainer extends StatelessWidget {
                                       scale: iconScale ?? 1,
                                       child: Icon(
                                         icon,
-                                        size: iconSize ?? 30,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .secondary,
+                                        size: iconSize ?? 22,
+                                        color: getColor(context, "textLight"),
                                       ),
                                     ),
                                   ),
@@ -634,7 +631,6 @@ class SettingsContainer extends StatelessWidget {
                                     fixParagraphMargin: true,
                                     text: title,
                                     fontSize: 16,
-                                    fontWeight: FontWeight.bold,
                                     maxLines: 5,
                                   )
                                 : Column(
@@ -646,7 +642,6 @@ class SettingsContainer extends StatelessWidget {
                                         fixParagraphMargin: true,
                                         text: title,
                                         fontSize: 16,
-                                        fontWeight: FontWeight.bold,
                                         maxLines: 5,
                                       ),
                                       if (descriptionWidget != null)
@@ -661,9 +656,9 @@ class SettingsContainer extends StatelessWidget {
                                               key: ValueKey(
                                                   description.toString()),
                                               text: description ?? "",
-                                              fontSize: 14,
+                                              fontSize: 13,
                                               maxLines: 5,
-                                              textColor: descriptionColor,
+                                              textColor: descriptionColor ?? getColor(context, "textLight"),
                                             ),
                                           ),
                                         ),
@@ -695,16 +690,15 @@ class SettingsHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsetsDirectional.only(start: 18, end: 18, top: 32),
+      padding: EdgeInsetsDirectional.only(start: 16, end: 16, top: 26),
       child: Container(
         width: double.infinity,
         padding: EdgeInsets.only(bottom: 7),
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 2, color: getColor(context, "black")))),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "black")))),
         child: TextFont(
           text: title.capitalizeFirst,
-          fontSize: 18,
+          fontSize: 17,
           fontWeight: FontWeight.bold,
-          textColor: Theme.of(context).colorScheme.primary,
         ),
       ),
     );

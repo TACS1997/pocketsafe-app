@@ -1,169 +1,98 @@
 import 'package:budget/pocketsafe/updater.dart';
 import 'package:budget/pocketsafe/updateUi.dart';
-import 'dart:math';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
 import 'package:budget/pages/accountsPage.dart';
-import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/database/tables.dart' show schemaVersionGlobal;
 import 'package:budget/pages/debugPage.dart';
 import 'package:budget/pages/onBoardingPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/languageMap.dart';
 import 'package:budget/struct/settings.dart';
-import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
-import 'package:budget/widgets/moreIcons.dart';
-import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/ratingPopup.dart';
-import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:budget/pocketsafe/goHome.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/colors.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
-class AboutPage extends StatefulWidget {
+class AboutPage extends StatelessWidget {
   const AboutPage({Key? key}) : super(key: key);
 
   @override
-  State<AboutPage> createState() => AboutPageState();
-}
-
-class AboutPageState extends State<AboutPage> {
-  @override
   Widget build(BuildContext context) {
-    bool fullScreenLayout = enableDoubleColumn(context);
-    Color containerColor = appStateSettings["materialYou"]
-        ? dynamicPastel(
-            context, Theme.of(context).colorScheme.secondaryContainer,
-            amountLight: 0.2, amountDark: 0.6)
-        : getColor(context, "lightDarkAccent");
-
-    Widget cashewInformation = Wrap(
-      alignment: WrapAlignment.center,
-      runAlignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        Image(
-          image: AssetImage("assets/icon/icon-small.png"),
-          height: 70,
+    final colours = Theme.of(context).colorScheme, on = colours.onPrimary;
+    Widget rule() => Container(height: 3, color: on);
+    return PageFramework(
+      title: "about".tr(),
+      enableHeader: false,
+      dragDownToDismiss: true,
+      slivers: [
+        SliverAppBar(
+          pinned: true,
+          automaticallyImplyLeading: false,
+          toolbarHeight: 48,
+          backgroundColor: colours.primary,
+          surfaceTintColor: Colors.transparent,
+          systemOverlayStyle: ThemeData.estimateBrightnessForColor(colours.primary) == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+          titleSpacing: 4,
+          title: Row(children: [
+            IconButton(
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              onPressed: () => maybePopRoute(context),
+              icon: Icon(Icons.arrow_back_rounded, color: on),
+            ),
+            if (farFromHome(context)) HomeButton(color: on),
+          ]),
         ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.start,
-          children: [
-            Tappable(
-              borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 15,
-              onLongPress: () {
-                if (allowDebugFlags)
-                  pushRoute(
-                    context,
-                    DebugPage(),
-                  );
-              },
-              child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(
-                    vertical: 3, horizontal: 10),
-                child: TextFont(
-                  text: globalAppName,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 25,
-                  textAlign: TextAlign.center,
-                  maxLines: 5,
+        SliverToBoxAdapter(
+          child: Container(
+            color: colours.primary,
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 18),
+            child: Column(children: [
+              rule(),
+              GestureDetector(
+                onLongPress: () {
+                  if (allowDebugFlags) pushRoute(context, DebugPage());
+                },
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextFont(text: globalAppName, fontSize: 52, fontWeight: FontWeight.bold, letterSpacing: -2.4, textColor: on),
+                  ),
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsetsDirectional.symmetric(
-                  vertical: 0, horizontal: 10),
-              child: TextFont(
-                text: getVersionString(),
-                fontSize: 14,
-                textAlign: TextAlign.center,
-                maxLines: 5,
-              ),
-            ),
-          ],
-        )
+              rule(),
+              SizedBox(height: 10),
+              Row(children: [
+                Expanded(child: TextFont(text: "ps-account-book".tr(), fontSize: 17, textColor: on)),
+                TextFont(text: packageInfoGlobal?.version ?? "", fontSize: 17, textColor: on),
+              ]),
+            ]),
+          ),
+        ),
+        SliverToBoxAdapter(child: AboutLinks()),
       ],
     );
+  }
+}
 
-    List<Widget> developmentTeam = [
-      Padding(
-        padding:
-            const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 7),
-        child: Center(
-          child: TextFont(
-            text: "development-team".tr(),
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            textAlign: TextAlign.center,
-            maxLines: 5,
-          ),
-        ),
-      ),
-      Padding(
-        padding:
-            const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 5),
-        child: Tappable(
-          onTap: () => openUrl("https://github.com/TACS1997/pocketsafe-app"),
-          color: containerColor,
-          borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 15,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 13, vertical: 15),
-            child: Column(
-              children: [
-                TextFont(
-                  text: "lead-developer".tr(),
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  textAlign: TextAlign.center,
-                  maxLines: 5,
-                ),
-                TextFont(
-                  text: "TACS1997",
-                  fontSize: 29,
-                  fontWeight: FontWeight.bold,
-                  textColor: Theme.of(context).colorScheme.onPrimaryContainer,
-                  textAlign: TextAlign.center,
-                  maxLines: 5,
-                ),
-                TextFont(
-                  text: "github.com/TACS1997/pocketsafe-app",
-                  fontSize: 16,
-                  textAlign: TextAlign.center,
-                  maxLines: 5,
-                  textColor: getColor(context, "textLight"),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      // GPL-3: credit the original author
-      Padding(
-        padding:
-            const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 7),
-        child: Center(
-          child: TextFont(
-            text: "Based on Cashew by James Kokoska (GPL-3.0)",
-            fontSize: 14,
-            textAlign: TextAlign.center,
-            maxLines: 5,
-            textColor: getColor(context, "textLight"),
-          ),
-        ),
-      ),
-    ];
+/// Everyone and everything PocketSafe is made with (GPL-3 asks to name the app it comes from).
+class CreditsPage extends StatelessWidget {
+  const CreditsPage({super.key});
 
+  @override
+  Widget build(BuildContext context) {
     List<Widget> graphics = [
       AboutInfoBox(
         title: "freepik-credit".tr(),
@@ -193,52 +122,31 @@ class AboutPageState extends State<AboutPage> {
       AboutInfoBox(
         title: "Google ML Kit · google_mlkit plugins (MIT)",
         link: "https://developers.google.com/ml-kit",
-        padding: fullScreenLayout
-            ? EdgeInsetsDirectional.symmetric(horizontal: 7.5, vertical: 5)
-            : null,
       ),
       // PocketSafe: background check for share invites
       AboutInfoBox(
         title: "workmanager (MIT)",
         link: "https://pub.dev/packages/workmanager",
-        padding: fullScreenLayout
-            ? EdgeInsetsDirectional.symmetric(horizontal: 7.5, vertical: 5)
-            : null,
       ),
       AboutInfoBox(
         title: "Flutter",
         link: "https://flutter.dev/",
-        padding: fullScreenLayout
-            ? EdgeInsetsDirectional.symmetric(horizontal: 7.5, vertical: 5)
-            : null,
       ),
       AboutInfoBox(
         title: "Google Cloud APIs",
         link: "https://cloud.google.com/",
-        padding: fullScreenLayout
-            ? EdgeInsetsDirectional.symmetric(horizontal: 7.5, vertical: 5)
-            : null,
       ),
       AboutInfoBox(
         title: "Drift SQL Database",
         link: "https://drift.simonbinder.eu/",
-        padding: fullScreenLayout
-            ? EdgeInsetsDirectional.symmetric(horizontal: 7.5, vertical: 5)
-            : null,
       ),
       AboutInfoBox(
         title: "FL Charts",
         link: "https://github.com/imaNNeoFighT/fl_chart",
-        padding: fullScreenLayout
-            ? EdgeInsetsDirectional.symmetric(horizontal: 7.5, vertical: 5)
-            : null,
       ),
       AboutInfoBox(
         title: "exchange-rates-api".tr(),
         link: "https://github.com/fawazahmed0/exchange-api",
-        padding: fullScreenLayout
-            ? EdgeInsetsDirectional.symmetric(horizontal: 7.5, vertical: 5)
-            : null,
       ),
     ];
 
@@ -492,212 +400,30 @@ class AboutPageState extends State<AboutPage> {
 
     return PageFramework(
       dragDownToDismiss: true,
-      title: "about".tr(),
-      getExtraHorizontalPadding: (context) {
-        double maxWidth = 900;
-        double widthOfScreen = MediaQuery.sizeOf(context).width -
-            getWidthNavigationSidebar(context);
-        return enableDoubleColumn(context)
-            ? max(0, (widthOfScreen - maxWidth) / 2)
-            : getHorizontalPaddingConstrained(context);
-      },
-      sliversBefore: false,
-      slivers: [
-        SliverPadding(
-          padding: fullScreenLayout
-              ? EdgeInsets.zero
-              : EdgeInsetsDirectional.symmetric(horizontal: 7.5),
-          sliver: SliverMasonryGrid(
-            gridDelegate: SliverSimpleGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: fullScreenLayout ? 4 : 2,
-            ),
-            mainAxisSpacing: 0,
-            crossAxisSpacing: 0,
-            delegate: SliverChildBuilderDelegate(
-              (BuildContext context, int index) {
-                return translators[index];
-              },
-              childCount: translators.length,
-            ),
-          ),
+      horizontalPaddingConstrained: true,
+      title: "ps-credits".tr(),
+      listWidgets: [
+        LivroHeading("development-team".tr(), top: 4),
+        LivroRow(
+          title: "TACS1997",
+          sub: "lead-developer".tr(),
+          end: Icon(Icons.open_in_new_rounded, size: 18, color: getColor(context, "textLight")),
+          onTap: () => openUrl("https://github.com/TACS1997/pocketsafe-app"),
         ),
-        SliverToBoxAdapter(child: SizedBox(height: 20)),
+        LivroRow(
+          title: "James Kokoska",
+          sub: "ps-based-on-cashew".tr(),
+          end: Icon(Icons.open_in_new_rounded, size: 18, color: getColor(context, "textLight")),
+          onTap: () => openUrl("https://github.com/jameskokoska/Cashew"),
+        ),
+        LivroHeading("graphics".tr()),
+        ...graphics,
+        LivroHeading("major-tools".tr()),
+        ...majorTools,
+        LivroHeading("translations".tr().capitalizeFirst),
+        ...translators,
+        SizedBox(height: 40),
       ],
-      listWidgets: fullScreenLayout
-          ? [
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Flexible(
-                        child: Column(
-                          children: [
-                            cashewInformation,
-                            SizedBox(height: 15),
-                            AboutLinks(containerColor: containerColor),
-                            HorizontalBreak(
-                                padding: EdgeInsetsDirectional.symmetric(
-                                    horizontal: 10, vertical: 20)),
-                            AboutDeepLinking(),
-                          ],
-                        ),
-                      ),
-                      Flexible(
-                        child: Column(
-                          children: [
-                            for (Widget teamMember in developmentTeam)
-                              Row(children: [Expanded(child: teamMember)]),
-                            HorizontalBreak(
-                                padding: EdgeInsetsDirectional.symmetric(
-                                    horizontal: 10, vertical: 20)),
-                            for (Widget graphicAcknowledge in graphics)
-                              Row(children: [
-                                Expanded(child: graphicAcknowledge)
-                              ]),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-              HorizontalBreak(
-                  padding: EdgeInsetsDirectional.symmetric(
-                      horizontal: 10, vertical: 20)),
-              Padding(
-                padding: EdgeInsetsDirectional.symmetric(horizontal: 7.5),
-                child: SpreadExpandFlex(majorTools: majorTools, maxPerRow: 3),
-              ),
-              HorizontalBreak(
-                padding: EdgeInsetsDirectional.only(
-                    start: 10, end: 10, top: 25, bottom: 10),
-              ),
-            ]
-          : [
-              Padding(
-                padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: 15, vertical: 7),
-                child: cashewInformation,
-              ),
-              SizedBox(height: 5),
-              AboutLinks(containerColor: containerColor),
-              SizedBox(height: 10),
-              HorizontalBreak(),
-              SizedBox(height: 10),
-              ...developmentTeam,
-              SizedBox(height: 5),
-              if (getPlatform(ignoreEmulation: true) == PlatformOS.isAndroid ||
-                  kIsWeb)
-                Padding(
-                  padding:
-                      const EdgeInsetsDirectional.only(top: 10, bottom: 10),
-                  child: HorizontalBreakAbove(
-                      child: Column(
-                    children: [
-                      SizedBox(height: 10),
-                      Padding(
-                        padding: const EdgeInsetsDirectional.symmetric(
-                            horizontal: 15, vertical: 7),
-                        child: Center(
-                          child: TextFont(
-                            text: "advanced-automation".tr(),
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            textAlign: TextAlign.center,
-                            maxLines: 5,
-                          ),
-                        ),
-                      ),
-                      AboutDeepLinking(),
-                      SizedBox(height: 10),
-                    ],
-                  )),
-                ),
-              HorizontalBreak(),
-              SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: 15, vertical: 7),
-                child: Center(
-                  child: TextFont(
-                    text: "graphics".tr(),
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    textAlign: TextAlign.center,
-                    maxLines: 5,
-                  ),
-                ),
-              ),
-              ...graphics,
-              SizedBox(height: 15),
-              Padding(
-                padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: 15, vertical: 7),
-                child: Center(
-                  child: TextFont(
-                    text: "major-tools".tr(),
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    textAlign: TextAlign.center,
-                    maxLines: 5,
-                  ),
-                ),
-              ),
-              ...majorTools,
-              Container(height: 15),
-              Padding(
-                padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: 15, vertical: 7),
-                child: Center(
-                  child: TextFont(
-                    text: "translations".tr().capitalizeFirst,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    textAlign: TextAlign.center,
-                    maxLines: 5,
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                    start: 15, end: 15, top: 5),
-                child: TranslationsHelp(
-                  showIcon: false,
-                  backgroundColor: containerColor,
-                ),
-              ),
-            ],
-    );
-  }
-}
-
-class SpreadExpandFlex extends StatelessWidget {
-  final List<Widget> majorTools;
-  final int maxPerRow;
-
-  SpreadExpandFlex({required this.majorTools, this.maxPerRow = 3});
-
-  @override
-  Widget build(BuildContext context) {
-    List<Row> rows = [];
-    List<Widget> currentRow = [];
-
-    for (int i = 0; i < majorTools.length; i++) {
-      currentRow.add(Expanded(child: majorTools[i]));
-
-      // If the current row is full or it's the last widget, add the row to the rows list
-      if ((i + 1) % maxPerRow == 0 || i == majorTools.length - 1) {
-        rows.add(Row(
-          children: currentRow,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        ));
-        currentRow = [];
-      }
-    }
-
-    return Column(
-      children: rows,
     );
   }
 }
@@ -821,165 +547,43 @@ void deleteAllDataFlow(BuildContext context) {
 }
 
 class AboutLinks extends StatelessWidget {
-  const AboutLinks({required this.containerColor, Key? key}) : super(key: key);
-  final Color containerColor;
+  const AboutLinks({Key? key}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding:
-          const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 5),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // PocketSafe: our source, the app it's built on (GPL-3.0 asks to say so), and updates.
-            _buildTappable(
-              context: context,
-              isExternalLink: true,
-              onTap: () => openUrl("https://github.com/TACS1997/pocketsafe-app"),
-              icon: MoreIcons.github,
-              text: "app-is-open-source".tr(namedArgs: {"app": globalAppName}),
-            ),
-            const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
-            _buildTappable(
-              context: context,
-              isExternalLink: true,
-              onTap: () => openUrl("https://github.com/jameskokoska/Cashew"),
-              icon: appStateSettings["outlinedIcons"] ? Icons.favorite_outline : Icons.favorite_rounded,
-              text: "ps-based-on-cashew".tr(),
-            ),
-            const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
-            _buildTappable(
-              context: context,
-              isExternalLink: false,
-              onTap: () => checkUpdateNow(),
-              icon: appStateSettings["outlinedIcons"] ? Icons.system_update_outlined : Icons.system_update_rounded,
-              text: "ps-check-updates".tr(),
-            ),
-            const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
-            Builder(
-              builder: (c) => _buildTappable(
-                context: c,
-                isExternalLink: false,
-                onTap: () async => shareToClipboard(await shareAppText(), context: c),
-                icon: Icons.share_rounded,
-                text: "ps-share-app".tr(),
-              ),
-            ),
-            const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
-            _buildTappable(
-              context: context,
-              isExternalLink: false,
-              onTap: () =>
-                  openBottomSheet(context, RatingPopup(), fullSnap: true),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.rate_review_outlined
-                  : Icons.rate_review_rounded,
-              text: "feedback".tr(),
-            ),
-            const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
-            _buildTappable(
-              context: context,
-              isExternalLink: true,
-              onTap: () => openUrl("https://github.com/TACS1997/pocketsafe-app/releases"),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.list_alt_outlined
-                  : Icons.list_alt_rounded,
-              text: "changelog".tr(),
-            ),
-            const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
-            _buildTappable(
-              context: context,
-              isExternalLink: false,
-              onTap: () => openOnBoarding(context),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.door_front_door_outlined
-                  : Icons.door_front_door_rounded,
-              text: "view-app-intro".tr(),
-            ),
-            const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
-            _buildTappable(
-              context: context,
-              isExternalLink: true,
-              onTap: () => openUrl("https://github.com/TACS1997/pocketsafe-app/blob/main/PRIVACY.md"),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.policy_outlined
-                  : Icons.policy_rounded,
-              text: "privacy-policy".tr(),
-            ),
-            const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
-            _buildTappable(
-              context: context,
-              isExternalLink: false,
-              onTap: () => openLicensesPage(context),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.account_balance_outlined
-                  : Icons.account_balance_rounded,
-              text: "view-licenses-and-legalese".tr(),
-            ),
-            const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
-            _buildTappable(
-              context: context,
-              isExternalLink: false,
-              onTap: () => deleteAllDataFlow(context),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.delete_sweep_outlined
-                  : Icons.delete_sweep_rounded,
-              text: "delete-all-data".tr(),
-              color: Colors.red.withOpacity(0.4),
-            ),
-          ],
+    Widget row(String text, VoidCallback onTap, {bool web = false, String? sub}) => LivroRow(
+          title: text,
+          sub: sub,
+          onTap: onTap,
+          end: Icon(web ? Icons.open_in_new_rounded : Icons.chevron_right_rounded, size: web ? 18 : 22, color: getColor(context, "textLight")),
+        );
+    return Column(children: [
+      SizedBox(height: 6),
+      row("ps-whats-new".tr(), () => openUrl("https://github.com/TACS1997/pocketsafe-app/releases"), web: true),
+      row("ps-check-updates".tr(), () => checkUpdateNow()),
+      row("ps-send-idea".tr(), () => openBottomSheet(context, RatingPopup(), fullSnap: true)),
+      Builder(builder: (c) => row("ps-share-app".tr(), () async => shareToClipboard(await shareAppText(), context: c))),
+      row("view-app-intro".tr(), () => openOnBoarding(context)),
+      LivroHeading("ps-about-made".tr()),
+      row("ps-based-on-cashew".tr(), () => openUrl("https://github.com/jameskokoska/Cashew"), web: true),
+      row("ps-credits".tr(), () => pushRoute(context, CreditsPage())),
+      row("app-is-open-source".tr(namedArgs: {"app": globalAppName}), () => openUrl("https://github.com/TACS1997/pocketsafe-app"), web: true),
+      row("view-licenses-and-legalese".tr(), () => openLicensesPage(context)),
+      row("privacy-policy".tr(), () => openUrl("https://github.com/TACS1997/pocketsafe-app/blob/main/PRIVACY.md"), web: true),
+      if (getPlatform(ignoreEmulation: true) == PlatformOS.isAndroid || kIsWeb) ...[
+        LivroHeading("advanced-automation".tr()),
+        AboutDeepLinking(),
+      ],
+      SizedBox(height: 22),
+      LivroRow(title: "delete-all-data".tr(), titleColour: getColor(context, "expenseAmount"), onTap: () => deleteAllDataFlow(context)),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextFont(text: getVersionString(), fontSize: 13, textColor: getColor(context, "textLight")),
         ),
       ),
-    );
-  }
-
-  Widget _buildTappable(
-      {required BuildContext context,
-      required VoidCallback onTap,
-      required IconData icon,
-      required String text,
-      required bool isExternalLink,
-      Color? color}) {
-    return Tappable(
-      onTap: onTap,
-      borderRadius: 0,
-      color: color ?? containerColor,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(
-            start: 18, end: 18, top: 11, bottom: 11),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              size: 25,
-              color: Theme.of(context).colorScheme.secondary,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: TextFont(
-                text: text,
-                fontSize: 17,
-                maxLines: 5,
-              ),
-            ),
-            Icon(
-              isExternalLink
-                  ? appStateSettings["outlinedIcons"]
-                      ? Icons.open_in_new_outlined
-                      : Icons.open_in_new_rounded
-                  : appStateSettings["outlinedIcons"]
-                      ? Icons.keyboard_arrow_right_outlined
-                      : Icons.keyboard_arrow_right_rounded,
-              size: 22,
-              color: getColor(context, "black").withOpacity(0.3),
-            ),
-          ],
-        ),
-      ),
-    );
+    ]);
   }
 }
 
@@ -1010,98 +614,27 @@ Future clearDatabase(BuildContext context) async {
 }
 
 class TranslationInfoBox extends StatelessWidget {
-  const TranslationInfoBox({
-    Key? key,
-    required this.title,
-    this.list,
-  }) : super(key: key);
-
+  const TranslationInfoBox({Key? key, required this.title, this.list}) : super(key: key);
   final String title;
   final List<String>? list;
 
   @override
-  Widget build(BuildContext context) {
-    return AboutInfoBox(
-      title: title,
-      list: list,
-      listTextColor: getColor(context, "black").withOpacity(0.5),
-      padding: EdgeInsetsDirectional.symmetric(horizontal: 7.5, vertical: 5),
-    );
-  }
+  Widget build(BuildContext context) => LivroRow(title: title, sub: list?.join(", "));
 }
 
 class AboutInfoBox extends StatelessWidget {
-  const AboutInfoBox({
-    Key? key,
-    required this.title,
-    this.link,
-    this.list,
-    this.color,
-    this.listTextColor,
-    this.padding,
-    this.showLink = true,
-  }) : super(key: key);
-
+  const AboutInfoBox({Key? key, required this.title, this.link, this.list, this.showLink = true}) : super(key: key);
   final String title;
   final String? link;
   final List<String>? list;
-  final Color? color;
-  final Color? listTextColor;
-  final EdgeInsetsGeometry? padding;
   final bool showLink;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: padding ??
-          EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 5),
-      child: Tappable(
-        onTap: () async {
-          if (link != null) openUrl(link ?? "");
-        },
-        onLongPress: () {
-          if (link != null) copyToClipboard(link ?? "");
-        },
-        color: color ??
-            (appStateSettings["materialYou"]
-                ? dynamicPastel(
-                    context, Theme.of(context).colorScheme.secondaryContainer,
-                    amountLight: 0.2, amountDark: 0.6)
-                : getColor(context, "lightDarkAccent")),
-        borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 15,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: 13, vertical: 15),
-          child: Column(
-            children: [
-              TextFont(
-                text: title,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                textAlign: TextAlign.center,
-                maxLines: 5,
-              ),
-              SizedBox(height: 6),
-              if (link != null && showLink)
-                TextFont(
-                  text: link ?? "",
-                  fontSize: 14,
-                  textAlign: TextAlign.center,
-                  textColor: getColor(context, "textLight"),
-                  maxLines: 1,
-                ),
-              for (String item in list ?? [])
-                TextFont(
-                  text: item,
-                  fontSize: 14,
-                  textAlign: TextAlign.center,
-                  textColor: listTextColor ?? getColor(context, "textLight"),
-                  maxLines: 10,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => LivroRow(
+        title: title,
+        sub: [if (link != null && showLink) link!, ...?list].join("\n"),
+        onTap: link == null ? null : () => openUrl(link!),
+        onLongPress: link == null ? null : () => copyToClipboard(link!),
+        end: link == null ? null : Icon(Icons.open_in_new_rounded, size: 18, color: getColor(context, "textLight")),
+      );
 }

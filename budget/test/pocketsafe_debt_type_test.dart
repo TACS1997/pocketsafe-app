@@ -231,7 +231,7 @@ void main() {
     await close(t);
   });
 
-  testWidgets("only long-term ones: opens there, split into loans, debts to people and lent", (t) async {
+  testWidgets("long-term ones are split into what's with people and the loans", (t) async {
     final bank = await openSaved(t, kind: "loan", linked: "e");
     await close(t);
     Future add(String pk, String name, {bool income = false}) => database.createOrUpdateObjective(
@@ -241,11 +241,9 @@ void main() {
     await add("lent", "To a friend", income: true);
     appStateSettings["psLoanKind"] = {"bank": "loan", "person": "debt"};
     await start(t, CreditDebtTransactions(isCredit: null));
-    await t.runAsync(() => Future.delayed(Duration(milliseconds: 300))); // the tab is picked after a read
+    await t.runAsync(() => Future.delayed(Duration(milliseconds: 300)));
     await t.pumpAndSettle();
-    // "Lent" is also the tab above and the label on its card
-    double y(String text) => t.getTopLeft(text == "Lent" ? find.text(text).at(1) : find.text(text).last).dy;
-    final order = ["Loans", "Car", "Debts to people", "From a friend", "Lent", "To a friend"].map(y).toList();
+    final order = ["People", "From a friend", "To a friend", "Long Term", "Car"].map((n) => t.getTopLeft(find.text(n)).dy).toList();
     expect(order, [...order]..sort());
     await close(t);
   });

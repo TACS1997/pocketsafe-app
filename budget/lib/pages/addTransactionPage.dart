@@ -22,6 +22,8 @@ import 'package:budget/struct/uploadAttachment.dart';
 import 'package:budget/pocketsafe/receipts.dart';
 import 'package:budget/pocketsafe/receiptScan.dart';
 import 'package:budget/pocketsafe/recorded.dart';
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/slip.dart';
 import 'package:budget/pocketsafe/splitPage.dart';
 import 'package:budget/widgets/accountAndBackup.dart';
 import 'package:budget/widgets/navigationFramework.dart';
@@ -143,6 +145,17 @@ class AddTransactionPage extends StatefulWidget {
 class _AddTransactionPageState extends State<AddTransactionPage>
     with SingleTickerProviderStateMixin {
   bool pageFieldFocused = false;
+  // PocketSafe: on a phone this page is a slip, with the keypad always at hand. Wide screens keep the two columns.
+  bool get slip => !enableDoubleColumn(context);
+  late bool slipPad = widget.transaction == null; // the keypad gives its place to what opens under "More"
+  late bool slipMore = widget.transaction != null || widget.selectedType != null || widget.selectedObjective != null || widget.selectedBudget != null;
+  int slipPadRound = 0; // a new keypad when the amount changes by other means than its keys
+
+  void setSlipAmount(double amount) {
+    setSelectedAmount(amount, amount.toString());
+    setState(() => slipPadRound++);
+  }
+
   bool psShowLower = false; // PocketSafe: see the Focus around PageFramework
   // PocketSafe "Shared with": (person, "half" | "pct" | "amount", value); their share goes to their loans on save.
   (Person, String, double)? psShare;
@@ -410,6 +423,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
 
   void setSelectedWalletPk(String selectedWalletPkPassed) {
     setState(() {
+      slipPadRound++;
       selectedWalletPk = selectedWalletPkPassed;
     });
   }
@@ -827,6 +841,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
           return;
         }
         if (widget.startInitialAddTransactionSequence == false) return;
+        if (!mounted || slip && appStateSettings["askForTransactionTitle"] == false) return; // everything is already on the slip
         // PocketSafe: wait for the page to finish sliding in, so the page, the title popup and the keyboard
         // aren't all built in the same frames (the lag spike measured on a 120 Hz phone)
         final Animation<double>? anim = ModalRoute.of(context)?.animation;
@@ -970,6 +985,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     );
     if (payee == null || !mounted) return; // closed: stay on the page with what was chosen
     setSelectedTitleController(payee);
+    if (slip) return; // the keypad is right there
     selectAmountPopup(
       next: () async {
         await addTransaction();
@@ -982,6 +998,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
 
   Future afterSetTitle() async {
     MainAndSubcategory mainAndSubcategory = await _pickCategory();
+    if (!mounted || slip) return; // the keypad is right there
 
     if (mainAndSubcategory.main != null &&
         mainAndSubcategory.ignoredSubcategorySelection == false) {
@@ -1151,7 +1168,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         enableDoubleColumn(context)
             ? Container(height: 20)
             : Container(height: 10),
-        TitleInput(
+        if (!slip) TitleInput(
           clearWhenUnfocused: true,
           tryToCompleteSearch: true,
           setSelectedTitle: (title) {
@@ -1161,9 +1178,9 @@ class _AddTransactionPageState extends State<AddTransactionPage>
           setSelectedCategory: setSelectedCategory,
           setSelectedSubCategory: setSelectedSubCategory,
         ),
-        Container(height: 14),
+        if (!slip) Container(height: 14),
         Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 22),
+          padding: EdgeInsetsDirectional.symmetric(horizontal: slip ? 16 : 22),
           child: TransactionNotesTextInput(
             noteInputController: _noteInputController,
             setNotesInputFocused: (isFocused) {
@@ -1184,8 +1201,8 @@ class _AddTransactionPageState extends State<AddTransactionPage>
           widthFactor: enableDoubleColumn(context) == false ? 1 : 0.95,
           child: Column(
             children: [
-              Container(height: 10),
-              Padding(
+              if (!slip) Container(height: 10),
+              if (!slip) Padding(
                 padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
                 child: AnimatedSwitcher(
                   duration: Duration(milliseconds: 300),
@@ -1476,7 +1493,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                 ),
               ),
               // Wallet picker is in Select Amount... consider removing?
-              Provider.of<AllWallets>(context).list.length <= 1
+              slip || Provider.of<AllWallets>(context).list.length <= 1
                   ? SizedBox.shrink()
                   : HorizontalBreakAbove(
                       enabled: enableDoubleColumn(context),
@@ -2120,6 +2137,194 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       ),
     );
 
+    final bool canTransfer = appStateSettings["showTransactionsBalanceTransferTab"] == true && enableBalanceTransferTab;
+
+    // PocketSafe: the slip: kind, amount, and one line for each thing
+    Widget slipBuilder() {
+      final all = Provider.of<AllWallets>(context);
+      final wallet = getSelectedWallet(listen: true), main = all.indexedByPk[appStateSettings["selectedWalletPk"]];
+      final otherCurrency = wallet?.currency != main?.currency;
+      final loan = selectedType == TransactionSpecialType.debt || selectedType == TransactionSpecialType.credit;
+      final transfer = selectedCategory?.categoryPk == "0";
+      final calculation = selectedAmountCalculation ?? "";
+      final time = TimeOfDay(hour: selectedDate.hour, minute: selectedDate.minute);
+      final muted = getColor(context, "textLight");
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        GestureDetector(
+          onLongPress: () async {
+            if (!enableBalanceTransferTab) return;
+            await openBottomSheet(context, PopupFramework(hasPadding: false, child: ShowTransactionsBalanceTransferTabSettingToggle()));
+            setState(() {});
+          },
+          child: SlipKinds(
+            kinds: [
+              (isAddedToLoanObjective ? "paid" : loan ? "lent" : transfer ? "transfer-out" : "expense").tr(),
+              (isAddedToLoanObjective ? "collected" : loan ? "borrowed" : transfer ? "transfer-in" : "income").tr(),
+              if (canTransfer) "transfer".tr(),
+            ],
+            selected: selectedIncome ? 1 : 0,
+            onTap: (i) => i == 2 ? openTransferBalancePopup() : setSelectedIncome(i == 1),
+          ),
+        ),
+        CustomContextMenu(
+          buttonItems: [
+            ContextMenuButtonItem(
+              type: ContextMenuButtonType.copy,
+              onPressed: () {
+                ContextMenuController.removeAny();
+                copyToClipboard(convertToMoney(mask: false, Provider.of<AllWallets>(context, listen: false), selectedAmount ?? 0,
+                    currencyKey: wallet?.currency, finalNumber: selectedAmount ?? 0, decimals: wallet?.decimals));
+              },
+            ),
+            ContextMenuButtonItem(
+              type: ContextMenuButtonType.paste,
+              onPressed: () async {
+                ContextMenuController.removeAny();
+                final double? amount = await readAmountFromClipboard();
+                if (amount != null) setSlipAmount(amount);
+              },
+            ),
+          ],
+          tappableBuilder: (onLongPress) => InkWell(
+            onLongPress: onLongPress,
+            onTap: () {
+              minimizeKeyboard(context);
+              setState(() => slipPad = true);
+            },
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                TextFont(text: RegExp("[-÷×+]").hasMatch(calculation) ? calculation.replaceAll(".", getDecimalSeparator()) : " ", fontSize: 16, textColor: muted, maxLines: 2, textAlign: TextAlign.end),
+                TextFont(
+                  text: convertToMoney(mask: false, all, selectedAmount ?? 0, decimals: wallet?.decimals, currencyKey: wallet?.currency, addCurrencyName: otherCurrency),
+                  fontSize: 48,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -2,
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  autoSizeText: true,
+                  textColor: Theme.of(context).colorScheme.primary,
+                ),
+              ]),
+            ),
+          ),
+        ),
+        // in another currency: what it is in the main one; a tap pays with the main account instead
+        if (otherCurrency && main != null)
+          InkWell(
+            onTap: () {
+              final converted = (selectedAmount ?? 0) * amountRatioToPrimaryCurrencyGivenPk(all, selectedWalletPk);
+              setSelectedWalletPk(main.walletPk);
+              setSlipAmount(double.parse(converted.toStringAsFixed(main.decimals)));
+            },
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+              child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                Icon(Icons.currency_exchange_rounded, size: 16, color: muted),
+                SizedBox(width: 6),
+                TextFont(text: convertToMoney(mask: false, all, (selectedAmount ?? 0) * amountRatioToPrimaryCurrencyGivenPk(all, selectedWalletPk)), fontSize: 16, textColor: muted),
+              ]),
+            ),
+          ),
+        Padding(
+          padding: livroSide,
+          child: Column(children: [LivroRule(height: 1, ink: true), SizedBox(height: 2), LivroRule(height: 1, ink: true)]),
+        ),
+        SlipLine(
+          label: "name".tr(),
+          field: TitleInput(
+            bare: true,
+            padding: EdgeInsetsDirectional.zero,
+            clearWhenUnfocused: true,
+            tryToCompleteSearch: true,
+            setSelectedTitle: (title) => setSelectedTitle(title, setInput: false),
+            titleInputController: _titleInputController,
+            setSelectedCategory: setSelectedCategory,
+            setSelectedSubCategory: setSelectedSubCategory,
+          ),
+        ),
+        SlipLine(
+          label: "category".tr().capitalizeFirst,
+          value: selectedCategory?.name ?? "select-category".tr(),
+          empty: selectedCategory == null,
+          onTap: () => selectCategorySequence(
+            context,
+            selectedCategory: selectedCategory,
+            setSelectedCategory: setSelectedCategory,
+            selectedSubCategory: selectedSubCategory,
+            setSelectedSubCategory: setSelectedSubCategory,
+            skipIfSet: false,
+            selectedIncomeInitial: selectedIncome,
+          ),
+          onLongPress: selectedCategory == null
+              ? null
+              : () async {
+                  final before = selectedCategory!;
+                  await pushRoute(context, AddCategoryPage(category: before, routesToPopAfterDelete: RoutesToPopAfterDelete.One));
+                  final TransactionCategory category = await database.getCategory(before.categoryPk).$2;
+                  if (mounted) setSelectedCategory(category, setIncome: before.income != category.income);
+                },
+        ),
+        if (selectedCategory != null)
+          SelectSubcategoryChips(
+            setSelectedSubCategory: (category) => setSelectedSubCategory(category, toggle: true),
+            selectedCategoryPk: selectedCategory!.categoryPk,
+            selectedSubCategoryPk: selectedSubCategory?.categoryPk,
+            padding: const EdgeInsetsDirectional.only(top: 6, bottom: 6),
+          ),
+        if (all.list.length > 1)
+          SlipLine(
+            label: "account".tr(),
+            value: wallet == null ? "" : getWalletStringName(all, wallet),
+            onTap: () async {
+              final result = await selectWalletPopup(context, selectedWallet: wallet, allowEditWallet: true, allowDeleteWallet: false);
+              if (result is TransactionWallet) setSelectedWalletPk(result.walletPk);
+            },
+            onLongPress: () => pushRoute(context, AddWalletPage(wallet: wallet, routesToPopAfterDelete: RoutesToPopAfterDelete.PreventDelete)),
+          ),
+        SlipLine(
+          label: "date".tr(),
+          value: getWordedDateShortMore(selectedDate, includeYear: selectedDate.year != DateTime.now().year),
+          onTap: () async {
+            final DateTime? d = await showCustomDatePicker(context, selectedDate);
+            if (d != null && mounted) setState(() => selectedDate = selectedDate.copyWith(year: d.year, month: d.month, day: d.day));
+          },
+          onLongPress: () {
+            setState(() => selectedDate = DateTime.now());
+            openSnackbar(SnackbarMessage(title: "date-reset".tr(), icon: Icons.today_outlined, description: "set-to-current-date-and-time".tr()));
+          },
+          end: InkWell(
+            onTap: () async {
+              final TimeOfDay? t = await showCustomTimePicker(context, time);
+              if (t != null && mounted) setState(() => selectedDate = selectedDate.copyWith(hour: t.hour, minute: t.minute));
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+              child: Center(widthFactor: 1, child: TimeDigits(timeOfDay: time)),
+            ),
+          ),
+        ),
+        SlipLine(
+          label: "more".tr(),
+          value: "ps-slip-more".tr(),
+          empty: true,
+          end: AnimatedRotation(
+            turns: slipMore ? 0.25 : 0,
+            duration: Duration(milliseconds: 200),
+            child: Icon(Icons.chevron_right_rounded, size: 22, color: muted),
+          ),
+          onTap: () {
+            minimizeKeyboard(context);
+            setState(() {
+              slipMore = !slipMore;
+              slipPad = !slipMore;
+              showMoreOptions = true;
+            });
+          },
+        ),
+      ]);
+    }
+
     return WillPopScope(
       onWillPop: () async {
         if (widget.transaction != null) {
@@ -2147,7 +2352,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         title: widget.transaction == null
             ? isAddedToLoanObjective
                 ? "add-record".tr()
-                : "add-transaction".tr()
+                : (slip ? "ps-slip-new" : "add-transaction").tr()
             : isAddedToLoanObjective
                 ? "edit-record".tr()
                 : "edit-transaction".tr(),
@@ -2190,7 +2395,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                     cents: (r.amount * 100).round(), date: r.date ?? DateTime.now(), title: r.title ?? "", note: r.note);
                 if (recorded == Recorded.used && context.mounted) popRoute(context); // nothing new to add
                 if (recorded != Recorded.add || !context.mounted) return;
-                setSelectedAmount(r.amount, r.amount.toString());
+                setSlipAmount(r.amount);
                 if (r.title != null && (selectedTitle ?? "").isEmpty) setSelectedTitle(r.title!);
                 if (r.date != null) setState(() => selectedDate = r.date!);
                 if (r.note.isNotEmpty)
@@ -2239,12 +2444,29 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         staticOverlay: Align(
           alignment: AlignmentDirectional.bottomCenter,
           child: AddGradientOnTop(
-            child: Row(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (slip && slipPad && !pageFieldFocused)
+              Container(
+                color: Theme.of(context).colorScheme.background,
+                child: SelectAmount(
+                  key: ValueKey(slipPadRound),
+                  takeFocus: false,
+                  showEnteredNumber: false,
+                  hideNextButton: true,
+                  selectedWalletPk: selectedWalletPk,
+                  walletPkForCurrency: selectedWalletPk,
+                  amountPassed: (selectedAmount ?? "0").toString(),
+                  setSelectedAmount: setSelectedAmount,
+                ),
+              ),
+            Row(
               children: [
                 Expanded(
                   child: selectedCategory == null
                       ? Button(
                           hasBottomExtraSafeArea: true,
+                          color: slip ? Theme.of(context).colorScheme.primary : null,
+                          textColor: slip ? Theme.of(context).colorScheme.onPrimary : null,
                           label: "select-category".tr(),
                           onTap: () {
                             selectCategorySequence(
@@ -2261,16 +2483,22 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                       : selectedAmount == null
                           ? Button(
                               hasBottomExtraSafeArea: true,
+                              color: slip ? Theme.of(context).colorScheme.primary : null,
+                              textColor: slip ? Theme.of(context).colorScheme.onPrimary : null,
                               label: "enter-amount".tr(),
                               onTap: () {
-                                selectAmountPopup();
+                                if (!slip) return selectAmountPopup();
+                                minimizeKeyboard(context);
+                                setState(() => slipPad = true);
                               },
                             )
                           : Button(
                               hasBottomExtraSafeArea: true,
+                              color: slip ? Theme.of(context).colorScheme.primary : null,
+                              textColor: slip ? Theme.of(context).colorScheme.onPrimary : null,
                               label: widget.transaction != null
                                   ? "save-changes".tr()
-                                  : textAddTransaction ?? "",
+                                  : slip ? "ps-form-save".tr() : textAddTransaction ?? "",
                               onTap: () async {
                                 bool result = await addTransaction();
                                 if (result) popRoute(context);
@@ -2323,12 +2551,11 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                 ),
               ],
             ),
+            ]),
           ),
         ),
         listWidgets: [
-          enableDoubleColumn(context) == false
-              ? transactionAmountAndCategoryHeader
-              : SizedBox.shrink(),
+          if (slip) slipBuilder(),
           enableDoubleColumn(context)
               ? SizedBox(height: 50)
               : SizedBox.shrink(),
@@ -2358,9 +2585,10 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                         ),
                       ),
                     ),
-              transactionDetailsParameters,
+              if (!slip || slipMore) transactionDetailsParameters,
             ],
           ),
+          if (slip) SizedBox(height: slipPad ? 340 : 60), // room for the keypad and the button
         ],
       )),
     );
@@ -5048,8 +5276,10 @@ class TitleInput extends StatefulWidget {
     this.focusNode,
     this.clearWhenUnfocused = false,
     this.maxLines,
+    this.bare = false,
     super.key,
   });
+  final bool bare; // PocketSafe: a line of the slip, without its own box or icon
   final Function(String title) setSelectedTitle;
   final TextEditingController? titleInputController;
   final ScrollController? titleInputScrollController;
@@ -5125,7 +5355,12 @@ class _TitleInputState extends State<TitleInput> {
                 borderRadius: BorderRadius.zero,
                 padding: EdgeInsetsDirectional.zero,
                 labelText: widget.labelText ?? "title-placeholder".tr(),
-                icon: appStateSettings["outlinedIcons"]
+                backgroundColor: widget.bare ? Colors.transparent : null,
+                fontSize: widget.bare ? 16 : null,
+                topContentPadding: widget.bare ? 11 : null,
+                icon: widget.bare
+                    ? null
+                    : appStateSettings["outlinedIcons"]
                     ? Icons.title_outlined
                     : Icons.title_rounded,
                 controller: _titleInputController,
