@@ -979,11 +979,9 @@ class _BudgetLineGraphState extends State<BudgetLineGraph> {
           if (widget.showIfNone == false && allZeroes) return SizedBox.shrink();
           final int days = widget.budgetRange.end.justDay().difference(widget.budgetRange.start.justDay()).inDays + 1;
           final bool pace = widget.showPace && widget.selectedCategory == null && appStateSettings["showCumulativeSpending"] && pointsList.first.length > 1;
-          final int pastLines = pointsList.length;
+          // the pace, a point for each day
+          final List<Pair>? paceLine = pace ? [for (var x = pointsList.first.first.x; x <= pointsList.first.last.x; x++) Pair(x, budgetAmount * (x + 1) / days)] : null;
           if (pace) {
-            pointsList.add([
-              for (final x in [pointsList.first.first.x, pointsList.first.last.x]) Pair(x, budgetAmount * (x + 1) / days),
-            ]);
             // what was spent stops today; only the pace goes on
             final int today = DateTime.now().justDay().difference(widget.budgetRange.start.justDay()).inDays;
             if (today >= 0 && today < pointsList.first.last.x) {
@@ -1009,6 +1007,7 @@ class _BudgetLineGraphState extends State<BudgetLineGraph> {
                           .toDouble(),
                   endDate: budgetRangeEnd,
                   points: pointsList,
+                  guide: paceLine,
                   isCurved: true,
                   colors: [
                     for (int index = 0; index < snapshot.data!.length; index++)
@@ -1019,7 +1018,7 @@ class _BudgetLineGraphState extends State<BudgetLineGraph> {
                                   ? lineColor
                                   : Theme.of(context).colorScheme.tertiary)
                               .withOpacity((index) / snapshot.data!.length),
-                    if (pointsList.length > pastLines) getColor(context, "textLight"),
+                    if (pace) getColor(context, "textLight"),
                   ],
                   horizontalLineAt: pace || widget.isPastBudget == true ||
                           (widget.budget.reoccurrence ==

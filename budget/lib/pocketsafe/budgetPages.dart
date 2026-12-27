@@ -139,11 +139,16 @@ class _BudgetColumnsState extends State<BudgetColumns> {
   @override
   Widget build(BuildContext context) {
     final all = Provider.of<AllWallets>(context), l = context.locale.toString(), c = Theme.of(context).colorScheme, bad = getColor(context, "expenseAmount");
-    final count = math.min(widget.ranges.length, widget.spent.length), muted = getColor(context, "textLight");
+    // the periods before the first movement would only be empty columns
+    var count = math.min(widget.ranges.length, widget.spent.length);
+    while (count > 1 && widget.spent[count - 1].abs() < 0.005) count--;
+    final muted = getColor(context, "textLight");
     // the current period isn't over, so it doesn't count for the averages
     final done = [for (var i = 1; i < count; i++) if (widget.spent[i].abs() > 0.005) widget.spent[i]];
     final average = done.isEmpty ? 0.0 : done.reduce((a, b) => a + b) / done.length;
-    final top = [widget.limit, ...widget.spent].fold(1.0, math.max);
+    // the limit is drawn when the spending is near it; far above, it would leave only empty space
+    final most = widget.spent.take(count).fold(0.0, math.max), limit = widget.limit > 0 && widget.limit <= most * 1.25 ? widget.limit : null;
+    final top = math.max(limit ?? 0, most) == 0 ? 1.0 : math.max(limit ?? 0, most);
     const height = 150.0;
     final columns = [
       for (var i = count - 1; i >= 0; i--)
@@ -189,7 +194,7 @@ class _BudgetColumnsState extends State<BudgetColumns> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
         child: LayoutBuilder(builder: (context, size) {
-          final each = math.max(44.0, size.maxWidth / math.max(1, count));
+          final each = (size.maxWidth / count).clamp(44.0, 96.0);
           return SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             reverse: true,
@@ -197,8 +202,8 @@ class _BudgetColumnsState extends State<BudgetColumns> {
               width: each * count,
               child: Stack(children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final x in columns) SizedBox(width: each, child: x)]),
-                if (widget.limit > 0)
-                  Positioned(left: 0, right: 0, top: height * (1 - widget.limit / top), child: IgnorePointer(child: CustomPaint(size: Size(each * count, 2), painter: _Dashes(muted)))),
+                if (limit != null)
+                  Positioned(left: 0, right: 0, top: height * (1 - limit / top), child: IgnorePointer(child: CustomPaint(size: Size(each * count, 2), painter: _Dashes(muted)))),
               ]),
             ),
           );

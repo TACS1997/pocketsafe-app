@@ -271,9 +271,7 @@ class TransactionEntry extends StatelessWidget {
     }
 
     // getColor(context, "unPaidUpcoming");
-    Color iconColor = dynamicPastel(
-        context, Theme.of(context).colorScheme.primary,
-        amount: 0.3);
+    Color iconColor = Theme.of(context).colorScheme.primary;
 
     String? walletCurrency = Provider.of<AllWallets>(context)
         .indexedByPk[appStateSettings["selectedWalletPk"]]

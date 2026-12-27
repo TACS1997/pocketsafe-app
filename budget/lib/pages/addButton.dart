@@ -64,7 +64,7 @@ class AddButton extends StatelessWidget {
                           ? Icons.add_outlined
                           : Icons.add_rounded),
                   size: 22,
-                  color: color,
+                  color: getColor(context, "textLight"),
                 ),
               ),
               if (labelUnder != null)

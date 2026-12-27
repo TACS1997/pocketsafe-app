@@ -140,7 +140,7 @@ class _PersonPageState extends State<PersonPage> {
           constraints: const BoxConstraints(maxWidth: 420),
           margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
-          color: getColor(context, "dividerColor"),
+          color: getColor(context, "lightDarkAccent"),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             TextFont(text: "${l["title"]}", fontSize: 15, maxLines: 3),
             TextFont(text: psMoney(context, (l["cents"] as num) / 100 * (o.income ? 1 : -1)), fontSize: 18, textColor: getColor(context, o.income ? "incomeAmount" : "expenseAmount")),

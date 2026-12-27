@@ -232,9 +232,7 @@ class _SelectColorState extends State<SelectColor> {
           AnimatedOpacity(
             duration: Duration(milliseconds: 400),
             opacity:
-                widget.useSystemColorPrompt == true && useSystemColor == false
-                    ? 1
-                    : 0.5,
+                widget.useSystemColorPrompt == true && useSystemColor ? 0.5 : 1,
             child: Center(
               child: Wrap(
                 alignment: WrapAlignment.center,
@@ -353,7 +351,7 @@ class ColorIcon extends StatelessWidget {
         child: outline
             ? Center(
                 child: Icon(Icons.check_rounded, size: size * 0.45,
-                    color: color.computeLuminance() > 0.5 ? Colors.black : Colors.white))
+                    color: inkOn(color)))
             : Container(),
       ),
     );

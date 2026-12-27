@@ -212,20 +212,21 @@ class SpendingHeatmap extends StatelessWidget {
                 final v = daily[d] ?? 0;
                 final future = DateTime(month.year, month.month, d).isAfter(today);
                 final t = maxV == 0 ? 0.0 : (v / maxV).clamp(0.0, 1.0);
+                final back = future
+                    ? Colors.transparent
+                    : v == 0
+                        ? getColor(context, "incomeAmount").withOpacity(0.18)
+                        : Color.lerp(scheme.secondaryContainer, getColor(context, "expenseAmount"), t)!;
                 return GestureDetector(
                   onTap: future ? null : () => _openDay(context, d),
                   child: Container(
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: future
-                          ? Colors.transparent
-                          : v == 0
-                              ? getColor(context, "incomeAmount").withOpacity(0.18)
-                              : Color.lerp(scheme.secondaryContainer, getColor(context, "expenseAmount"), t),
+                      color: back,
                       borderRadius: BorderRadius.circular(0),
                       border: future ? Border.all(color: scheme.secondaryContainer) : null,
                     ),
-                    child: Text("$d", style: TextStyle(fontSize: 12)),
+                    child: Text("$d", style: TextStyle(fontSize: 12, color: v == 0 || future ? null : inkOn(back))),
                   ),
                 );
               }),

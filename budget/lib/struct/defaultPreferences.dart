@@ -186,7 +186,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     // the key is the budgetPk (in String!)
     // Should be of type Map<String, List<String>>
     "watchedCategoriesOnBudget": {},
-    "showCompressedViewBudgetGraph": false,
+    "showCompressedViewBudgetGraph": true,
     "showAllSubcategories": true,
     "expandAllCategoriesWithSpendingLimits": false,
     // Should be of type Map<String, double>

@@ -168,7 +168,7 @@ class _PsFormPageState extends State<_PsFormPage> {
                         color: c,
                         border: values[f.key] == c.value ? Border.all(color: Theme.of(context).colorScheme.onSurface, width: 3) : null,
                       ),
-                      child: values[f.key] == c.value ? Icon(Icons.check_rounded, size: 18, color: Colors.white) : null,
+                      child: values[f.key] == c.value ? Icon(Icons.check_rounded, size: 18, color: inkOn(c)) : null,
                     ),
                   ),
                 ),

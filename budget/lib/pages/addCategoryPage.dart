@@ -589,7 +589,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                             RoutesToPopAfterDelete.PreventDelete
                     ? SizedBox.shrink()
                     : Padding(
-                        padding: EdgeInsetsDirectional.zero,
+                        padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
                         child: SettingsContainer(
                           isOutlined: true,
                           onTap: () async {
@@ -625,7 +625,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                         isSubCategory == false
                     ? SizedBox.shrink()
                     : Padding(
-                        padding: EdgeInsetsDirectional.zero,
+                        padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
                         child: SettingsContainer(
                           isOutlined: true,
                           onTap: () async {
@@ -686,7 +686,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                         RoutesToPopAfterDelete.PreventDelete)
                   return SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsetsDirectional.zero,
+                      padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
                       child: SettingsContainer(
                         isOutlined: true,
                         onTap: () async {

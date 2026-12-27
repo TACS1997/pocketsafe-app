@@ -920,7 +920,7 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
   Widget walletSelector(TransactionWallet? wallet,
       Function(TransactionWallet wallet) onSelected) {
     return Opacity(
-      opacity: wallet == null ? 0.5 : 1,
+      opacity: wallet == null ? 0.7 : 1,
       child: AnimatedSizeSwitcher(
         clipBehavior: Clip.none,
         child: Tappable(

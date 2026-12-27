@@ -55,7 +55,7 @@ Future<T?> openPopup<T extends Object?>(
       Widget button(String label, VoidCallback onTap, {bool main = true}) => Button(
             expandedLayout: true,
             color: main ? scheme.primary : scheme.outlineVariant,
-            textColor: main ? scheme.onPrimary : scheme.onSurface,
+            textColor: main ? scheme.onPrimary : inkOn(scheme.outlineVariant),
             label: label,
             onTap: onTap,
           );

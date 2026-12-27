@@ -27,8 +27,6 @@ class BudgetHistoryLineGraph extends StatelessWidget {
     this.onTouchedIndex,
     required this.setNoPastRegionsAreZero,
     this.showDateOnHover = false,
-    this.forceMinYIfPositive,
-    this.forceMaxY,
   });
 
   final Color color;
@@ -43,8 +41,6 @@ class BudgetHistoryLineGraph extends StatelessWidget {
   final bool loadAllEvenIfZero;
   final Function(bool) setNoPastRegionsAreZero;
   final bool showDateOnHover;
-  final double? forceMinYIfPositive;
-  final double? forceMaxY;
 
   @override
   Widget build(BuildContext context) {
@@ -131,7 +127,7 @@ class BudgetHistoryLineGraph extends StatelessWidget {
 
     double minY = double.infinity;
     double maxY = double.negativeInfinity;
-    for (List<FlSpot> spots in filteredSpotsFixedX) {
+    for (List<FlSpot> spots in extraCategorySpotsFilteredFixedX.isEmpty ? filteredSpotsFixedX : extraCategorySpotsFilteredFixedX.values) {
       for (FlSpot flSpot in spots) {
         if (flSpot.y < minY) {
           minY = flSpot.y;
@@ -142,17 +138,9 @@ class BudgetHistoryLineGraph extends StatelessWidget {
       }
     }
 
-    if (minY == 0 || minY == double.infinity) {
-      minY = -0.00000000000001;
-    }
-
-    if (forceMinYIfPositive != null && minY > 0) {
-      minY = forceMinYIfPositive ?? 0;
-    }
-
-    if (maxY == double.negativeInfinity) {
-      maxY = 1;
-    }
+    // PocketSafe: only the range the lines are in
+    (minY, maxY) = fitScale([if (minY.isFinite) ...[minY, maxY]], lines: [if (horizontalLineAt != null) horizontalLineAt!]);
+    if (minY == 0) minY = -0.00000000000001;
 
     if (filteredSpotsFixedX.isEmpty) {
       filteredSpotsFixedX = [
@@ -186,8 +174,8 @@ class BudgetHistoryLineGraph extends StatelessWidget {
       originalDateRanges: dateRanges,
       spots: filteredSpotsFixedX,
       initialSpots: initialSpotsAll,
-      horizontalLineAt: horizontalLineAt,
-      maxY: forceMaxY ?? maxY,
+      horizontalLineAt: horizontalLineAt != null && horizontalLineAt! <= maxY && horizontalLineAt! >= minY ? horizontalLineAt : null,
+      maxY: maxY,
       minY: minY,
       extraCategorySpots: extraCategorySpotsFilteredFixedX,
       categoriesMapped: categoriesMapped,
@@ -414,6 +402,7 @@ class _BudgetHistoryLineGraphState extends State<_BudgetHistoryLineGraph> {
         duration: Duration(milliseconds: 2000),
         LineChartData(
           lineBarsData: lineBarsData,
+          clipData: FlClipData.vertical(), // with categories chosen the total can be above them
           minY: widget.minY,
           maxY: widget.maxY,
           lineTouchData: LineTouchData(
@@ -641,9 +630,7 @@ class _BudgetHistoryLineGraphState extends State<_BudgetHistoryLineGraph> {
                                           : DateFormat('MMM',
                                                   context.locale.toString())
                                               .format(startDate),
-                          textColor: dynamicPastel(context, widget.color,
-                                  amount: 0.8, inverse: true)
-                              .withOpacity(0.5),
+                          textColor: getColor(context, "textLight"),
                         ),
                       ),
                     );
@@ -681,9 +668,7 @@ class _BudgetHistoryLineGraphState extends State<_BudgetHistoryLineGraph> {
                         textAlign: TextAlign.end,
                         text: getWordedNumber(
                             context, Provider.of<AllWallets>(context), value),
-                        textColor: dynamicPastel(context, widget.color,
-                                amount: 0.5, inverse: true)
-                            .withOpacity(0.3),
+                        textColor: getColor(context, "textLight"),
                         fontSize: 13,
                       ),
                     ),
@@ -713,7 +698,7 @@ class _BudgetHistoryLineGraphState extends State<_BudgetHistoryLineGraph> {
           ),
           extraLinesData: ExtraLinesData(
             horizontalLines: [
-              HorizontalLine(
+              if (widget.minY <= 0 && widget.maxY >= 0) HorizontalLine(
                 y: 0,
                 color: dynamicPastel(context, widget.color, amount: 0.3)
                     .withOpacity(0.4),

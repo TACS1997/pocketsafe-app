@@ -16,6 +16,24 @@ Color getColor(BuildContext context, String colorName) {
       Colors.red;
 }
 
+double contrastOf(Color a, Color b) {
+  final x = a.computeLuminance(), y = b.computeLuminance();
+  return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05);
+}
+
+/// Black or white, whichever reads better on [bg].
+Color inkOn(Color bg) => contrastOf(Colors.black, bg) >= contrastOf(Colors.white, bg) ? Colors.black : Colors.white;
+
+/// [c] itself when it can be read on every one of [backgrounds], else as little darker (or lighter) as it takes.
+Color readableOn(Color c, List<Color> backgrounds, {double least = 4.6}) {
+  final start = Color.alphaBlend(c, backgrounds.first), end = inkOn(backgrounds.first);
+  for (var t = 0.0; t < 1; t += 0.05) {
+    final x = Color.lerp(start, end, t)!;
+    if (backgrounds.every((b) => contrastOf(x, b) >= least)) return t == 0 ? c : x;
+  }
+  return end;
+}
+
 AppColors getAppColors(
     {required Brightness brightness,
     required ThemeData themeData,
@@ -641,6 +659,17 @@ ThemeData generateThemeDataWithExtension(
     themeData: themeData,
   );
   if (livroPalette) colors = AppColors(colors: livroColors(brightness, colors.colors));
+  // amounts and labels are written in these, on the page and on its panels: whatever the colour picked, they have to be read
+  final page = themeData.colorScheme.background, on = [
+    page,
+    Color.alphaBlend(colors.colors["lightDarkAccent"]!, page),
+    // the drawers' background
+    if (appStateSettings["materialYou"] == true) brightness == Brightness.light ? lightenPastel(themeData.colorScheme.secondaryContainer, amount: 0.6) : darkenPastel(themeData.colorScheme.secondaryContainer, amount: 0.3),
+  ];
+  colors = AppColors(colors: {
+    ...colors.colors,
+    for (final k in const ["textLight", "incomeAmount", "expenseAmount", "unPaidUpcoming", "unPaidOverdue", "warningOrange"]) k: readableOn(colors.colors[k]!, on),
+  });
 
   return livroShapes(themeData).copyWith(
     extensions: <ThemeExtension<dynamic>>[colors],

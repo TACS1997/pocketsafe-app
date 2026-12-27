@@ -25,9 +25,11 @@ class _LineChart extends StatefulWidget {
     this.extraLeftPaddingIfSmall = 0,
     this.colors = const [],
     this.amountBefore = 0,
+    this.clip = false,
     Key? key,
   }) : super(key: key);
 
+  final bool clip;
   final List<List<FlSpot>> spots;
   final Pair maxPair;
   final Pair minPair;
@@ -101,7 +103,7 @@ class _LineChartState extends State<_LineChart> with WidgetsBindingObserver {
         // axisTitleData: axisTitleData,
         titlesData: titlesData,
         extraLinesData: extraLinesData,
-        // clipData: FlClipData.all(),
+        clipData: widget.clip ? FlClipData.all() : FlClipData.none(),
       );
 
   ExtraLinesData get extraLinesData => ExtraLinesData(
@@ -191,9 +193,7 @@ class _LineChartState extends State<_LineChart> with WidgetsBindingObserver {
                     textAlign: TextAlign.center,
                     fontSize: 13,
                     text: text,
-                    textColor: dynamicPastel(context, widget.color,
-                            amount: 0.8, inverse: true)
-                        .withOpacity(0.5),
+                    textColor: getColor(context, "textLight"),
                   ),
                 ),
               );
@@ -240,9 +240,7 @@ class _LineChartState extends State<_LineChart> with WidgetsBindingObserver {
                     textAlign: TextAlign.end,
                     text: getWordedNumber(context,
                         Provider.of<AllWallets>(context, listen: false), value),
-                    textColor: dynamicPastel(context, widget.color,
-                            amount: 0.5, inverse: true)
-                        .withOpacity(0.3),
+                    textColor: getColor(context, "textLight"),
                     fontSize: 13,
                   ),
                 ),
@@ -519,13 +517,14 @@ class _LineChartState extends State<_LineChart> with WidgetsBindingObserver {
   }
 }
 
-/// The lowest and highest value the graph shows: the data and a little air. [line] (a budget's limit) counts when it is
-/// near; far away it would squash everything else flat.
-(double, double) fitScale(List<double> values, {double? line}) {
+/// The lowest and highest value the graph shows: the data and a little air. The [lines] (a budget's limit, its pace)
+/// count only when they are close by; further up they would leave the graph empty.
+(double, double) fitScale(List<double> values, {List<double> lines = const []}) {
   if (values.isEmpty) return (0, 1);
   double low = values.reduce(min), high = values.reduce(max);
-  if (line != null && line.isFinite && line > high && line - high <= max(high - low, 1)) high = line;
-  final air = high - low < 0.01 ? max(high.abs() * 0.05, 1.0) : (high - low) * 0.08;
+  final near = high + max((high - low) * 0.25, 1);
+  for (final line in lines) if (line > high && line <= near) high = line;
+  final air = high - low < high.abs() * 0.02 + 0.01 ? max(high.abs() * 0.05, 1.0) : (high - low) * 0.08;
   // zero stays the edge when nothing crosses it
   return (low >= 0 && low - air < 0 ? 0 : low - air, low < 0 && high <= 0 && high + air > 0 ? 0 : high + air);
 }
@@ -560,6 +559,7 @@ class LineChartWrapper extends StatelessWidget {
     this.enableTouch = true,
     this.colors = const [],
     this.keepHorizontalLineInView = false,
+    this.guide,
     this.extraLeftPaddingIfSmall = 0,
     this.amountBefore = 0,
     Key? key,
@@ -574,6 +574,9 @@ class LineChartWrapper extends StatelessWidget {
   final bool enableTouch;
   final List<Color> colors;
   final bool keepHorizontalLineInView;
+
+  /// A line to compare with, drawn last: it is cut where it leaves the values.
+  final List<Pair>? guide;
   final double extraLeftPaddingIfSmall;
   final double amountBefore;
 
@@ -689,7 +692,7 @@ class LineChartWrapper extends StatelessWidget {
     Pair maxPair = getMaxPoint(points);
     Pair minPair = getMinPoint(points);
     // PocketSafe: the scale follows what the lines do, instead of always starting at zero
-    final (low, high) = fitScale([for (final line in filterPointsList(points)) for (final p in line) p.y], line: keepHorizontalLineInView ? horizontalLineAt : null);
+    final (low, high) = fitScale([if (guide != null) 0 /* spending starts there */, for (final line in filterPointsList(points)) for (final p in line) p.y], lines: [if (keepHorizontalLineInView && horizontalLineAt != null) horizontalLineAt!, for (final p in guide ?? <Pair>[]) p.y]);
     minPair.y = low;
     maxPair.y = high;
     if (maxPair.x == minPair.x) {
@@ -702,7 +705,8 @@ class LineChartWrapper extends StatelessWidget {
         margin: EdgeInsets.only(bottom: 12, top: 18, right: 7),
         height: MediaQuery.sizeOf(context).width > 700 ? 300 : 175,
         child: _LineChart(
-          spots: convertPoints(filterPointsList(points)),
+          spots: convertPoints([...filterPointsList(points), if (guide != null) guide!]),
+          clip: guide != null,
           maxPair: maxPair,
           minPair: minPair,
           color: color == null ? Theme.of(context).colorScheme.primary : color!,

@@ -75,18 +75,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
               },
             ),
           ),
-          AnimatedOpacity(
-            opacity: notificationsEnabled ? 1 : 0.5,
-            duration: Duration(milliseconds: 300),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                LivroHeading("ps-nt-remind".tr(), top: 8),
-                DailyNotificationsSettings(),
-                UpcomingTransactionsNotificationsSettings(),
-              ],
-            ),
-          ),
+          LivroHeading("ps-nt-remind".tr(), top: 8),
+          DailyNotificationsSettings(),
+          UpcomingTransactionsNotificationsSettings(),
           LivroHeading("ps-nt-warn".tr()),
           for (final key in ["coverCheck", "unusual", "priceRise", "duplicates"]) warnRow(key),
           if (psOn("coverCheck"))

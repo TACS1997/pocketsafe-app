@@ -1312,10 +1312,6 @@ class _AllSpendingPastSpendingGraphState
                           padding: const EdgeInsetsDirectional.only(end: 5),
                           child: ClipRRect(
                             child: BudgetHistoryLineGraph(
-                              forceMinYIfPositive:
-                                  widget.appStateSettingsNetAllSpendingTotal
-                                      ? null
-                                      : 0,
                               showDateOnHover: true,
                               onTouchedIndex: (index) {},
                               color: dynamicPastel(

@@ -149,7 +149,7 @@ class MoreTiles extends StatelessWidget {
               budget: budgets.first,
               builder: (context, spent, amount) => amount - spent < -0.005
                   ? tile("ps-more-over".tr(namedArgs: {"amount": money(spent - amount)}), getColor(context, "expenseAmount"))
-                  : tile("ps-more-left".tr(namedArgs: {"amount": money(amount - spent)}), Theme.of(context).colorScheme.primary),
+                  : tile("ps-more-left".tr(namedArgs: {"amount": money(amount - spent)}), readableOn(Theme.of(context).colorScheme.primary, [getColor(context, "lightDarkAccent")])),
             );
           },
         ),

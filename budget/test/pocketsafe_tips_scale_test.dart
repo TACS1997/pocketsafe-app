@@ -17,8 +17,8 @@ void main() {
     final (a, b) = fitScale([200, 200]); // a flat line still has a height
     expect(b - a, greaterThan(1));
     expect(fitScale([0, 0]).$2, greaterThan(0));
-    expect(fitScale([0, 100], line: 150).$2, greaterThan(150)); // a near limit is kept in view
-    expect(fitScale([0, 100], line: 5000).$2, lessThan(200)); // a far one isn't
+    expect(fitScale([0, 100], lines: [120]).$2, greaterThan(120)); // a near limit is kept in view
+    expect(fitScale([0, 100], lines: [150, 5000]).$2, lessThan(120)); // a far one isn't
     expect(fitScale([]), (0, 1));
   });
 

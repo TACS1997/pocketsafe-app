@@ -22,7 +22,7 @@ class NoResults extends StatelessWidget {
     return FadeIn(
       duration: Duration(milliseconds: 200),
       child: Opacity(
-        opacity: Theme.of(context).brightness == Brightness.light ? 1 : 0.8,
+        opacity: 1,
         child: Center(
           child: Padding(
             padding: padding ??

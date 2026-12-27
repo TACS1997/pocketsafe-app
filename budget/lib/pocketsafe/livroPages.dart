@@ -10,6 +10,7 @@ import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:drift/drift.dart' show BooleanExpressionOperators, ComparableExpr;
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -365,19 +366,16 @@ class LivroButton extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    return Opacity(
-      opacity: onTap == null ? 0.4 : 1,
-      child: Material(
-        color: filled ? c.primary : Colors.transparent,
-        shape: Border.all(color: c.primary),
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 44),
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
-            child: Center(widthFactor: 1, heightFactor: 1, child: TextFont(text: text, fontSize: 15, maxLines: 2, textAlign: TextAlign.center, fontWeight: FontWeight.bold, textColor: filled ? c.onPrimary : c.primary)),
-          ),
+    final c = Theme.of(context).colorScheme, off = onTap == null, muted = getColor(context, "textLight");
+    return Material(
+      color: filled && !off ? c.primary : Colors.transparent,
+      shape: Border.all(color: off ? muted.withOpacity(0.4) : c.primary),
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
+          child: Center(widthFactor: 1, heightFactor: 1, child: TextFont(text: text, fontSize: 15, maxLines: 2, textAlign: TextAlign.center, fontWeight: FontWeight.bold, textColor: off ? muted : filled ? c.onPrimary : c.primary)),
         ),
       ),
     );
@@ -409,7 +407,7 @@ class LivroFace extends StatelessWidget {
         height: size,
         color: bg,
         alignment: Alignment.center,
-        child: TextFont(text: sign, fontSize: size * 0.42, fontWeight: FontWeight.bold, textColor: bg.computeLuminance() > 0.35 ? Colors.black : Colors.white),
+        child: TextFont(text: sign, fontSize: size * 0.42, fontWeight: FontWeight.bold, textColor: inkOn(bg)),
       ),
     );
   }
@@ -502,6 +500,13 @@ class LivroMonth extends StatelessWidget {
       );
 }
 
+/// How much of the way to [target] is drawn: all of it when it is near, else only the start, so the line isn't squashed in a corner.
+double targetShown(List<(double, double)> points, (double, double) target) {
+  final xs = points.map((p) => p.$1), ys = points.map((p) => p.$2), last = points.last;
+  double part(double size, double gap) => size <= 0 || gap.abs() <= 0 ? 1 : (size * 0.35 / gap.abs()).clamp(0.0, 1.0).toDouble();
+  return math.min(part(xs.reduce(math.max) - xs.reduce(math.min), target.$1 - last.$1), part(ys.reduce(math.max) - ys.reduce(math.min), target.$2 - last.$2));
+}
+
 /// A line over time. [points] are (x, y); a dashed line goes from the last of them to [target].
 class LivroLine extends StatelessWidget {
   const LivroLine({super.key, required this.points, this.target, this.labels = const [], this.height = 150, this.semantics});
@@ -518,7 +523,7 @@ class LivroLine extends StatelessWidget {
           child: Column(children: [
             SizedBox(height: height, width: double.infinity, child: CustomPaint(painter: _LinePainter(points, target, Theme.of(context).colorScheme.primary, getColor(context, "textLight")))),
             SizedBox(height: 5),
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (final l in labels) TextFont(text: l, fontSize: 12, textColor: getColor(context, "textLight"))]),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [for (final (i, l) in labels.indexed) TextFont(text: i > 0 && i == labels.length - 1 && target != null && points.isNotEmpty && targetShown(points, target!) < 1 ? "→ $l" : l, fontSize: 12, textColor: getColor(context, "textLight"))]),
           ]),
         ),
       );
@@ -532,8 +537,10 @@ class _LinePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (points.isEmpty) return;
-    final every = [...points, if (target != null) target!];
-    var x0 = every.first.$1, x1 = x0, y0 = 0.0, y1 = 0.0;
+    final part = target == null ? 1.0 : targetShown(points, target!), last = points.last;
+    final target_ = target == null ? null : (last.$1 + (target!.$1 - last.$1) * part, last.$2 + (target!.$2 - last.$2) * part);
+    final every = [...points, if (target_ != null) target_];
+    var x0 = every.first.$1, x1 = x0, y0 = every.first.$2, y1 = y0;
     for (final (x, y) in every) {
       if (x < x0) x0 = x;
       if (x > x1) x1 = x;
@@ -543,7 +550,7 @@ class _LinePainter extends CustomPainter {
     if (x1 == x0) x1 = x0 + 1;
     if (y1 == y0) y1 = y0 + 1;
     Offset at((double, double) p) => Offset((p.$1 - x0) / (x1 - x0) * size.width, size.height - 2 - (p.$2 - y0) / (y1 - y0) * (size.height - 6));
-    final zero = at((x0, 0)).dy;
+    final zero = at((x0, 0.0.clamp(y0, y1).toDouble())).dy;
     final line = Path()..moveTo(at(points.first).dx, at(points.first).dy);
     for (final p in points.skip(1)) line.lineTo(at(p).dx, at(p).dy);
     canvas.drawPath(
@@ -555,10 +562,10 @@ class _LinePainter extends CustomPainter {
     canvas.drawLine(Offset(0, zero), Offset(size.width, zero), Paint()..color = muted);
     canvas.drawPath(line, Paint()..color = colour..style = PaintingStyle.stroke..strokeWidth = 3);
     canvas.drawRect(Rect.fromCenter(center: at(points.last), width: 9, height: 9), Paint()..color = colour);
-    if (target == null) return;
-    final from = at(points.last), to = at(target!), length = (to - from).distance;
+    if (target_ == null) return;
+    final from = at(points.last), to = at(target_), length = (to - from).distance;
     for (var d = 0.0; d < length; d += 10) canvas.drawLine(Offset.lerp(from, to, d / length)!, Offset.lerp(from, to, ((d + 5) / length).clamp(0, 1).toDouble())!, Paint()..color = muted..strokeWidth = 2);
-    canvas.drawRect(Rect.fromCenter(center: to, width: 9, height: 9), Paint()..color = muted..style = PaintingStyle.stroke..strokeWidth = 2);
+    if (part == 1) canvas.drawRect(Rect.fromCenter(center: to, width: 9, height: 9), Paint()..color = muted..style = PaintingStyle.stroke..strokeWidth = 2);
   }
 
   @override

@@ -105,6 +105,8 @@ const _accent = "0xff0b6b45";
 void livroLook(Map<String, dynamic> settings) {
   // the slip has everything on one page, so it opens there; asking for the title first stays in Settings
   if (settings["livroSlip"] != true) settings.addAll({"askForTransactionTitle": false, "livroSlip": true});
+  // the budget's graph up to today, not up to the end of a month still empty; the button on it brings the whole month back
+  if (settings["psGraphToday"] != true) settings.addAll({"showCompressedViewBudgetGraph": true, "psGraphToday": true});
   if (settings["livro"] == true) return;
   final look = <String, dynamic>{
     "font": "IBMPlexSans", "materialYou": false, "accentSystemColor": false, "accentColor": _accent,

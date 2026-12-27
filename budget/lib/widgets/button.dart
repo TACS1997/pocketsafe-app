@@ -81,7 +81,9 @@ class _ButtonState extends State<Button> with TickerProviderStateMixin {
     Widget text = TextFont(
       text: widget.label,
       fontSize: widget.fontSize,
-      textColor: widget.textColor ??
+      textColor: widget.disabled
+          ? readableOn(getColor(context, "textLight"), [appStateSettings["materialYou"] ? Colors.grey : getColor(context, "lightDarkAccentHeavy")])
+          : widget.textColor ??
           (appStateSettings["materialYou"]
               ? dynamicPastel(context, Theme.of(context).colorScheme.onPrimary,
                   amount: 0.2)

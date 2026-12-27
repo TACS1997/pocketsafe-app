@@ -164,7 +164,7 @@ class CycleTypeEntry extends StatelessWidget {
     bool isSelected = cycle == selectedCycle;
     return AnimatedOpacity(
       duration: Duration(milliseconds: 500),
-      opacity: isSelected ? 1 : 0.5,
+      opacity: isSelected ? 1 : 0.7,
       child: Padding(
         padding: const EdgeInsetsDirectional.symmetric(vertical: 6),
         child: Row(

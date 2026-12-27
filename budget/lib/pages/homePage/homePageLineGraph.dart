@@ -146,6 +146,8 @@ class PastSpendingGraph extends StatelessWidget {
 
     DateTime customEndDateChecked =
         customEndDate ?? latestTransactionDate ?? DateTime.now();
+    // PocketSafe: the days still to come have nothing to show
+    if (customEndDateChecked.isAfter(DateTime.now()) && !customStartDateChecked.isAfter(DateTime.now())) customEndDateChecked = DateTime.now();
 
     // Days limit no longer needed, it was incorporated into calculatePoints()
     // by using 'resolution'

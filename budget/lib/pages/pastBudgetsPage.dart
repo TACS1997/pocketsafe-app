@@ -344,29 +344,11 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
                                           limit: budgetAmount,
                                           onPick: (i) => _pastBudgetContainerListStateStateKey.currentState?.setTouchedBudgetIndex(i == null ? null : amountLoaded - 1 - i),
                                         );
-                                      double maxY = 0.1;
-                                      double minY = -0.00000000000001;
                                       List<FlSpot> spots = [];
 
                                       for (int i = snapshot.data!.length - 1;
                                           i >= 0;
                                           i--) {
-                                        if ((snapshot.data![i] ?? 0) *
-                                                determineBudgetPolarity(
-                                                    widget.budget) <
-                                            minY) {
-                                          minY = (snapshot.data![i] ?? 0) *
-                                              determineBudgetPolarity(
-                                                  widget.budget);
-                                        }
-                                        if ((snapshot.data![i] ?? 0) *
-                                                determineBudgetPolarity(
-                                                    widget.budget) >
-                                            maxY) {
-                                          maxY = (snapshot.data![i] ?? 0) *
-                                              determineBudgetPolarity(
-                                                  widget.budget);
-                                        }
                                         spots.add(FlSpot(
                                           snapshot.data!.length -
                                               1 -
@@ -378,8 +360,6 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
                                                       widget.budget),
                                         ));
                                       }
-                                      // print(minY);
-                                      // print(maxY);
                                       return StreamBuilder<List<double?>>(
                                         stream: mergedStreamsCategoriesTotal,
                                         builder: (context,
@@ -390,7 +370,6 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
                                                   .hasData &&
                                               (selectedCategoryFks).length >
                                                   0) {
-                                            maxY = 0.1;
                                             // separate each into a map of their own
                                             int i =
                                                 snapshotMergedStreamsCategoriesTotal
@@ -441,17 +420,6 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
                                                               .abs(),
                                                     ),
                                                   );
-                                                  if ((snapshotMergedStreamsCategoriesTotal
-                                                                  .data?[i] ??
-                                                              0)
-                                                          .abs() >
-                                                      maxY) {
-                                                    maxY =
-                                                        (snapshotMergedStreamsCategoriesTotal
-                                                                    .data?[i] ??
-                                                                0)
-                                                            .abs();
-                                                  }
                                                 }
                                                 i--;
                                               }
@@ -488,8 +456,6 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
                                                 (bool value) {
                                               amountLoadedPressedOnce = true;
                                             },
-                                            forceMaxY: maxY,
-                                            forceMinYIfPositive: 0,
                                           );
                                           if (getCenteredTitle(
                                               context: context,
