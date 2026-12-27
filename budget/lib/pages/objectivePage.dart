@@ -6,6 +6,8 @@ import 'package:budget/pages/addObjectivePage.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/objectivesListPage.dart';
 import 'package:budget/pages/transactionFilters.dart';
+import 'package:budget/pocketsafe/goalPages.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/settings.dart';
@@ -78,19 +80,6 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
   final ConfettiController confettiController = ConfettiController();
   bool hasPlayedConfetti = false;
 
-  bool get countsDown => psCountsDown(widget.objective.objectivePk);
-  bool get showTotalSpent => psShowTotal(widget.objective);
-
-  _swapTotalSpentDisplay() async {
-    if (countsDown) return; // always what's left
-    await updateSettings(
-      "showTotalSpentForObjective",
-      !showTotalSpent,
-      updateGlobalState: true,
-    );
-    if (mounted) setState(() {});
-  }
-
   @override
   void initState() {
     confettiController.addListener(confettiListener);
@@ -157,22 +146,12 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
       builder: (context, snapshot) {
         if (snapshot.hasData && snapshot.data != null) {
           return TextFont(
-            textAlign: TextAlign.center,
-            text: snapshot.data.toString() +
-                " " +
-                (snapshot.data == 1
-                    ? "transaction".tr().toLowerCase()
-                    : "transactions".tr().toLowerCase()),
-            fontSize: 16,
-            maxLines: 3,
+            text: snapshot.data.toString(),
+            fontSize: 14,
+            textColor: getColor(context, "textLight"),
           );
         } else {
-          return TextFont(
-            textAlign: TextAlign.center,
-            text: "/ transactions",
-            fontSize: 16,
-            maxLines: 3,
-          );
+          return SizedBox.shrink();
         }
       },
     );
@@ -237,6 +216,12 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                       );
                     },
                   ),
+                  DropdownItemMenu(
+                    id: "select-icon",
+                    label: "select-icon".tr(),
+                    icon: Icons.emoji_emotions_outlined,
+                    action: openSelectIconPopup,
+                  ),
                   // Only show for loan goal
                   // if (widget.objective.type == ObjectiveType.loan &&
                   //     getIsDifferenceOnlyLoan(widget.objective) == false)
@@ -261,10 +246,6 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
             ],
             title: widget.objective.name,
             capitalizeTitle: false,
-            appBarBackgroundColor:
-                Theme.of(context).colorScheme.secondaryContainer,
-            appBarBackgroundColorStart:
-                Theme.of(context).colorScheme.secondaryContainer,
             textColor: getColor(context, "black"),
             dragDownToDismiss: true,
             slivers: [
@@ -282,284 +263,11 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                     // else {
                     //   hasPlayedConfetti = false;
                     // }
-                    return Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                              top: 40, bottom: 5),
-                          child: Stack(
-                            alignment: AlignmentDirectional.center,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Flexible(
-                                    child: Container(
-                                      constraints:
-                                          BoxConstraints(maxWidth: 250),
-                                      child: AspectRatio(
-                                        aspectRatio: 1,
-                                        child: AnimatedCircularProgress(
-                                          percent: clampDouble(
-                                              percentageTowardsGoal, 0, 1),
-                                          backgroundColor: Theme.of(context)
-                                              .colorScheme
-                                              .secondaryContainer,
-                                          foregroundColor: dynamicPastel(
-                                            context,
-                                            Theme.of(context)
-                                                .colorScheme
-                                                .primary,
-                                            amountLight: 0.4,
-                                            amountDark: 0.2,
-                                          ),
-                                          strokeWidth: 5,
-                                          valueStrokeWidth: 10,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Column(
-                                children: [
-                                  CategoryIcon(
-                                    categoryPk: "-1",
-                                    category: TransactionCategory(
-                                      categoryPk: "-1",
-                                      name: "",
-                                      dateCreated: DateTime.now(),
-                                      dateTimeModified: null,
-                                      order: 0,
-                                      income: false,
-                                      iconName: widget.objective.iconName,
-                                      colour: widget.objective.colour,
-                                      emojiIconName:
-                                          widget.objective.emojiIconName,
-                                    ),
-                                    size: 40,
-                                    sizePadding: 30,
-                                    borderRadius: 100,
-                                    canEditByLongPress: false,
-                                    margin: EdgeInsetsDirectional.zero,
-                                    onLongPress: () {
-                                      openSelectIconPopup();
-                                    },
-                                    onTap: () {
-                                      openSelectIconPopup();
-                                    },
-                                  ),
-                                  SizedBox(height: 10),
-                                  getIsDifferenceOnlyLoan(widget.objective)
-                                      ? SizedBox.shrink()
-                                      : CountNumber(
-                                          count: percentageTowardsGoal * 100,
-                                          duration:
-                                              Duration(milliseconds: 1000),
-                                          initialCount: (0),
-                                          textBuilder: (value) {
-                                            return TextFont(
-                                              text: convertToPercent(
-                                                value,
-                                                finalNumber:
-                                                    percentageTowardsGoal * 100,
-                                                useLessThanZero: true,
-                                              ),
-                                              fontSize: 28,
-                                              fontWeight: FontWeight.bold,
-                                            );
-                                          },
-                                        ),
-                                  Builder(builder: (context) {
-                                    String amountSpentLabel =
-                                        getObjectiveAmountSpentLabel(
-                                      objective: widget.objective,
-                                      context: context,
-                                      showTotalSpent: showTotalSpent,
-                                      objectiveAmount: objectiveAmount,
-                                      totalAmount: totalAmount,
-                                    );
-                                    return AnimatedSizeSwitcher(
-                                      child: IntrinsicWidth(
-                                        key: ValueKey(showTotalSpent),
-                                        child: Tappable(
-                                          borderRadius: 15,
-                                          onLongPress: () {
-                                            copyToClipboard(amountSpentLabel);
-                                          },
-                                          onTap: () {
-                                            if (getIsDifferenceOnlyLoan(
-                                                    widget.objective) ==
-                                                false) {
-                                              _swapTotalSpentDisplay();
-                                            }
-                                          },
-                                          color: Colors.transparent,
-                                          child: Padding(
-                                            padding:
-                                                const EdgeInsetsDirectional.all(
-                                                    8.0),
-                                            child: getIsDifferenceOnlyLoan(
-                                                    widget.objective)
-                                                ? TextFont(
-                                                    text: amountSpentLabel,
-                                                    fontSize: 28,
-                                                    fontWeight: FontWeight.bold,
-                                                    textColor:
-                                                        percentageTowardsGoal ==
-                                                                1
-                                                            ? getColor(context,
-                                                                "black")
-                                                            : getDifferenceOfLoan(
-                                                                      widget
-                                                                          .objective,
-                                                                      totalAmount,
-                                                                      objectiveAmount,
-                                                                    ) <
-                                                                    0
-                                                                ? getColor(
-                                                                    context,
-                                                                    "unPaidUpcoming",
-                                                                  )
-                                                                : getColor(
-                                                                    context,
-                                                                    "unPaidOverdue",
-                                                                  ),
-                                                  )
-                                                : Row(
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment
-                                                            .center,
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment.end,
-                                                    children: [
-                                                      TextFont(
-                                                        text: amountSpentLabel,
-                                                        fontSize: 18,
-                                                        textColor: totalAmount >=
-                                                                objectiveAmount
-                                                            ? getColor(context,
-                                                                "incomeAmount")
-                                                            : getColor(context,
-                                                                "black"),
-                                                      ),
-                                                      Padding(
-                                                        padding:
-                                                            const EdgeInsetsDirectional
-                                                                .only(
-                                                                bottom: 1),
-                                                        child: TextFont(
-                                                          text:
-                                                              objectiveRemainingAmountText(
-                                                            showTotalSpent: showTotalSpent,
-                                                            objectiveAmount:
-                                                                objectiveAmount,
-                                                            totalAmount:
-                                                                totalAmount,
-                                                            context: context,
-                                                          ),
-                                                          fontSize: 13,
-                                                          textColor: getColor(
-                                                                  context,
-                                                                  "black")
-                                                              .withOpacity(0.4),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  }),
-                                  if (widget.objective.type ==
-                                      ObjectiveType.loan)
-                                    TextFont(
-                                      text: getIsDifferenceOnlyLoan(
-                                              widget.objective)
-                                          ? percentageTowardsGoal == 1
-                                              ? "all-settled".tr()
-                                              : (getDifferenceOfLoan(
-                                                          widget.objective,
-                                                          totalAmount,
-                                                          objectiveAmount) >
-                                                      0)
-                                                  ? "to-pay".tr()
-                                                  : "to-collect".tr()
-                                          : ((showTotalSpent ||
-                                                  totalAmount >=
-                                                      objectiveAmount)
-                                              ? (widget.objective.income
-                                                  ? "collected".tr()
-                                                  : "paid".tr())
-                                              : (widget.objective.income
-                                                  ? "to-collect".tr()
-                                                  : "to-pay".tr())),
-                                      fontSize: 18,
-                                      textColor: getColor(context, "black"),
-                                    ),
-                                  if (getIsDifferenceOnlyLoan(widget.objective))
-                                    numberTransactionsWidget,
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (getIsDifferenceOnlyLoan(widget.objective) == false)
-                          Padding(
-                            padding: EdgeInsetsDirectional.symmetric(
-                                horizontal:
-                                    getHorizontalPaddingConstrained(context)),
-                            child: Padding(
-                              padding: const EdgeInsetsDirectional.only(
-                                  top: 20.0, start: 20, end: 20),
-                              child: Column(
-                                children: [
-                                  TextFont(
-                                    text: getWordedDateShortMore(
-                                          widget.objective.dateCreated,
-                                          includeYear: widget
-                                                  .objective.dateCreated.year !=
-                                              DateTime.now().year,
-                                        ) +
-                                        (widget.objective.endDate != null
-                                            ? " – " +
-                                                getWordedDateShortMore(
-                                                  widget.objective.endDate!,
-                                                  includeYear: widget.objective
-                                                          .endDate!.year !=
-                                                      DateTime.now().year,
-                                                )
-                                            : ""),
-                                    maxLines: 3,
-                                    textAlign: TextAlign.center,
-                                    fontSize: 21,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                  if (widget.objective.endDate != null)
-                                    Padding(
-                                      padding: const EdgeInsetsDirectional.only(
-                                          top: 12),
-                                      child: TextFont(
-                                        text: getObjectiveStatus(
-                                          context,
-                                          widget.objective,
-                                          totalAmount,
-                                          percentageTowardsGoal,
-                                          objectiveAmount,
-                                          addSpendingSavingIndication: true,
-                                        ),
-                                        maxLines: 3,
-                                        textAlign: TextAlign.center,
-                                        fontSize: 16,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ],
+                    return GoalPath(
+                      objective: widget.objective,
+                      amount: objectiveAmount,
+                      total: totalAmount,
+                      part: percentageTowardsGoal,
                     );
                   },
                 ),
@@ -567,20 +275,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
               // PocketSafe: splits that changed this loan (same list on both phones when shared)
               if (widget.objective.type == ObjectiveType.loan)
                 SliverToBoxAdapter(child: SplitLinesList(loan: widget.objective)),
-              if (getIsDifferenceOnlyLoan(widget.objective) == true)
-                SliverToBoxAdapter(child: SizedBox(height: 20)),
-              if (getIsDifferenceOnlyLoan(widget.objective) == false)
-                SliverPadding(
-                  padding: EdgeInsetsDirectional.only(
-                    top: 5,
-                    start: 20,
-                    end: 20,
-                    bottom: 30,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: numberTransactionsWidget,
-                  ),
-                ),
+              SliverToBoxAdapter(child: LivroHeading("transactions".tr(), end: numberTransactionsWidget)),
               TransactionEntries(
                 null,
                 null,

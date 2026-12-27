@@ -1,9 +1,9 @@
 // PocketSafe: People you share with, split bills with or lend to.
 // Settings: psPeople = [{id, name, email, emoji, colour, notes}], psLoanPerson = {objectivePk: personId},
 // psShareMembers = {shareId: [emails other than me]} (cache so cards can show who a thing is shared with).
-import 'package:budget/database/tables.dart' show Objective;
+import 'package:budget/database/tables.dart' show AllWallets, Objective;
 import 'package:budget/pocketsafe/features.dart' show psOn;
-import 'package:budget/pocketsafe/settle.dart' show PersonPage, PersonBalanceText;
+import 'package:budget/pocketsafe/settle.dart' show PersonBalance, PersonBalanceText, PersonPage, personBalance;
 import 'package:budget/colors.dart';
 import 'package:budget/pocketsafe/sharing.dart' show shareIdFor;
 import 'package:budget/pocketsafe/splitPage.dart' show askText;
@@ -12,12 +12,18 @@ import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/functions.dart' show pushRoute;
 import 'package:budget/widgets/openBottomSheet.dart';
-import 'package:budget/widgets/slidingSelectorIncomeExpense.dart';
+import 'package:budget/pocketsafe/slip.dart';
+import 'package:budget/pocketsafe/slipForm.dart';
+import 'package:budget/widgets/saveBottomButton.dart';
+import 'package:budget/widgets/textInput.dart';
+import 'package:provider/provider.dart';
+import 'package:budget/pocketsafe/analysisPages.dart' show psMoney;
 import 'package:budget/widgets/openPopup.dart';
-import 'package:budget/widgets/selectColor.dart';
+import 'package:budget/widgets/selectColor.dart' show psRandomColour;
 import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
@@ -71,7 +77,7 @@ Future saveShareMembers(String shareId, List<String>? others) {
   return updateSettings("psShareMembers", m, updateGlobalState: true);
 }
 
-/// Round avatar: the person's emoji (or initial) on their colour.
+/// Square avatar: the person's emoji (or initial) on their colour.
 class PersonAvatar extends StatelessWidget {
   const PersonAvatar({super.key, this.person, this.label, this.size = 40});
   final Person? person;
@@ -79,23 +85,7 @@ class PersonAvatar extends StatelessWidget {
   final double size;
   @override
   Widget build(BuildContext context) {
-    final String text = person?.emoji?.isNotEmpty == true
-        ? person!.emoji!
-        : ((person?.name ?? label ?? "?").trim().characters.firstOrNull ?? "?").toUpperCase();
-    final Color bg = person?.colour != null
-        ? HexColor(person!.colour)
-        : Theme.of(context).colorScheme.secondaryContainer;
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-      child: Text(text,
-          style: TextStyle(
-              fontSize: size * 0.5,
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).colorScheme.onSecondaryContainer)),
-    );
+    return LivroFace(person?.name ?? label ?? "", emoji: person?.emoji, colour: person?.colour != null ? HexColor(person!.colour) : null, size: size);
   }
 }
 
@@ -114,7 +104,7 @@ class SharedBadge extends StatelessWidget {
       return Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: Theme.of(context).colorScheme.secondaryContainer, shape: BoxShape.circle),
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.secondaryContainer),
         child: Icon(Icons.people_rounded, size: size * 0.62, color: Theme.of(context).colorScheme.onSecondaryContainer),
       );
     }
@@ -132,12 +122,13 @@ Future<Person?> pickPerson(BuildContext context, {bool needEmail = true, bool en
   await openBottomSheet(
     context,
     PopupFramework(
+      hasPadding: false,
       title: (entity ? "ps-entity-pick" : "ps-people-pick").tr(),
       child: Column(children: [
         for (final p in entity ? entities() : persons())
           Material(
             type: MaterialType.transparency, // else the popup's background hides the tap ripple
-            child: ListTile(
+            child: LivroListTile(
               leading: PersonAvatar(person: p, size: 36),
               title: Text(p.name),
               subtitle: p.email == null ? null : Text(p.email!),
@@ -175,41 +166,40 @@ class PeoplePage extends StatefulWidget {
 }
 
 class _PeoplePageState extends State<PeoplePage> {
-  bool showEntities = false; // the two tabs, like All / Lent / Debt on the Debts page
+  Widget add(bool entity) => IconButton(
+        tooltip: (entity ? "ps-entity-new" : "ps-people-new").tr(),
+        icon: Icon(entity ? Icons.add_business_rounded : Icons.person_add_rounded),
+        onPressed: () async {
+          await pushRoute(context, EditPersonPage(entity: entity));
+          setState(() {});
+        },
+      );
 
   @override
   Widget build(BuildContext context) {
+    final aw = Provider.of<AllWallets>(context);
     return PageFramework(
       title: "ps-people".tr(),
       dragDownToDismiss: true,
       horizontalPaddingConstrained: true,
-      actions: [
-        IconButton(
-          tooltip: (showEntities ? "ps-entity-new" : "ps-people-new").tr(),
-          icon: Icon(showEntities ? Icons.add_business_rounded : Icons.person_add_rounded),
-          onPressed: () async {
-            await pushRoute(context, EditPersonPage(entity: showEntities));
-            setState(() {});
-          },
-        ),
-      ],
       listWidgets: [
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 13, vertical: 8),
-          child: SlidingSelectorIncomeExpense(
-            useHorizontalPaddingConstrained: false,
-            initialIndex: showEntities ? 1 : 0,
-            options: ["ps-people", "ps-entities"],
-            customPadding: EdgeInsetsDirectional.zero,
-            onSelected: (i) => setState(() => showEntities = i == 2),
+        if (psOn("settleUp"))
+          FutureBuilder<List<PersonBalance>>(
+            future: Future.wait([for (final p in people()) personBalance(aw, p)]),
+            builder: (context, s) {
+              final nets = [for (final b in s.data ?? <PersonBalance>[]) b.net];
+              return LivroTwo(
+                ("ps-p-owe-me".tr(), psMoney(context, nets.where((n) => n > 0).fold(0.0, (a, b) => a + b)), getColor(context, "incomeAmount")),
+                ("ps-p-i-owe".tr(), psMoney(context, -nets.where((n) => n < 0).fold(0.0, (a, b) => a + b)), getColor(context, "expenseAmount")),
+              );
+            },
           ),
-        ),
-        PeopleList(entities: showEntities, onChanged: () => setState(() {})),
-        if ((showEntities ? entities() : persons()).isEmpty)
-          Padding(
-            padding: const EdgeInsetsDirectional.all(18),
-            child: TextFont(text: (showEntities ? "ps-entities-empty" : "ps-people-empty").tr(), fontSize: 15, maxLines: 5),
-          ),
+        for (final entity in [false, true]) ...[
+          LivroHeading((entity ? "ps-entities" : "ps-people").tr(), end: add(entity)),
+          PeopleList(entities: entity, onChanged: () => setState(() {})),
+          if ((entity ? entities() : persons()).isEmpty) LivroNote((entity ? "ps-entities-empty" : "ps-people-empty").tr()),
+        ],
+        SizedBox(height: 40),
       ],
     );
   }
@@ -223,10 +213,10 @@ class PeopleList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(children: [
         for (final p in entities ? psEntities() : persons())
-          ListTile(
+          LivroListTile(
             leading: PersonAvatar(person: p, size: 36),
             title: Text(p.name),
-            subtitle: Text([p.email, p.notes].where((s) => (s ?? "").isNotEmpty).join(" · ")),
+            subtitle: Text([p.email, p.notes].where((s) => (s ?? "").isNotEmpty).join(", ")),
             trailing: psOn("settleUp") ? PersonBalanceText(person: p) : null,
             onTap: () async {
               await pushRoute(context, psOn("settleUp") ? PersonPage(person: p) : EditPersonPage(person: p));
@@ -277,15 +267,21 @@ class _EditPersonPageState extends State<EditPersonPage> {
 
   Widget field(TextEditingController c, String label,
           {TextInputType? type, int maxLines = 1, TextCapitalization cap = TextCapitalization.none}) =>
-      Padding(
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 6),
-        child: TextField(
+      SlipLine(
+        label: label,
+        labelWidth: 128,
+        field: TextInput(
           controller: c,
-          keyboardType: type,
+          labelText: "",
+          keyboardType: type ?? TextInputType.text,
+          minLines: 1,
           maxLines: maxLines,
           textCapitalization: cap,
+          backgroundColor: Colors.transparent,
+          fontSize: 16,
+          topContentPadding: 11,
+          padding: EdgeInsetsDirectional.zero,
           onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(labelText: label),
         ),
       );
 
@@ -320,26 +316,22 @@ class _EditPersonPageState extends State<EditPersonPage> {
             },
           ),
       ],
+      resizeToAvoidBottomInset: true,
+      staticOverlay: Align(
+        alignment: AlignmentDirectional.bottomCenter,
+        child: SaveBottomButton(label: error ?? "ps-form-save".tr(), disabled: error != null, onTap: save),
+      ),
       listWidgets: [
-        Center(child: Padding(padding: const EdgeInsets.all(12), child: PersonAvatar(person: preview, size: 72))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+          child: Align(alignment: AlignmentDirectional.centerStart, child: PersonAvatar(person: preview, size: 64)),
+        ),
         field(name, (isEntity ? "ps-entity-name" : "ps-people-nickname").tr(), cap: TextCapitalization.words),
         if (!isEntity) field(email, "ps-people-email".tr(), type: TextInputType.emailAddress),
         field(emoji, "ps-people-emoji".tr()),
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(vertical: 8),
-          child: SizedBox(
-            height: 65,
-            child: SelectColor(horizontalList: true, selectedColor: colour, setSelectedColor: (c) => setState(() => colour = c)),
-          ),
-        ),
+        SlipColour(selected: colour, onChanged: (c) => setState(() => colour = c)),
         field(notes, "ps-people-notes".tr(), maxLines: 4, cap: TextCapitalization.sentences),
-        Padding(
-          padding: const EdgeInsetsDirectional.all(18),
-          child: FilledButton(
-            onPressed: error == null ? save : null,
-            child: Text(error ?? "save".tr()),
-          ),
-        ),
+        SizedBox(height: 90),
       ],
     );
   }
@@ -406,6 +398,7 @@ class _LoanKindSettingState extends State<LoanKindSetting> {
           await openBottomSheet(
             context,
             PopupFramework(
+              hasPadding: false,
               title: "ps-loan-kind-desc".tr(),
               child: Column(children: [
                 for (final (k, icon) in [("loan", Icons.account_balance_rounded), ("debt", Icons.person_rounded)])
@@ -475,12 +468,6 @@ class PeopleChips extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = persons(); // PocketSafe: no entities in the splitters
     if (list.isEmpty) return SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(bottom: 10),
-      child: Wrap(spacing: 8, runSpacing: 6, children: [
-        for (final p in list)
-          ActionChip(avatar: PersonAvatar(person: p, size: 24), label: Text(p.name), onPressed: () => onPicked(p)),
-      ]),
-    );
+    return LivroTags([for (final p in list) p.name], selected: const {}, onTap: (i) => onPicked(list[i]), top: 0, bottom: 12);
   }
 }

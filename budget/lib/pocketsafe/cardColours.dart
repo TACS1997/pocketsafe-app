@@ -7,6 +7,7 @@ import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/selectColor.dart';
 import 'package:budget/widgets/settingsContainers.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:flutter/material.dart';
 
 Color? psCardColour(String key) {
@@ -82,10 +83,11 @@ Future pickHomeCardColour(BuildContext context, String section) async {
   final String? key = await openBottomSheet(
     context,
     PopupFramework(
+      hasPadding: false,
       title: "ps-card-colour".tr(),
       child: Column(children: [
         for (final String k in ["", ...cards])
-          ListTile(
+          LivroListTile(
             leading: Icon(Icons.circle,
                 color: psCardColour(k == "" ? "home:" + section : "home:$section:$k") ?? Colors.grey.withOpacity(0.4)),
             title: Text(k == "" ? "ps-card-colour-all".tr() : k.tr()),

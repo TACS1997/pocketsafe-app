@@ -1,5 +1,6 @@
 import 'package:budget/colors.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/pocketsafe/livroPages.dart' show LivroSwitch;
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/dropdownSelect.dart';
@@ -148,14 +149,7 @@ class PlatformSwitch extends StatelessWidget {
         },
       );
     } else {
-      return Switch(
-        activeColor: Theme.of(context).colorScheme.primary,
-        value: value,
-        onChanged: (_) {
-          onTap();
-        },
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      );
+      return LivroSwitch(value: value, onTap: () => onTap());
     }
   }
 }
@@ -392,10 +386,7 @@ class SettingsContainerOutlined extends StatelessWidget {
       content = Container(
         decoration: BoxDecoration(
           border: Border.all(
-            color: (appStateSettings["materialYou"]
-                ? getColor(context, "textLight")
-                : getColor(context, "lightDarkAccentHeavy")),
-            width: 2,
+            color: getColor(context, "black"),
           ),
           borderRadius: BorderRadiusDirectional.circular(0),
         ),
@@ -465,10 +456,7 @@ class SettingsContainerOutlined extends StatelessWidget {
       content = Container(
         decoration: BoxDecoration(
           border: Border.all(
-            color: (appStateSettings["materialYou"]
-                ? getColor(context, "textLight")
-                : getColor(context, "lightDarkAccentHeavy")),
-            width: 2,
+            color: getColor(context, "black"),
           ),
           borderRadius: BorderRadiusDirectional.circular(0),
         ),
@@ -570,7 +558,8 @@ class SettingsContainer extends StatelessWidget {
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadiusDirectional.circular(0),
-      child: isOutlined == true
+      // PocketSafe: a line of the book; only the square ones keep a frame
+      child: isOutlined == true && isOutlinedColumn == true
           ? SettingsContainerOutlined(
               title: title,
               afterWidget: afterWidget,
@@ -590,7 +579,7 @@ class SettingsContainer extends StatelessWidget {
               onTap: onTap,
               onLongPress: onLongPress,
               child: Container(
-                margin: EdgeInsetsDirectional.symmetric(horizontal: horizontalPadding ?? 16),
+                margin: EdgeInsetsDirectional.symmetric(horizontal: isOutlined == true ? 0 : horizontalPadding ?? 16),
                 decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
                 padding: EdgeInsetsDirectional.symmetric(
                   // (enableBorderRadius &&

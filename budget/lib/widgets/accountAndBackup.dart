@@ -463,9 +463,11 @@ Future<void> createBackup(
               : Icons.backup_rounded,
         ),
       );
-    if (clientIDForSync == null)
+    if (clientIDForSync == null) {
       await updateSettings("lastBackup", DateTime.now().toString(),
           pagesNeedingRefresh: [], updateGlobalState: false);
+      await updateSettings("psBackedUp", true, updateGlobalState: false);
+    }
 
     if (silentBackup == false || silentBackup == null) {
       loadingIndeterminateKey.currentState?.setVisibility(false);

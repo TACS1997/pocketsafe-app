@@ -19,6 +19,7 @@ import 'package:budget/widgets/textWidgets.dart';
 import 'package:budget/widgets/util/showTimePicker.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:budget/pocketsafe/livro.dart' show livroPicker;
 import 'package:flutter/material.dart';
 import 'package:budget/struct/dateTimePickerLocalizationsDelegate.dart';
 import 'package:flutter/widgets.dart';
@@ -46,6 +47,7 @@ Future<DateTime?> showCustomDatePicker(
       return ApplyStartOfTheWeekSetting(
         child: Theme(
           data: Theme.of(context).copyWith(
+            dialogTheme: livroPicker(context),
             // ignore: deprecated_member_use
             useMaterial3: appStateSettings["materialYou"],
             datePickerTheme: DatePickerTheme.of(context).copyWith(
@@ -120,6 +122,7 @@ class _DateRangePickerPopupState extends State<DateRangePickerPopup> {
           child: Theme(
             child: child ?? Container(),
             data: Theme.of(context2).copyWith(
+              dialogTheme: livroPicker(context2),
               // ignore: deprecated_member_use
               useMaterial3: appStateSettings["materialYou"],
               datePickerTheme: DatePickerTheme.of(context2).copyWith(

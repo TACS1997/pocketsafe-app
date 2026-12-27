@@ -1,3 +1,5 @@
+import 'package:budget/pocketsafe/features.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/notificationsSettings.dart';
@@ -33,6 +35,20 @@ class _NotificationsPageState extends State<NotificationsPage> {
     });
   }
 
+  Widget warnRow(String key) {
+    Future turn() async {
+      await setPsOn(key, !psOn(key));
+      if (mounted) setState(() {});
+    }
+
+    return LivroRow(title: "ps-f-$key".tr(), sub: "ps-f-$key-desc".tr(), end: LivroSwitch(value: psOn(key), onTap: turn), onTap: turn);
+  }
+
+  Future turnCover() async {
+    await updateSettings("psCoverNotify", appStateSettings["psCoverNotify"] == false, updateGlobalState: false);
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     return OnAppResume(
@@ -63,12 +79,24 @@ class _NotificationsPageState extends State<NotificationsPage> {
             opacity: notificationsEnabled ? 1 : 0.5,
             duration: Duration(milliseconds: 300),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                LivroHeading("ps-nt-remind".tr(), top: 8),
                 DailyNotificationsSettings(),
-                UpcomingTransactionsNotificationsSettings()
+                UpcomingTransactionsNotificationsSettings(),
               ],
             ),
-          )
+          ),
+          LivroHeading("ps-nt-warn".tr()),
+          for (final key in ["coverCheck", "unusual", "priceRise", "duplicates"]) warnRow(key),
+          if (psOn("coverCheck"))
+            LivroRow(
+              title: "ps-cover-notify".tr(),
+              sub: "ps-cover-notify-desc".tr(),
+              end: LivroSwitch(value: appStateSettings["psCoverNotify"] != false, onTap: turnCover),
+              onTap: turnCover,
+            ),
+          SizedBox(height: 40),
         ],
       ),
     );

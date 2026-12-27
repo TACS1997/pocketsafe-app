@@ -1,3 +1,4 @@
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/pocketsafe/txGroups.dart';
 import 'package:budget/pocketsafe/negativeRed.dart';
 import 'package:budget/colors.dart';
@@ -72,6 +73,7 @@ class TransactionEntries extends StatefulWidget {
     this.noResultsExtraWidget,
     this.totalCashFlowExtraWidget,
     this.showTotalCashFlow = false,
+    this.totalOnTop = false,
     this.enableSpendingSummary = false,
     this.showSpendingSummary = false,
     this.onLongPressSpendingSummary,
@@ -114,6 +116,7 @@ class TransactionEntries extends StatefulWidget {
   final Widget? totalCashFlowExtraWidget;
   final int limitPerDay;
   final bool showTotalCashFlow;
+  final bool totalOnTop; // PocketSafe: how many and how much, over a double line, before the list
   final bool enableSpendingSummary;
   final bool showSpendingSummary;
   final VoidCallback? onLongPressSpendingSummary;
@@ -598,9 +601,22 @@ class _TransactionEntriesState extends State<TransactionEntries> {
               ),
             );
 
+          final totalTop = widget.totalOnTop && data.isNotEmpty
+              ? Padding(
+                  padding: EdgeInsets.symmetric(horizontal: getHorizontalPaddingConstrained(context)),
+                  child: LivroTotal(
+                    "ps-se-count${totalNumberTransactionsAll == 1 ? "-1" : ""}".tr(namedArgs: {"n": "$totalNumberTransactionsAll"}),
+                    convertToMoney(Provider.of<AllWallets>(context), totalSpent),
+                    colour: getColor(context, totalSpent < 0 ? "expenseAmount" : "incomeAmount"),
+                  ),
+                )
+              : null;
+          if (totalTop != null) widgetsOut.insert(0, totalTop);
+
           if (widget.renderType == TransactionEntriesRenderType.slivers) {
             return MultiSliver(
               children: [
+                if (totalTop != null) SliverToBoxAdapter(child: totalTop),
                 SliverToBoxAdapter(child: futureTransactionsDivider),
                 SliverExpandableList(
                   builder: SliverExpandableChildDelegate<Widget, Section>(

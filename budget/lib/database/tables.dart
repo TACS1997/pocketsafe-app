@@ -1,6 +1,7 @@
 import 'package:budget/pocketsafe/psData.dart' show psDataChanged;
 import 'package:budget/pocketsafe/autoFeatures.dart' show psApplyRules, psAfterInsert;
 import 'package:budget/pocketsafe/holds.dart';
+import 'package:budget/pocketsafe/insightsLogic.dart' show beforePayday;
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addBudgetPage.dart';
 import 'package:budget/pages/homePage/homePageLineGraph.dart';
@@ -695,11 +696,11 @@ class CategoryWithTotal {
   DeleteLogs,
   Objectives,
 ])
-/// PocketSafe: "Upcoming" lists only this month and next (up to the last moment of next month).
-DateTime psUpcomingEnd() {
-  final n = DateTime.now();
-  return DateTime(n.year, n.month + 2, 1).subtract(Duration(milliseconds: 1));
-}
+/// PocketSafe: scheduled payments count and show only up to payday (Settings → Budgets), like "left to spend".
+DateTime psUpcomingEnd() => beforePayday(appStateSettings["psPayday"] ?? 0, DateTime.now());
+
+/// [end], or payday when that comes first.
+DateTime psUntilPayday(DateTime end) => end.isAfter(psUpcomingEnd()) ? psUpcomingEnd() : end;
 
 class FinanceDatabase extends _$FinanceDatabase {
   // FinanceDatabase() : super(_openConnection());
@@ -1940,7 +1941,7 @@ class FinanceDatabase extends _$FinanceDatabase {
           transactions.skipPaid.equals(false) &
           transactions.paid.equals(false) &
           (isOverdueTransactions == null
-              ? Constant(true)
+              ? transactions.dateCreated.isSmallerOrEqualValue(psUpcomingEnd())
               : isOverdueTransactions == true
                   ? transactions.dateCreated.isSmallerThanValue(DateTime.now())
                   : transactions.dateCreated
@@ -6905,7 +6906,7 @@ class FinanceDatabase extends _$FinanceDatabase {
             transactions.skipPaid.equals(false) &
             transactions.walletFk.equals(wallet.walletPk) &
             (isOverdueTransactions == null
-                ? Constant(true)
+                ? transactions.dateCreated.isSmallerOrEqualValue(psUpcomingEnd())
                 : isOverdueTransactions == true
                     ? transactions.dateCreated
                         .isSmallerThanValue(DateTime.now())

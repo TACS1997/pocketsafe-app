@@ -57,9 +57,9 @@ class OutlinedButtonStacked extends StatelessWidget {
             onTap: onTap,
             borderRadius: borderRadiusValue,
             color: Colors.transparent,
-            child: OutlinedContainer(
+            child: _LineOrBox(
+              line: alignBeside == true,
               filled: filled,
-              borderRadius: borderRadiusValue,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -246,4 +246,23 @@ class HeaderWithIconAndInfo extends StatelessWidget {
       ),
     );
   }
+}
+
+/// PocketSafe: with the icon beside the words it's a line of the book (a thick edge when chosen); else a square.
+class _LineOrBox extends StatelessWidget {
+  const _LineOrBox({required this.line, required this.filled, required this.child});
+  final bool line, filled;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => !line
+      ? OutlinedContainer(filled: filled, child: child)
+      : Container(
+          decoration: BoxDecoration(
+            border: BorderDirectional(
+              start: BorderSide(width: 4, color: filled ? Theme.of(context).colorScheme.primary : Colors.transparent),
+              bottom: BorderSide(color: getColor(context, "dividerColor")),
+            ),
+          ),
+          child: child,
+        );
 }

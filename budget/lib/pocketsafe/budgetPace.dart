@@ -3,8 +3,9 @@ import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pocketsafe/budgetCap.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/struct/currencyFunctions.dart';
-import 'package:budget/struct/settings.dart';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -43,17 +44,11 @@ class BudgetPaceText extends StatelessWidget {
       first = pace.below.abs();
       good = (pace.below >= 0) != budget.income;
     }
-    final base = TextStyle(fontFamily: appStateSettings["font"], fontFamilyFallback: ["Inter"], fontSize: 20, height: 1.35, color: getColor(context, "black"));
-    // the parts between asterisks stand out; the first one says if it's going well
-    final parts = key.tr(namedArgs: {"amount": convertToMoney(all, first), "day": convertToMoney(all, pace.perDay)}).split("*");
-    return Text.rich(
-      TextSpan(style: base, children: [
-        for (var i = 0; i < parts.length; i++)
-          TextSpan(
-            text: parts[i],
-            style: i.isEven ? null : TextStyle(fontWeight: FontWeight.w600, color: i == 1 ? getColor(context, good ? "incomeAmount" : "expenseAmount") : null),
-          ),
-      ]),
+    // the first part that stands out says if it's going well
+    return LivroSay(
+      key.tr(namedArgs: {"amount": convertToMoney(all, first), "day": convertToMoney(all, pace.perDay)}),
+      colours: [getColor(context, good ? "incomeAmount" : "expenseAmount")],
+      padding: EdgeInsets.zero,
     );
   }
 }

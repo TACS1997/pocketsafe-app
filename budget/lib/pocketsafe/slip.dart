@@ -6,7 +6,8 @@ import 'package:flutter/material.dart';
 
 /// Equal squares side by side, the chosen one in ink.
 class SlipKinds extends StatelessWidget {
-  const SlipKinds({super.key, required this.kinds, required this.selected, required this.onTap});
+  const SlipKinds({super.key, required this.kinds, required this.selected, required this.onTap, this.margin = livroSide});
+  final EdgeInsetsGeometry margin;
   final List<String> kinds;
   final int selected;
   final void Function(int) onTap;
@@ -14,7 +15,7 @@ class SlipKinds extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = getColor(context, "black");
     return Container(
-      margin: livroSide,
+      margin: margin,
       decoration: BoxDecoration(border: Border.all(color: ink)),
       child: Row(children: [
         for (var i = 0; i < kinds.length; i++)
@@ -46,7 +47,8 @@ class SlipKinds extends StatelessWidget {
 
 /// One line of the slip. [field] takes the place of the value when it's typed right there.
 class SlipLine extends StatelessWidget {
-  const SlipLine({super.key, required this.label, this.value, this.empty = false, this.field, this.end, this.onTap, this.onLongPress});
+  const SlipLine({super.key, required this.label, this.value, this.empty = false, this.field, this.end, this.onTap, this.onLongPress, this.labelWidth = 96});
+  final double labelWidth;
   final String label;
   final String? value;
   final bool empty;
@@ -63,7 +65,7 @@ class SlipLine extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 48),
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
         child: Row(children: [
-          SizedBox(width: field == null ? 96 : 73, child: TextFont(text: label, fontSize: 14, textColor: muted, maxLines: 2)),
+          SizedBox(width: field == null ? labelWidth : labelWidth - 23, child: TextFont(text: label, fontSize: 14, textColor: muted, maxLines: 3)),
           Expanded(child: field ?? TextFont(text: value ?? "", fontSize: 16, maxLines: 2, textColor: empty ? muted : null)),
           if (end != null) end! else if (field == null) Icon(Icons.chevron_right_rounded, size: 22, color: muted),
         ]),

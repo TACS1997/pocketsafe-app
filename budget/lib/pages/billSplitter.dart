@@ -1,4 +1,9 @@
-import 'package:budget/pocketsafe/people.dart' show PeopleChips, personByName;
+import 'package:budget/pocketsafe/people.dart' show PeopleChips, PersonAvatar, personByName;
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:budget/pocketsafe/slip.dart';
+import 'package:budget/pocketsafe/slipForm.dart';
+import 'package:budget/pocketsafe/splitPage.dart' show askAmount;
 import 'package:budget/pocketsafe/splitSync.dart';
 import 'package:budget/pocketsafe/splitLoans.dart' show addToSplitLoan;
 import 'dart:convert';
@@ -8,11 +13,7 @@ import 'package:budget/functions.dart';
 import 'package:budget/pages/addBudgetPage.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/struct/settings.dart';
-import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/button.dart';
-import 'package:budget/widgets/editRowEntry.dart';
-import 'package:budget/widgets/fab.dart';
-import 'package:budget/widgets/fadeIn.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/noResults.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -23,21 +24,14 @@ import 'package:budget/widgets/openSnackbar.dart';
 import 'package:budget/widgets/radioItems.dart';
 import 'package:budget/widgets/saveBottomButton.dart';
 import 'package:budget/widgets/selectAmount.dart';
-import 'package:budget/widgets/settingsContainers.dart';
-import 'package:budget/widgets/sliverStickyLabelDivider.dart';
 import 'package:budget/widgets/textInput.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:budget/colors.dart';
-import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:provider/provider.dart';
-import 'package:budget/widgets/countNumber.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 
-import 'package:budget/widgets/tappableTextEntry.dart';
-import 'addButton.dart';
 
 class BillSplitterItem {
   BillSplitterItem(
@@ -74,6 +68,17 @@ class BillSplitterItem {
     );
   }
 }
+
+/// What [name] pays of [item], times the bill's multiplier.
+double billShare(BillSplitterItem item, String name, double multiplier) {
+  final p = item.userAmounts.where((u) => u.name == name).firstOrNull;
+  if (p == null) return 0;
+  return item.cost * multiplier * (item.evenSplit ? 1 / item.userAmounts.length : (p.percent ?? 0) / 100);
+}
+
+/// Everyone on the bill, also someone removed from the names after being put on a line.
+List<String> billNames(List<BillSplitterItem> items, [List<SplitPerson> people = const []]) =>
+    {...people.map((p) => p.name), for (final i in items) ...i.userAmounts.map((u) => u.name)}.toList();
 
 class SplitPerson {
   SplitPerson(
@@ -219,6 +224,13 @@ class _BillSplitterState extends State<BillSplitter> {
 
   @override
   Widget build(BuildContext context) {
+    final names = billNames(billSplitterItems, splitPersons);
+    final columns = names.length <= 4; // more people don't fit beside the name: their squares go under it
+    const double colWidth = 48;
+    String money(double v) => convertToMoney(mask: false, Provider.of<AllWallets>(context), v);
+    double share(String n) => billSplitterItems.fold(0.0, (a, i) => a + billShare(i, n, multiplierAmount));
+    final total = billSplitterItems.fold(0.0, (a, i) => a + i.cost * multiplierAmount);
+    final left = total - names.fold(0.0, (a, n) => a + share(n));
     return PageFramework(
       dragDownToDismiss: true,
       title: "bill-splitter".tr(),
@@ -248,197 +260,163 @@ class _BillSplitterState extends State<BillSplitter> {
         ),
       ],
       horizontalPaddingConstrained: true,
-      floatingActionButton: AnimateFABDelayed(
-        fab: AddFAB(
-          enableLongPress: false,
-          openPage: AddBillItemPage(
-            splitPersons: splitPersons,
-            addBillSplitterItem: addBillSplitterItem,
-            updateBillSplitterItem: updateBillSplitterItem,
-            addPerson: addPerson,
-            deletePerson: deletePerson,
-            multiplierAmount: multiplierAmount,
-            setMultiplierAmount: setMultiplierAmount,
+      staticOverlay: Align(
+        alignment: AlignmentDirectional.bottomCenter,
+        child: SaveBottomButton(
+          label: "summary".tr(),
+          disabled: billSplitterItems.isEmpty,
+          onTap: () => pushRoute(
+            context,
+            SummaryPage(billSplitterItems: billSplitterItems, resetBill: resetBill, multiplierAmount: multiplierAmount),
           ),
         ),
       ),
       listWidgets: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(
-              top: 20, start: 20.0, end: 20, bottom: 20),
-          child: Builder(
-            builder: (context) {
-              double totalAccountedFor = 0;
-              double totalCost = 0;
-
-              for (BillSplitterItem billSplitterItem in billSplitterItems) {
-                totalCost += billSplitterItem.cost * multiplierAmount;
-
-                for (SplitPerson splitPerson in billSplitterItem.userAmounts) {
-                  double percentOfTotal = billSplitterItem.evenSplit
-                      ? billSplitterItem.userAmounts.length == 0
-                          ? 0
-                          : 1 / billSplitterItem.userAmounts.length
-                      : (splitPerson.percent ?? 0) / 100;
-                  double amountSpent =
-                      billSplitterItem.cost * multiplierAmount * percentOfTotal;
-
-                  totalAccountedFor += amountSpent;
-                }
-              }
-              String totalAccountedForString = convertToMoney(mask: false,
-                Provider.of<AllWallets>(context),
-                totalAccountedFor,
-                finalNumber: totalAccountedFor.abs(),
-              );
-              String totalCostString = convertToMoney(mask: false,
-                Provider.of<AllWallets>(context),
-                totalCost,
-                finalNumber: totalCost.abs(),
-              );
-              Color? errorColor = totalCostString == totalAccountedForString
-                  ? null
-                  : totalCost > totalAccountedFor
-                      ? getColor(context, "expenseAmount")
-                      : totalCost < totalAccountedFor
-                          ? getColor(context, "warningOrange")
-                          : null;
-
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  CountNumber(
-                    count: totalAccountedFor,
-                    duration: Duration(milliseconds: 700),
-                    initialCount: (0),
-                    textBuilder: (number) {
-                      return TextFont(
-                        textAlign: TextAlign.center,
-                        text: convertToMoney(mask: false,
-                          Provider.of<AllWallets>(context),
-                          number,
-                          finalNumber: number.abs(),
-                        ),
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        textColor: errorColor,
-                      );
-                    },
-                  ),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(bottom: 3.5),
-                    child: CountNumber(
-                      count: totalCost,
-                      duration: Duration(milliseconds: 700),
-                      initialCount: (0),
-                      textBuilder: (number) {
-                        return TextFont(
-                          textAlign: TextAlign.center,
-                          text: " / " +
-                              convertToMoney(mask: false,
-                                Provider.of<AllWallets>(context),
-                                number,
-                                finalNumber: number.abs(),
-                              ),
-                          fontSize: 16,
-                          textColor: getColor(context, "textLight"),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              );
-            },
+        LivroBig(money(total), sub: billSplitterItems.isEmpty ? null : left.abs() < 0.005 ? "ps-bill-done".tr() : (left > 0 ? "ps-bill-left" : "ps-bill-over").tr(namedArgs: {"amount": money(left.abs())}),
+            colour: left.abs() < 0.005 ? null : getColor(context, left > 0 ? "expenseAmount" : "warningOrange")),
+        LivroButtons([
+          LivroButton("add-item".tr(), onTap: () => openItem(null)),
+          LivroButton("names".tr(),
+              filled: false,
+              onTap: () async {
+                await pushRoute(context, PeoplePage(splitPersons: splitPersons, addPerson: addPerson, deletePerson: deletePerson));
+                if (mounted) setState(() {});
+              }),
+          LivroButton("clear-bill".tr(), filled: false, onTap: billSplitterItems.isEmpty ? null : resetBill),
+        ]),
+        LivroNote((billSplitterItems.isEmpty ? "ps-bill-empty" : "ps-bill-tap").tr()),
+        if (columns && billSplitterItems.isNotEmpty)
+          Container(
+            margin: livroSide,
+            padding: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "black")))),
+            child: Row(children: [
+              Spacer(),
+              for (final n in names)
+                SizedBox(
+                  width: colWidth,
+                  child: Tooltip(message: n, child: Center(child: PersonAvatar(person: personByName(n), label: n, size: 30))),
+                ),
+            ]),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 6),
-          child: Row(
-            children: [
-              Expanded(
-                flex: 1,
-                child: IgnorePointer(
-                  ignoring: billSplitterItems.length <= 0,
-                  child: AnimatedOpacity(
-                    duration: Duration(milliseconds: 500),
-                    opacity: billSplitterItems.length <= 0 ? 0.5 : 1,
-                    child: Padding(
-                      padding:
-                          const EdgeInsetsDirectional.symmetric(horizontal: 4),
-                      child: SettingsContainer(
-                        isOutlinedColumn: true,
-                        title: "clear-bill".tr(),
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Symbols.scan_delete_sharp
-                            : Symbols.scan_delete_rounded,
-                        isOutlined: true,
-                        onTap: () {
-                          resetBill();
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                flex: 1,
-                child: SettingsContainerOpenPage(
-                  isOutlinedColumn: true,
-                  title: "names".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.people_outlined
-                      : Icons.people_rounded,
-                  isOutlined: true,
-                  openPage: PeoplePage(
-                    splitPersons: splitPersons,
-                    addPerson: addPerson,
-                    deletePerson: deletePerson,
-                  ),
-                ),
-              ),
-              Expanded(
-                flex: 1,
-                child: IgnorePointer(
-                  ignoring: billSplitterItems.length <= 0,
-                  child: AnimatedOpacity(
-                    duration: Duration(milliseconds: 500),
-                    opacity: billSplitterItems.length <= 0 ? 0.5 : 1,
-                    child: SettingsContainerOpenPage(
-                      isOutlinedColumn: true,
-                      title: "summary".tr(),
-                      icon: appStateSettings["outlinedIcons"]
-                          ? Icons.summarize_outlined
-                          : Icons.summarize_rounded,
-                      isOutlined: true,
-                      openPage: SummaryPage(
-                        billSplitterItems: billSplitterItems,
-                        resetBill: resetBill,
-                        multiplierAmount: multiplierAmount,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(height: 10),
         for (int i = 0; i < billSplitterItems.length; i++)
-          BillSplitterItemEntry(
-            splitPersons: splitPersons,
-            billSplitterItem: billSplitterItems[i],
-            billSplitterItemIndex: i,
-            addBillSplitterItem: addBillSplitterItem,
-            deleteBillSplitterItem: deleteBillSplitterItem,
-            updateBillSplitterItem: updateBillSplitterItem,
-            addPerson: addPerson,
-            deletePerson: deletePerson,
-            multiplierAmount: multiplierAmount,
-            setMultiplierAmount: setMultiplierAmount,
+          Builder(builder: (context) {
+            final item = billSplitterItems[i];
+            final short = item.cost * multiplierAmount - names.fold(0.0, (a, n) => a + billShare(item, n, multiplierAmount));
+            Widget tick(String n) {
+              final on = item.userAmounts.any((u) => u.name == n);
+              return Semantics(
+                button: true,
+                checked: on,
+                label: "${item.name}, $n",
+                child: InkWell(
+                  onTap: () => togglePerson(i, n),
+                  child: SizedBox(width: colWidth, height: 48, child: Center(child: LivroTick(on, size: 30))),
+                ),
+              );
+            }
+
+            return InkWell(
+              onTap: () => openItem(i),
+              onLongPress: () => deleteBillSplitterItem(item),
+              child: Container(
+                margin: livroSide,
+                constraints: const BoxConstraints(minHeight: 60),
+                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Row(children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          TextFont(text: item.name == "" ? "item-name-placeholder".tr() : item.name, fontSize: 16, maxLines: 2),
+                          TextFont(
+                            text: money(item.cost * multiplierAmount) + (short.abs() < 0.005 ? "" : ", " + (short > 0 ? "ps-bill-left" : "ps-bill-over").tr(namedArgs: {"amount": money(short.abs())})),
+                            fontSize: 14,
+                            maxLines: 2,
+                            textColor: getColor(context, short.abs() < 0.005 ? "textLight" : "expenseAmount"),
+                          ),
+                        ]),
+                      ),
+                    ),
+                    if (columns) for (final n in names) tick(n),
+                    if (!columns)
+                      IconButton(
+                        tooltip: "delete".tr(),
+                        icon: Icon(Icons.delete_outline_rounded, size: 20),
+                        onPressed: () => deleteBillSplitterItem(item),
+                      ),
+                  ]),
+                  if (!columns)
+                    Wrap(spacing: 8, children: [
+                      for (final n in names)
+                        Column(mainAxisSize: MainAxisSize.min, children: [
+                          tick(n),
+                          SizedBox(width: colWidth, child: TextFont(text: n, fontSize: 12, maxLines: 1, textAlign: TextAlign.center)),
+                          SizedBox(height: 8),
+                        ]),
+                    ]),
+                ]),
+              ),
+            );
+          }),
+        if (columns && billSplitterItems.isNotEmpty) ...[
+          Container(
+            margin: livroSide,
+            height: 52,
+            child: Row(children: [
+              Expanded(child: TextFont(text: "ps-bill-each".tr(), fontSize: 16, fontWeight: FontWeight.bold)),
+              for (final n in names)
+                SizedBox(
+                  width: colWidth,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: TextFont(text: money(share(n)), fontSize: 14, fontWeight: FontWeight.bold, textColor: Theme.of(context).colorScheme.primary),
+                    ),
+                  ),
+                ),
+            ]),
           ),
-        SizedBox(height: 55),
+          LivroDouble(),
+        ],
+        if (!columns && billSplitterItems.isNotEmpty) ...[
+          LivroHeading("ps-bill-each".tr()),
+          for (final n in names) LivroRow(title: n, value: money(share(n)), valueColour: Theme.of(context).colorScheme.primary),
+        ],
+        SizedBox(height: 100),
       ],
+    );
+  }
+
+  void openItem(int? i) => pushRoute(
+        context,
+        AddBillItemPage(
+          splitPersons: splitPersons,
+          billSplitterItem: i == null ? null : billSplitterItems[i],
+          billSplitterItemIndex: i,
+          addBillSplitterItem: addBillSplitterItem,
+          updateBillSplitterItem: updateBillSplitterItem,
+          deleteBillSplitterItem: deleteBillSplitterItem,
+          addPerson: addPerson,
+          deletePerson: deletePerson,
+          multiplierAmount: multiplierAmount,
+          setMultiplierAmount: setMultiplierAmount,
+        ),
+      );
+
+  /// An even line gains or loses the person; one split by percentages needs its page to set the new ones.
+  void togglePerson(int i, String name) {
+    final item = billSplitterItems[i];
+    if (!item.evenSplit) return openItem(i);
+    final on = item.userAmounts.any((u) => u.name == name);
+    updateBillSplitterItem(
+      BillSplitterItem(item.name, item.cost, [
+        ...item.userAmounts.where((u) => u.name != name),
+        if (!on) SplitPerson(name, percent: getPerson(splitPersons, name)?.percent),
+      ]),
+      i,
     );
   }
 }
@@ -554,268 +532,6 @@ Future saveMultiplierAmount(double amount) async {
   return;
 }
 
-class BillSplitterItemEntry extends StatelessWidget {
-  const BillSplitterItemEntry({
-    required this.billSplitterItem,
-    required this.billSplitterItemIndex,
-    required this.splitPersons,
-    required this.addBillSplitterItem,
-    required this.deleteBillSplitterItem,
-    required this.updateBillSplitterItem,
-    required this.addPerson,
-    required this.deletePerson,
-    required this.setMultiplierAmount,
-    required this.multiplierAmount,
-    super.key,
-  });
-  final BillSplitterItem billSplitterItem;
-  final int billSplitterItemIndex;
-  final List<SplitPerson> splitPersons;
-  final Function(BillSplitterItem) addBillSplitterItem;
-  final Future<DeletePopupAction?> Function(BillSplitterItem)
-      deleteBillSplitterItem;
-  final Function(BillSplitterItem, int? index) updateBillSplitterItem;
-  final bool Function(SplitPerson) addPerson;
-  final Function(SplitPerson) deletePerson;
-  final Function(double amount) setMultiplierAmount;
-  final double multiplierAmount;
-
-  @override
-  Widget build(BuildContext context) {
-    double total = 0;
-    for (SplitPerson splitPerson in billSplitterItem.userAmounts) {
-      total += (splitPerson.percent ?? 0) /
-          100 *
-          billSplitterItem.cost *
-          multiplierAmount;
-    }
-    String totalString = convertToMoney(mask: false,
-      Provider.of<AllWallets>(context),
-      total,
-    );
-    String originalCostString = convertToMoney(mask: false,
-      Provider.of<AllWallets>(context),
-      billSplitterItem.cost * multiplierAmount,
-    );
-    if (billSplitterItem.evenSplit && billSplitterItem.userAmounts.length > 0) {
-      totalString = originalCostString;
-    }
-    Color? errorColor = totalString == originalCostString
-        ? null
-        : total < billSplitterItem.cost * multiplierAmount
-            ? getColor(context, "expenseAmount")
-            : total > billSplitterItem.cost * multiplierAmount
-                ? getColor(context, "warningOrange")
-                : null;
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        AnimatedSize(
-          duration: Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
-          alignment: AlignmentDirectional.topCenter,
-          child: EditRowEntry(
-              onDelete: () async {
-                return (await deleteBillSplitterItem(billSplitterItem)) ==
-                    DeletePopupAction.Delete;
-              },
-              key: ValueKey(uuid.v4()),
-              canDelete: getPlatform() == PlatformOS.isIOS ? true : false,
-              accentColor: errorColor,
-              openPage: AddBillItemPage(
-                splitPersons: splitPersons,
-                billSplitterItem: billSplitterItem,
-                billSplitterItemIndex: billSplitterItemIndex,
-                addBillSplitterItem: addBillSplitterItem,
-                updateBillSplitterItem: updateBillSplitterItem,
-                addPerson: addPerson,
-                deletePerson: deletePerson,
-                multiplierAmount: multiplierAmount,
-                setMultiplierAmount: setMultiplierAmount,
-              ),
-              canReorder: false,
-              hideReorder: true,
-              iconAlignment: AlignmentDirectional.bottomCenter,
-              padding: getPlatform() == PlatformOS.isIOS
-                  ? EdgeInsetsDirectional.only(
-                      top: 17,
-                      bottom: 0,
-                      start: 25,
-                      end: 5,
-                    )
-                  : EdgeInsetsDirectional.only(
-                      top: 17,
-                      bottom: 0,
-                      start: 25,
-                      end: 25,
-                    ),
-              currentReorder: false,
-              index: billSplitterItemIndex,
-              content: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFont(
-                          text: billSplitterItem.name,
-                          fontSize: 23,
-                          fontWeight: FontWeight.bold,
-                          maxLines: 1,
-                        ),
-                      ),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          TextFont(
-                            text: totalString,
-                            fontSize: 23,
-                            fontWeight: FontWeight.bold,
-                            textColor: errorColor,
-                          ),
-                          Padding(
-                            padding:
-                                const EdgeInsetsDirectional.only(bottom: 2),
-                            child: TextFont(
-                              text: " / " +
-                                  convertToMoney(mask: false,
-                                    Provider.of<AllWallets>(context),
-                                    billSplitterItem.cost * multiplierAmount,
-                                  ),
-                              fontSize: 15,
-                              textColor: getColor(context, "textLight"),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              extraWidgetsBelow: [
-                AnimatedSize(
-                  duration: Duration(milliseconds: 300),
-                  curve: Curves.easeInOut,
-                  alignment: AlignmentDirectional.topCenter,
-                  child: Padding(
-                    padding: EdgeInsetsDirectional.only(
-                        bottom: 17, start: 25, end: 25),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        billSplitterItem.userAmounts.length <= 0
-                            ? SizedBox.shrink()
-                            : SizedBox(height: 7),
-                        for (SplitPerson splitPerson
-                            in billSplitterItem.userAmounts)
-                          Builder(
-                            builder: (context) {
-                              double percentOfTotal = billSplitterItem.evenSplit
-                                  ? billSplitterItem.userAmounts.length == 0
-                                      ? 0
-                                      : 1 / billSplitterItem.userAmounts.length
-                                  : (splitPerson.percent ?? 0) / 100;
-                              double amountSpent = billSplitterItem.cost *
-                                  multiplierAmount *
-                                  percentOfTotal;
-                              if (amountSpent == 0) percentOfTotal = 0;
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  SizedBox(height: 7),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: TextFont(
-                                          text: splitPerson.name,
-                                          fontSize: 18,
-                                        ),
-                                      ),
-                                      TextFont(
-                                        text: convertToMoney(mask: false,
-                                          Provider.of<AllWallets>(context),
-                                          amountSpent,
-                                        ),
-                                        fontSize: 18,
-                                      ),
-                                    ],
-                                  ),
-                                  SizedBox(height: 5),
-                                  ClipRRect(
-                                    borderRadius:
-                                        BorderRadiusDirectional.circular(0),
-                                    child: Stack(
-                                      children: [
-                                        Container(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .secondaryContainer,
-                                          height: 5,
-                                        ),
-                                        AnimatedFractionallySizedBox(
-                                          duration:
-                                              Duration(milliseconds: 1500),
-                                          curve:
-                                              Curves.easeInOutCubicEmphasized,
-                                          child: ClipRRect(
-                                            borderRadius:
-                                                BorderRadiusDirectional
-                                                    .circular(100),
-                                            child: Container(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .primary,
-                                              height: 5,
-                                            ),
-                                          ),
-                                          widthFactor: percentOfTotal,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  SizedBox(height: 5),
-                                ],
-                              );
-                            },
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ]),
-        ),
-        getPlatform() == PlatformOS.isIOS
-            ? SizedBox.shrink()
-            : PositionedDirectional(
-                top: -11,
-                end: -2,
-                child: IconButton(
-                  onPressed: () {
-                    deleteBillSplitterItem(billSplitterItem);
-                  },
-                  icon: AnimatedContainer(
-                    duration: Duration(milliseconds: 500),
-                    decoration: BoxDecoration(
-                      color: dynamicPastel(
-                          context, Theme.of(context).colorScheme.error),
-                      borderRadius: BorderRadiusDirectional.circular(0),
-                    ),
-                    padding: EdgeInsetsDirectional.all(5),
-                    child: Icon(
-                      appStateSettings["outlinedIcons"]
-                          ? Icons.delete_outlined
-                          : Icons.delete_rounded,
-                      color: Theme.of(context).colorScheme.onError,
-                    ),
-                  ),
-                ),
-              ),
-      ],
-    );
-  }
-}
-
 class AddBillItemPage extends StatefulWidget {
   const AddBillItemPage({
     required this.splitPersons,
@@ -823,6 +539,7 @@ class AddBillItemPage extends StatefulWidget {
     this.billSplitterItemIndex,
     required this.addBillSplitterItem,
     required this.updateBillSplitterItem,
+    this.deleteBillSplitterItem,
     required this.addPerson,
     required this.deletePerson,
     required this.setMultiplierAmount,
@@ -833,6 +550,7 @@ class AddBillItemPage extends StatefulWidget {
   final BillSplitterItem? billSplitterItem;
   final int? billSplitterItemIndex;
   final Function(BillSplitterItem) addBillSplitterItem;
+  final Future<DeletePopupAction?> Function(BillSplitterItem)? deleteBillSplitterItem;
   final bool Function(SplitPerson) addPerson;
   final Function(SplitPerson) deletePerson;
   final Function(BillSplitterItem, int? index) updateBillSplitterItem;
@@ -857,7 +575,28 @@ class _AddBillItemPageState extends State<AddBillItemPage> {
           [],
         );
   late List<SplitPerson> splitPersons = widget.splitPersons;
-  List<SplitPerson> selectedSplitPersons = [];
+  late List<SplitPerson> selectedSplitPersons = [...billSplitterItem.userAmounts];
+  // what each person had on this line, else what they had on the last one
+  late final Map<String, double?> percents = {
+    for (final p in splitPersons) p.name: p.percent,
+    if (widget.billSplitterItem?.evenSplit == false) for (final p in billSplitterItem.userAmounts) p.name: p.percent,
+  };
+
+  void setPerson(String name, bool on) => setState(() {
+        selectedSplitPersons = [
+          ...selectedSplitPersons.where((p) => p.name != name),
+          if (on) SplitPerson(name, percent: percents[name]),
+        ];
+      });
+
+  void askPercent(String name) async {
+    final a = await askAmount(context, name, initial: percents[name] ?? 0, money: false, suffix: "%");
+    if (a == null || !mounted) return;
+    percents[name] = a;
+    getPerson(splitPersons, name)?.percent = a;
+    setPerson(name, a != 0);
+  }
+
   late TextEditingController _titleInputController =
       TextEditingController(text: billSplitterItem.name);
   late double multiplierAmount = widget.multiplierAmount;
@@ -939,215 +678,74 @@ class _AddBillItemPageState extends State<AddBillItemPage> {
             : "edit-item".tr(),
         dragDownToDismiss: true,
         horizontalPaddingConstrained: true,
-        getExtraHorizontalPadding: (_) => 13,
+        resizeToAvoidBottomInset: true,
         listWidgets: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(
-                child: IntrinsicWidth(
-                  child: TextInput(
-                    controller: _titleInputController,
-                    labelText: "item-name-placeholder".tr(),
-                    bubbly: false,
-                    onChanged: (text) {
-                      billSplitterItem.name = text;
-                    },
-                    textAlign: TextAlign.center,
-                    padding: EdgeInsetsDirectional.only(start: 7, end: 7),
-                    fontSize: getIsFullScreen(context) ? 26 : 25,
-                    fontWeight: FontWeight.bold,
-                    topContentPadding: kIsWeb ? 6.8 : 0,
-                  ),
-                ),
-              ),
-            ],
+          SlipAmount(
+            convertToMoney(mask: false, Provider.of<AllWallets>(context), billSplitterItem.cost),
+            onTap: openEnterAmountBottomSheet,
           ),
-          SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(bottom: 7.5),
-                  child: TappableTextEntry(
-                    title: convertToMoney(mask: false,
-                      Provider.of<AllWallets>(context),
-                      billSplitterItem.cost,
-                    ),
-                    placeholder: convertToPercent(0),
-                    showPlaceHolderWhenTextEquals: convertToPercent(0),
-                    onTap: () {
-                      openEnterAmountBottomSheet();
-                    },
-                    fontSize: 27,
-                    padding: EdgeInsetsDirectional.zero,
-                  ),
-                ),
-              ),
-              TextFont(text: "×"),
-              Padding(
-                padding: const EdgeInsetsDirectional.only(bottom: 7.5),
-                child: TappableTextEntry(
-                  title: multiplierAmount
-                      .toStringAsFixed(2)
-                      .replaceAll(".", getDecimalSeparator()),
-                  placeholder: "1",
-                  showPlaceHolderWhenTextEquals: "1.00",
-                  onTap: () {
-                    openBottomSheet(
-                      context,
-                      fullSnap: true,
-                      PopupFramework(
-                        title: "enter-amount".tr(),
-                        subtitle: "bill-splitter-multiplier-description".tr(),
-                        child: SelectAmount(
-                          allowZero: true,
-                          allDecimals: true,
-                          convertToMoney: false,
-                          amountPassed: multiplierAmount.toString(),
-                          setSelectedAmount: (amount, __) {
-                            if (amount == 0) {
-                              widget.setMultiplierAmount(1);
-                              setState(() {
-                                multiplierAmount = 1;
-                              });
-                            } else {
-                              widget.setMultiplierAmount(amount);
-                              setState(() {
-                                multiplierAmount = amount;
-                              });
-                            }
-                          },
-                          next: () {
-                            print(multiplierAmount);
-                            popRoute(context);
-                          },
-                          nextLabel: "set-amount".tr(),
-                          currencyKey: null,
-                          onlyShowCurrencyIcon: false,
-                          enableWalletPicker: false,
-                        ),
-                      ),
-                    );
+          SlipName(controller: _titleInputController, onChanged: (text) => billSplitterItem.name = text),
+          SlipLine(
+            label: "ps-bill-times".tr(),
+            value: "× " + removeTrailingZeroes(multiplierAmount.toString()).replaceAll(".", getDecimalSeparator()),
+            empty: multiplierAmount == 1,
+            onTap: () => openBottomSheet(
+              context,
+              fullSnap: true,
+              PopupFramework(
+                title: "ps-bill-times".tr(),
+                subtitle: "bill-splitter-multiplier-description".tr(),
+                child: SelectAmount(
+                  allowZero: true,
+                  allDecimals: true,
+                  convertToMoney: false,
+                  amountPassed: multiplierAmount.toString(),
+                  setSelectedAmount: (amount, __) {
+                    widget.setMultiplierAmount(amount == 0 ? 1 : amount);
+                    setState(() => multiplierAmount = amount == 0 ? 1 : amount);
                   },
-                  fontSize: 27,
-                  padding: EdgeInsetsDirectional.zero,
+                  next: () => popRoute(context),
+                  nextLabel: "set-amount".tr(),
+                  currencyKey: null,
+                  onlyShowCurrencyIcon: false,
+                  enableWalletPicker: false,
                 ),
               ),
-            ],
-          ),
-          SizedBox(height: 15),
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: getPlatform() == PlatformOS.isIOS
-                  ? BorderRadiusDirectional.circular(0)
-                  : BorderRadiusDirectional.circular(0),
-              color: Theme.of(context).colorScheme.secondaryContainer,
             ),
-            child: SettingsContainerSwitch(
-              title: "split-evenly".tr(),
-              onSwitched: (value) {
-                setState(() {
-                  billSplitterItem.evenSplit = value;
-                });
+          ),
+          Builder(builder: (context) {
+            void turn() => setState(() => billSplitterItem.evenSplit = !billSplitterItem.evenSplit);
+            return LivroRow(title: "ps-bill-even".tr(), end: LivroSwitch(value: billSplitterItem.evenSplit, onTap: turn), onTap: turn);
+          }),
+          LivroHeading("ps-bill-who".tr()),
+          for (final name in {...splitPersons.map((p) => p.name), ...billSplitterItem.userAmounts.map((p) => p.name)})
+            Builder(builder: (context) {
+              final on = selectedSplitPersons.any((p) => p.name == name);
+              final even = billSplitterItem.evenSplit;
+              final percent = !on ? 0.0 : even ? 100 / selectedSplitPersons.length : (percents[name] ?? 0);
+              return LivroRow(
+                title: name,
+                value: convertToPercent(percent),
+                valueColour: on ? null : getColor(context, "textLight"),
+                onTap: () => even ? setPerson(name, !on) : askPercent(name),
+                end: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 12),
+                  child: InkWell(onTap: () => setPerson(name, !on), child: Padding(padding: const EdgeInsets.all(8), child: LivroTick(on, size: 28))),
+                ),
+              );
+            }),
+          LivroButtons([
+            LivroButton("ps-bill-person".tr(), filled: false, onTap: () => openAddPersonPopup(context: context, setState: setState, addPerson: widget.addPerson)),
+          ]),
+          if (widget.billSplitterItem != null)
+            LivroRow(
+              title: "delete".tr(),
+              titleColour: getColor(context, "expenseAmount"),
+              onTap: () async {
+                if (await widget.deleteBillSplitterItem?.call(widget.billSplitterItem!) == DeletePopupAction.Delete && mounted) popRoute(context);
               },
-              enableBorderRadius: true,
-              initialValue: billSplitterItem.evenSplit,
             ),
-          ),
-          SizedBox(height: 10),
-          CheckItems(
-            minVerticalPadding: 0,
-            initial:
-                billSplitterItem.userAmounts.map((item) => item.name).toList(),
-            items: [
-              ...splitPersons
-                  .map((SplitPerson splitPerson) => splitPerson.name)
-                  .toList(),
-              ...billSplitterItem.userAmounts.map((item) => item.name).toList(),
-            ].toSet().toList(),
-            onChanged: (currentValues) {
-              selectedSplitPersons = [];
-              for (String name in currentValues) {
-                selectedSplitPersons.add(
-                  SplitPerson(
-                    name,
-                    percent: getPerson(splitPersons, name)?.percent,
-                  ),
-                );
-              }
-            },
-            buildSuffix:
-                (currentValues, item, selected, addEntry, removeEntry) {
-              double percent = selected == true && billSplitterItem.evenSplit
-                  ? 1 / currentValues.length * 100
-                  : selected == false && billSplitterItem.evenSplit
-                      ? 0
-                      : (getPerson(splitPersons, item)?.percent ?? 0);
-              return TappableTextEntry(
-                enableAnimatedSwitcher: false,
-                title: convertToPercent(percent),
-                placeholder: convertToPercent(0),
-                showPlaceHolderWhenTextEquals: convertToPercent(0),
-                disabled: billSplitterItem.evenSplit,
-                customTitleBuilder: (titleBuilder) {
-                  return CountNumber(
-                    count: percent,
-                    textBuilder: (amount) {
-                      return titleBuilder(convertToPercent(amount));
-                    },
-                    duration: Duration(milliseconds: 400),
-                  );
-                },
-                onTap: () {
-                  openBottomSheet(
-                    context,
-                    PopupFramework(
-                      title: "enter-amount".tr(),
-                      child: SelectAmountValue(
-                        amountPassed: removeTrailingZeroes(percent.toString()),
-                        setSelectedAmount: (amount, _) {
-                          for (int i = 0; i < splitPersons.length; i++) {
-                            if (splitPersons[i].name == item) {
-                              setState(() {
-                                splitPersons[i].percent = amount;
-                              });
-                              break;
-                            }
-                          }
-                          if (amount != 0) {
-                            addEntry(item);
-                          } else {
-                            removeEntry(item);
-                          }
-                        },
-                        next: () async {
-                          popRoute(context);
-                        },
-                        nextLabel: "set-amount".tr(),
-                        allowZero: true,
-                        suffix: "%",
-                      ),
-                    ),
-                  );
-                },
-                fontSize: 22,
-                padding: EdgeInsetsDirectional.zero,
-              );
-            },
-          ),
-          SizedBox(height: 10),
-          AddButton(
-            onTap: () {
-              openAddPersonPopup(
-                context: context,
-                setState: setState,
-                addPerson: widget.addPerson,
-              );
-            },
-          ),
-          SizedBox(height: 50),
+          SizedBox(height: 100),
         ],
         staticOverlay: Align(
           alignment: AlignmentDirectional.bottomCenter,
@@ -1156,10 +754,6 @@ class _AddBillItemPageState extends State<AddBillItemPage> {
                 ? "add-item".tr()
                 : "update-item".tr(),
             onTap: () {
-              // for (SplitPerson splitPerson in selectedSplitPersons) {
-              //   print(splitPerson.name);
-              //   print(splitPerson.percent);
-              // }
               billSplitterItem.userAmounts = [...selectedSplitPersons];
               if (widget.billSplitterItem == null) {
                 widget.addBillSplitterItem(billSplitterItem);
@@ -1195,6 +789,7 @@ void openAddPersonPopup({
     popupWithKeyboard: true,
     PopupFramework(
       title: "add-name".tr(),
+      hasPadding: false,
       child: Column(children: [
         // PocketSafe: pick from my People
         PeopleChips(onPicked: (p) {
@@ -1203,7 +798,9 @@ void openAddPersonPopup({
             popRoute(context);
           }
         }),
-        SelectText(
+        Padding(
+          padding: livroSide,
+          child: SelectText(
         buttonLabel: "add-name".tr(),
         popContext: false,
         setSelectedText: (_) {},
@@ -1219,6 +816,7 @@ void openAddPersonPopup({
           }
         },
       ),
+        ),
       ]),
     ),
   );
@@ -1253,44 +851,21 @@ class _PeoplePageState extends State<PeoplePage> {
               )
             : SizedBox.shrink(),
         for (int i = 0; i < widget.splitPersons.length; i++)
-          EditRowEntry(
-            key: ValueKey(uuid.v4()),
-            onDelete: () async {
-              bool result =
-                  (await widget.deletePerson(widget.splitPersons[i])) ==
-                      DeletePopupAction.Delete;
-              setState(() {});
-              return result;
-            },
-            openPage: SizedBox.shrink(),
-            onTap: () {},
-            canReorder: false,
-            hideReorder: true,
-            currentReorder: false,
-            index: i,
-            content: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextFont(
-                  text: widget.splitPersons[i].name,
-                  fontSize: 19,
-                )
-              ],
+          LivroRow(
+            title: widget.splitPersons[i].name,
+            end: IconButton(
+              tooltip: "delete".tr(),
+              icon: Icon(Icons.delete_outline_rounded, size: 20),
+              onPressed: () async {
+                await widget.deletePerson(widget.splitPersons[i]);
+                if (mounted) setState(() {});
+              },
             ),
           ),
+        LivroButtons([
+          LivroButton("ps-bill-person".tr(), onTap: () => openAddPersonPopup(context: context, setState: setState, addPerson: widget.addPerson)),
+        ]),
       ],
-      floatingActionButton: AnimateFABDelayed(
-        fab: AddFAB(
-          enableLongPress: false,
-          onTap: () {
-            openAddPersonPopup(
-              context: context,
-              setState: setState,
-              addPerson: widget.addPerson,
-            );
-          },
-        ),
-      ),
     );
   }
 }
@@ -1322,44 +897,11 @@ class SummaryPage extends StatelessWidget {
     // Get all the users who participated
     // We have to loop through the items, because if a user was deleted
     // and they were enetered as paying for something their total wouldn't be there if we just checked the saved people!
-    Set<String> splitPersonsNames = {};
-    for (BillSplitterItem billSplitterItem in billSplitterItems) {
-      for (SplitPerson splitPerson in billSplitterItem.userAmounts) {
-        splitPersonsNames.add(splitPerson.name);
-      }
-    }
-
-    List<SplitPersonSummary> splitPersonSummaries = [];
-    for (String splitPersonName in splitPersonsNames) {
-      double total = 0;
-      for (BillSplitterItem billSplitterItem in billSplitterItems) {
-        SplitPerson? splitPerson;
-        for (SplitPerson splitPersonCheck in billSplitterItem.userAmounts) {
-          if (splitPersonCheck.name == splitPersonName) {
-            splitPerson = splitPersonCheck;
-            break;
-          }
-        }
-        if (splitPerson == null) continue;
-
-        double percentOfTotal = billSplitterItem.evenSplit
-            ? billSplitterItem.userAmounts.length == 0
-                ? 0
-                : 1 / billSplitterItem.userAmounts.length
-            : (splitPerson.percent ?? 0) / 100;
-        double amountSpent =
-            billSplitterItem.cost * multiplierAmount * percentOfTotal;
-        if (amountSpent == 0) percentOfTotal = 0;
-        total += amountSpent;
-      }
-      splitPersonSummaries.add(
-        SplitPersonSummary(
-          SplitPerson(splitPersonName),
-          billSplitterItems,
-          total,
-        ),
-      );
-    }
+    final splitPersonSummaries = [
+      for (final n in billNames(billSplitterItems))
+        SplitPersonSummary(SplitPerson(n), billSplitterItems, billSplitterItems.fold(0.0, (a, i) => a + billShare(i, n, multiplierAmount))),
+    ];
+    final total = splitPersonSummaries.fold(0.0, (a, p) => a + p.total);
 
     return PageFramework(
       title: "summary".tr(),
@@ -1367,7 +909,7 @@ class SummaryPage extends StatelessWidget {
       staticOverlay: Align(
         alignment: AlignmentDirectional.bottomCenter,
         child: SaveBottomButton(
-          label: "generate-loan-transactions".tr(),
+          label: "ps-bill-make".tr(),
           onTap: () async {
             generateLoanTransactionsFromBillSummary(
               context,
@@ -1376,31 +918,23 @@ class SummaryPage extends StatelessWidget {
               multiplierAmount,
             );
           },
-          disabled: false,
+          disabled: splitPersonSummaries.isEmpty,
         ),
       ),
-      slivers: [
-        SliverStickyLabelDivider(
-          info: "name".tr(),
-          extraInfo: "owed-to-you".tr(),
-          sliver: ColumnSliver(
-            children: splitPersonSummaries.length <= 0
-                ? [NoResults(message: "missing-data".tr())]
-                : [
-                    for (int i = 0; i < splitPersonSummaries.length; i++)
-                      SummaryPersonRowEntry(
-                        splitPersonName:
-                            splitPersonSummaries[i].splitPerson.name,
-                        total: splitPersonSummaries[i].total,
-                        billSplitterItems:
-                            splitPersonSummaries[i].billSplitterItems,
-                        index: i,
-                        multiplierAmount: multiplierAmount,
-                      ),
-                    SizedBox(height: 50),
-                  ],
+      listWidgets: [
+        if (splitPersonSummaries.isEmpty) NoResults(message: "missing-data".tr()),
+        for (final p in splitPersonSummaries)
+          SummaryPersonRowEntry(
+            splitPersonName: p.splitPerson.name,
+            total: p.total,
+            billSplitterItems: p.billSplitterItems,
+            multiplierAmount: multiplierAmount,
           ),
-        ),
+        if (splitPersonSummaries.isNotEmpty) ...[
+          LivroTotal("total".tr(), convertToMoney(mask: false, Provider.of<AllWallets>(context), total)),
+          LivroNote("ps-bill-payer".tr()),
+        ],
+        SizedBox(height: 100),
       ],
       horizontalPaddingConstrained: true,
     );
@@ -1412,7 +946,7 @@ Future<bool> generateLoanTransactionsFromBillSummary(
     List<SplitPersonSummary> billSummary,
     Future<DeletePopupAction?> Function() resetBill,
     double multiplierAmount) async {
-  String payee = await openBottomSheet(
+  final String? payee = await openBottomSheet(
     context,
     popupWithKeyboard: true,
     PopupFramework(
@@ -1430,6 +964,7 @@ Future<bool> generateLoanTransactionsFromBillSummary(
       ),
     ),
   );
+  if (payee == null) return false; // closed without choosing
   String billName = "";
   DateTime? setDateTime;
   dynamic billNameResult = await openBottomSheet(
@@ -1618,19 +1153,18 @@ Future<bool> generateLoanTransactionsFromBillSummary(
   return true;
 }
 
+/// One person: what they had and their total; a tap opens each line.
 class SummaryPersonRowEntry extends StatefulWidget {
   const SummaryPersonRowEntry({
     required this.splitPersonName,
     required this.total,
     required this.billSplitterItems,
-    required this.index,
     required this.multiplierAmount,
     super.key,
   });
   final String splitPersonName;
   final double total;
   final List<BillSplitterItem> billSplitterItems;
-  final int index;
   final double multiplierAmount;
 
   @override
@@ -1642,188 +1176,45 @@ class _SummaryPersonRowEntryState extends State<SummaryPersonRowEntry> {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedSize(
-      duration: Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
-      alignment: AlignmentDirectional.topCenter,
-      child: EditRowEntry(
-        disableIntrinsicContentHeight: true,
-        canDelete: false,
-        onTap: () {
-          setState(() {
-            isExpanded = !isExpanded;
-          });
-        },
-        openPage: Container(),
-        canReorder: false,
-        hideReorder: true,
-        padding: EdgeInsetsDirectional.symmetric(
-          vertical: 7,
-          horizontal: getPlatform() == PlatformOS.isIOS ? 17 : 7,
-        ),
-        currentReorder: false,
-        index: widget.index,
-        content: Padding(
-          padding: EdgeInsetsDirectional.only(start: 15),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFont(
-                      text: widget.splitPersonName,
-                      fontSize: 23,
-                      fontWeight: FontWeight.bold,
-                      maxLines: 1,
-                    ),
+    final muted = getColor(context, "textLight");
+    String money(double v) => convertToMoney(mask: false, Provider.of<AllWallets>(context), v);
+    final mine = widget.billSplitterItems.where((i) => i.userAmounts.any((u) => u.name == widget.splitPersonName)).toList();
+    return InkWell(
+      onTap: () => setState(() => isExpanded = !isExpanded),
+      child: Container(
+        margin: livroSide,
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
+        child: Column(children: [
+          Row(children: [
+            PersonAvatar(person: personByName(widget.splitPersonName), label: widget.splitPersonName),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                TextFont(text: widget.splitPersonName, fontSize: 17, fontWeight: FontWeight.bold, maxLines: 1),
+                if (!isExpanded) TextFont(text: mine.map((i) => i.name).where((n) => n != "").join(", "), fontSize: 13, textColor: muted, maxLines: 2),
+              ]),
+            ),
+            SizedBox(width: 10),
+            TextFont(text: money(widget.total), fontSize: 18, fontWeight: FontWeight.bold),
+            SizedBox(width: 6),
+            Icon(isExpanded ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 22, color: muted),
+          ]),
+          if (isExpanded)
+            for (final item in mine)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 52, top: 8),
+                child: Row(children: [
+                  Expanded(child: TextFont(text: item.name, fontSize: 15, maxLines: 2)),
+                  SizedBox(width: 10),
+                  TextFont(
+                    text: money(billShare(item, widget.splitPersonName, widget.multiplierAmount)) + " / " + money(item.cost * widget.multiplierAmount),
+                    fontSize: 14,
+                    textColor: muted,
                   ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      TextFont(
-                        text: convertToMoney(mask: false,
-                          Provider.of<AllWallets>(context),
-                          widget.total,
-                        ),
-                        fontSize: 23,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      AnimatedRotation(
-                        duration: Duration(milliseconds: 900),
-                        curve: ElasticOutCurve(0.6),
-                        turns: isExpanded ? 0.5 : 0,
-                        child: IconButton(
-                          onPressed: () {
-                            setState(() {
-                              isExpanded = !isExpanded;
-                            });
-                          },
-                          icon: Icon(appStateSettings["outlinedIcons"]
-                              ? Icons.arrow_drop_down_outlined
-                              : Icons.arrow_drop_down_rounded),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                ]),
               ),
-              AnimatedSizeSwitcher(
-                sizeAlignment: AlignmentDirectional.topCenter,
-                child: isExpanded == false
-                    ? Container(
-                        key: ValueKey(1),
-                      )
-                    : Column(
-                        children: [
-                          for (BillSplitterItem billSplitterItem
-                              in widget.billSplitterItems)
-                            Builder(
-                              builder: (context) {
-                                SplitPerson? splitPerson;
-                                for (SplitPerson splitPersonCheck
-                                    in billSplitterItem.userAmounts) {
-                                  if (splitPersonCheck.name ==
-                                      widget.splitPersonName) {
-                                    splitPerson = splitPersonCheck;
-                                    break;
-                                  }
-                                }
-                                if (splitPerson == null)
-                                  return SizedBox.shrink();
-
-                                double percentOfTotal = billSplitterItem
-                                        .evenSplit
-                                    ? billSplitterItem.userAmounts.length == 0
-                                        ? 0
-                                        : 1 /
-                                            billSplitterItem.userAmounts.length
-                                    : (splitPerson.percent ?? 0) / 100;
-                                double amountSpent = billSplitterItem.cost *
-                                    widget.multiplierAmount *
-                                    percentOfTotal;
-                                if (amountSpent == 0) percentOfTotal = 0;
-                                return Padding(
-                                  padding:
-                                      const EdgeInsetsDirectional.only(end: 15),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      SizedBox(height: 7),
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: TextFont(
-                                              text: billSplitterItem.name,
-                                              fontSize: 18,
-                                            ),
-                                          ),
-                                          TextFont(
-                                            text: convertToMoney(mask: false,
-                                              Provider.of<AllWallets>(context),
-                                              amountSpent,
-                                            ),
-                                            fontSize: 18,
-                                          ),
-                                        ],
-                                      ),
-                                      SizedBox(height: 5),
-                                      ClipRRect(
-                                        borderRadius:
-                                            BorderRadiusDirectional.circular(0),
-                                        child: Stack(
-                                          children: [
-                                            Container(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .secondaryContainer,
-                                              height: 5,
-                                            ),
-                                            AnimatedFractionallySizedBox(
-                                              duration:
-                                                  Duration(milliseconds: 1500),
-                                              curve: Curves
-                                                  .easeInOutCubicEmphasized,
-                                              child: ClipRRect(
-                                                borderRadius:
-                                                    BorderRadiusDirectional
-                                                        .circular(100),
-                                                child: Container(
-                                                  color: Theme.of(context)
-                                                      .colorScheme
-                                                      .primary,
-                                                  height: 5,
-                                                ),
-                                              ),
-                                              widthFactor: percentOfTotal,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      SizedBox(height: 5),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
-                        ],
-                      ),
-              ),
-              AnimatedSizeSwitcher(
-                sizeAlignment: AlignmentDirectional.topCenter,
-                child: isExpanded
-                    ? Container(
-                        height: 10,
-                        key: ValueKey(1),
-                      )
-                    : Container(
-                        key: ValueKey(2),
-                      ),
-              ),
-            ],
-          ),
-        ),
+        ]),
       ),
     );
   }

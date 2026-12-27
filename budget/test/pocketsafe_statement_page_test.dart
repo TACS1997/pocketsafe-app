@@ -229,7 +229,7 @@ void main() {
     await tapText(t, "Ignore");
     expect(find.text("Review 0"), findsOneWidget);
     await tapText(t, "New 2");
-    await t.tap(find.byTooltip("Ignore").first);
+    await t.tap(find.text("Ignore").first);
     await t.pumpAndSettle();
     expect(find.text("New 1"), findsOneWidget); // only one of the two equal ones
     expect((await database.select(database.transactions).get()).length, before);

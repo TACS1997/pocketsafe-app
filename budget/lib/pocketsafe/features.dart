@@ -1,11 +1,12 @@
 // PocketSafe: every extra can be switched off in Settings → Features (all on by default).
 // Setting psFeatures = {key: false} for the ones turned off.
+import 'package:budget/colors.dart' show getColor;
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:budget/widgets/framework/pageFramework.dart';
-import 'package:budget/widgets/settingsContainers.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -55,6 +56,16 @@ const List<(String, IconData)> psFeatureList = [
   ("partnerInTotals", Icons.people_outline_rounded),
 ];
 
+/// The same features by what they're for, on the Features page.
+const List<(String, List<String>)> psFeatureGroups = [
+  ("money", ["leftToSpend", "budgetCap", "budgetSuggest", "goalMonthly", "wishlist"]),
+  ("bills", ["billCalendar", "coverCheck", "priceRise", "debtPlanner"]),
+  ("adding", ["categoryFirst", "unplanned", "duplicates", "unusual", "receiptQr", "mbRefs", "warranty"]),
+  ("auto", ["bankSync", "rules", "roundUps", "salarySort", "tips"]),
+  ("people", ["settleUp", "repeatingSplits", "household", "partnerInTotals"]),
+  ("reports", ["reports", "irs", "netWorthChart", "moneyFlow", "heatmap", "noSpend", "perShop", "ageOfMoney"]),
+];
+
 /// Listed but not built yet (owner: keep as options for later).
 const List<(String, IconData)> psFeaturesLater = [
   ("envelope", Icons.mail_outline_rounded),
@@ -67,6 +78,14 @@ class FeaturesPage extends StatefulWidget {
 }
 
 class _FeaturesPageState extends State<FeaturesPage> {
+  // the partner account is the one extra that's off unless chosen
+  bool isOn(String key) => key == "partnerInTotals" ? appStateSettings["psPartnerInTotals"] == true : psOn(key);
+  Future turn(String key) async {
+    final on = !isOn(key);
+    await (key == "partnerInTotals" ? applyPartnerInTotals(on) : setPsOn(key, on));
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     return PageFramework(
@@ -74,27 +93,24 @@ class _FeaturesPageState extends State<FeaturesPage> {
       dragDownToDismiss: true,
       horizontalPaddingConstrained: true,
       listWidgets: [
-        for (final (key, icon) in psFeatureList)
-          SettingsContainerSwitch(
-            key: ValueKey(key),
-            title: "ps-f-$key".tr(),
-            description: "ps-f-$key-desc".tr(),
-            icon: icon,
-            // the partner account is the one extra that's off unless chosen
-            initialValue: key == "partnerInTotals" ? appStateSettings["psPartnerInTotals"] == true : psOn(key),
-            onSwitched: (v) => key == "partnerInTotals"
-                ? applyPartnerInTotals(v)
-                : setPsOn(key, v),
-          ),
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: 18, top: 16, bottom: 4),
-          child: TextFont(text: "ps-f-later".tr(), fontSize: 15, fontWeight: FontWeight.bold),
-        ),
-        for (final (key, icon) in psFeaturesLater)
-          Opacity(
-            opacity: 0.5,
-            child: SettingsContainer(title: "ps-f-$key".tr(), description: "ps-f-$key-desc".tr(), icon: icon),
-          ),
+        for (final (group, keys) in psFeatureGroups) ...[
+          LivroHeading("ps-fg-$group".tr(),
+              end: TextFont(
+                text: "ps-of-count".tr(namedArgs: {"on": "${keys.where(isOn).length}", "all": "${keys.length}"}),
+                fontSize: 14,
+                textColor: getColor(context, "textLight"),
+              )),
+          for (final key in keys)
+            LivroRow(
+              title: "ps-f-$key".tr(),
+              sub: "ps-f-$key-desc".tr(),
+              onTap: () => turn(key),
+              end: Padding(padding: const EdgeInsetsDirectional.only(start: 12), child: LivroSwitch(value: isOn(key), onTap: () => turn(key))),
+            ),
+        ],
+        LivroHeading("ps-f-later".tr()),
+        for (final (key, _) in psFeaturesLater)
+          LivroRow(title: "ps-f-$key".tr(), sub: "ps-f-$key-desc".tr(), titleColour: getColor(context, "textLight")),
         SizedBox(height: 40),
       ],
     );

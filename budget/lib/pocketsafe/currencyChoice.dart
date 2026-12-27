@@ -1,5 +1,6 @@
 // PocketSafe: Settings → Accounts → Currencies shown: which currencies the currency pickers offer first.
 import 'package:budget/functions.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
@@ -52,9 +53,10 @@ class _CurrencyChoicePageState extends State<CurrencyChoicePage> {
       title: "ps-currencies".tr(),
       dragDownToDismiss: true,
       slivers: [
+        SliverToBoxAdapter(child: LivroNote("ps-currencies-desc".tr())),
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: TextInput(
               labelText: "search-currencies-placeholder".tr(),
               icon: Icons.search_rounded,
@@ -67,11 +69,11 @@ class _CurrencyChoicePageState extends State<CurrencyChoicePage> {
           delegate: SliverChildBuilderDelegate(
             (context, i) {
               final String k = keys[i];
-              return CheckboxListTile(
-                value: chosen.contains(k),
-                onChanged: (_) => toggle(k),
-                title: Text("${currenciesJSON[k]["Code"] ?? k.toUpperCase()}  ${currenciesJSON[k]["Symbol"] ?? ""}"),
-                subtitle: Text(currenciesJSON[k]["Currency"] ?? "", maxLines: 1, overflow: TextOverflow.ellipsis),
+              return LivroRow(
+                title: "${currenciesJSON[k]["Currency"] ?? k.toUpperCase()}",
+                sub: "${currenciesJSON[k]["Code"] ?? k.toUpperCase()}  ${currenciesJSON[k]["Symbol"] ?? ""}",
+                end: LivroTick(chosen.contains(k)),
+                onTap: () => toggle(k),
               );
             },
             childCount: keys.length,

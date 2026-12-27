@@ -4,6 +4,8 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/pages/addObjectivePage.dart';
 import 'package:budget/pages/creditDebtTransactionsPage.dart' show AddLoanPopup, CreditDebtTransactions;
 import 'package:budget/pages/homePage/homePagePieChart.dart';
+import 'package:budget/pocketsafe/slip.dart';
+import 'package:budget/pocketsafe/slipForm.dart';
 import 'package:budget/pocketsafe/people.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -77,7 +79,7 @@ void main() {
 
   /// Taps the Lent / Debt tabs at the top.
   Future<void> direction(WidgetTester t, String text) async {
-    await t.tap(find.descendant(of: find.byType(IncomeExpenseTabSelector), matching: find.text(text)));
+    await t.tap(find.descendant(of: find.byType(SlipKinds), matching: find.text(text)));
     await t.pumpAndSettle();
   }
 
@@ -94,9 +96,9 @@ void main() {
   Future<Objective> fillAndSave(WidgetTester t) async {
     await t.enterText(find.byType(EditableText).first, "Test debt");
     await t.pumpAndSettle();
-    await tapText(t, "Set Amount");
+    if (find.text("5").evaluate().isEmpty) await t.tap(find.byType(SlipAmount)); // the number pad opens with the page
+    await t.pumpAndSettle();
     await tapText(t, "5");
-    await tapText(t, "Set Amount");
     await tapText(t, "Add Loan");
     await t.tap(find.byType(CategoryIcon).last);
     await t.pumpAndSettle();

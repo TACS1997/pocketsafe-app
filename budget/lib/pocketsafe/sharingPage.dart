@@ -1,5 +1,9 @@
 // PocketSafe: Settings → Sharing. Share an account with someone by their Gmail; accept what was shared with you.
 import 'package:budget/database/tables.dart';
+import 'package:budget/colors.dart' show getColor;
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:budget/widgets/saveBottomButton.dart';
 import 'package:budget/pocketsafe/people.dart';
 import 'package:budget/pocketsafe/sharing.dart';
 import 'package:budget/functions.dart' show pushRoute;
@@ -40,6 +44,7 @@ Future<bool?> askLoanMode(BuildContext context) async {
   await openBottomSheet(
     context,
     PopupFramework(
+      hasPadding: false,
       title: "ps-share-loan-how".tr(),
       child: Column(children: [
         for (final between in [true, false])
@@ -245,94 +250,101 @@ class _SharingPageState extends State<SharingPage> {
   @override
   Widget build(BuildContext context) {
     final links = shareLinks();
+    final invites = [for (final s in shares ?? <QueryDocumentSnapshot<Map<String, dynamic>>>[]) if (!links.containsKey(s.id)) s];
+    final mine = [for (final s in shares ?? <QueryDocumentSnapshot<Map<String, dynamic>>>[]) if (links.containsKey(s.id)) s];
+    String kind(QueryDocumentSnapshot<Map<String, dynamic>> s) =>
+        const {"goal", "loan", "budget"}.contains(s.data()["type"]) ? (s.data()["type"] as String).tr() : "account".tr();
     return PageFramework(
       title: "ps-share-title".tr(),
       dragDownToDismiss: true,
+      staticOverlay: Align(
+        alignment: AlignmentDirectional.bottomCenter,
+        child: SaveBottomButton(label: "ps-share-account".tr(), disabled: busy, onTap: shareAnAccount),
+      ),
       listWidgets: [
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 6),
-          child: TextFont(text: "ps-share-intro".tr(), fontSize: 15, maxLines: 10),
-        ),
-        if (myEmail != null)
+        LivroNote([
+          "ps-share-intro".tr(),
+          if (myEmail != null) "ps-share-signed-in".tr(namedArgs: {"email": myEmail!}),
+          if (myEmail == null && shares != null && !busy) "ps-share-not-signed".tr(),
+        ].join("\n\n")),
+        if (busy || shares == null) Padding(padding: const EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
+        if (invites.isNotEmpty) LivroHeading("ps-share-invites".tr(), end: TextFont(text: "${invites.length}", fontSize: 16)),
+        for (final s in invites) ...[
           Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 4),
-            child: TextFont(text: "ps-share-signed-in".tr(namedArgs: {"email": myEmail!}), fontSize: 13),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Row(children: [
+              PersonAvatar(person: personByEmail(s.data()["owner"]), label: s.data()["owner"]),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  TextFont(text: s.data()["name"] ?? "?", fontSize: 16, maxLines: 2),
+                  TextFont(
+                    text: kind(s) + ". " + "ps-share-invited-by".tr(namedArgs: {"email": personLabel(s.data()["owner"] ?? "?")}),
+                    fontSize: 13,
+                    maxLines: 3,
+                    textColor: getColor(context, "textLight"),
+                  ),
+                ]),
+              ),
+            ]),
           ),
-        Padding(
-          padding: const EdgeInsetsDirectional.all(18),
-          child: FilledButton.icon(
-            onPressed: busy ? null : shareAnAccount,
-            icon: Icon(Icons.share_rounded),
-            label: Text("ps-share-account".tr()),
-          ),
-        ),
-        if (myEmail == null && shares != null && !busy)
-          Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 18),
-            child: TextFont(text: "ps-share-not-signed".tr(), fontSize: 14, maxLines: 5),
-          ),
-        if (busy) Center(child: Padding(padding: const EdgeInsets.all(12), child: CircularProgressIndicator())),
-        if (shares == null && !busy) Center(child: CircularProgressIndicator()),
-        for (final s in shares ?? <QueryDocumentSnapshot<Map<String, dynamic>>>[])
-          SettingsContainer(
-            title: s.data()["name"] ?? "?",
-            description: links.containsKey(s.id)
-                ? (List<String>.from(s.data()["members"] ?? [])..remove(myEmail)).map(personLabel).join(", ")
-                : "ps-share-invited-by".tr(namedArgs: {"email": personLabel(s.data()["owner"] ?? "?")}),
-            icon: switch (s.data()["type"]) {
-              "goal" => Icons.savings_rounded,
-              "loan" => Icons.handshake_rounded,
-              "budget" => Icons.donut_small_rounded,
-              _ => Icons.account_balance_wallet_rounded,
-            },
-            afterWidget: links.containsKey(s.id)
-                ? PopupMenuButton<String>(
-                    onSelected: (v) async {
-                      if (v == "invite") {
-                        final String? email = await askEmail();
-                        if (email == null || !email.contains("@")) return;
-                        final d = s.data();
-                        await run(
-                            () => shareThing(context,
-                                type: d["type"] ?? "wallet", pk: links[s.id]!, name: d["name"] ?? "", email: email),
-                            "ps-share-done");
-                      } else {
-                        await run(() async {
-                          await leaveShare(s.id);
-                          return null;
-                        }, "ps-share-left");
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(value: "invite", child: Text("ps-share-invite".tr())),
-                      PopupMenuItem(value: "leave", child: Text("ps-share-leave".tr())),
-                    ],
-                  )
-                : FilledButton.tonal(
-                    onPressed: () => run(() async {
+          LivroButtons([
+            LivroButton("ps-share-accept".tr(),
+                onTap: () => run(() async {
                       await acceptShare(s);
                       return null;
-                    }, "ps-share-accepted"),
-                    child: Text("ps-share-accept".tr()),
-                  ),
+                    }, "ps-share-accepted")),
+            LivroButton("ps-share-refuse".tr(),
+                filled: false,
+                onTap: () => run(() async {
+                      await leaveShare(s.id);
+                      return null;
+                    }, "ps-share-refused")),
+          ]),
+          Padding(padding: livroSide, child: LivroRule()),
+        ],
+        if (mine.isNotEmpty) LivroHeading("ps-share-shared".tr(), end: TextFont(text: "${mine.length}", fontSize: 16)),
+        for (final s in mine)
+          LivroRow(
+            title: s.data()["name"] ?? "?",
+            sub: [kind(s), ...(List<String>.from(s.data()["members"] ?? [])..remove(myEmail)).map(personLabel)].join(", "),
+            end: PopupMenuButton<String>(
+              onSelected: (v) async {
+                if (v == "invite") {
+                  final String? email = await askEmail();
+                  if (email == null || !email.contains("@")) return;
+                  final d = s.data();
+                  await run(
+                      () => shareThing(context,
+                          type: d["type"] ?? "wallet", pk: links[s.id]!, name: d["name"] ?? "", email: email),
+                      "ps-share-done");
+                } else {
+                  await run(() async {
+                    await leaveShare(s.id);
+                    return null;
+                  }, "ps-share-left");
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: "invite", child: Text("ps-share-invite".tr())),
+                PopupMenuItem(value: "leave", child: Text("ps-share-leave".tr())),
+              ],
+            ),
           ),
         // People: so sharing is picking a nickname instead of typing an email
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: 18, end: 8, top: 18),
-          child: Row(children: [
-            Expanded(child: TextFont(text: "ps-people".tr(), fontSize: 18, fontWeight: FontWeight.bold)),
-            IconButton(
-              tooltip: "ps-people-new".tr(),
-              icon: Icon(Icons.person_add_rounded),
-              onPressed: () async {
-                await pushRoute(context, EditPersonPage());
-                setState(() {});
-              },
-            ),
-          ]),
+        LivroHeading(
+          "ps-people".tr(),
+          end: IconButton(
+            tooltip: "ps-people-new".tr(),
+            icon: Icon(Icons.person_add_rounded),
+            onPressed: () async {
+              await pushRoute(context, EditPersonPage());
+              setState(() {});
+            },
+          ),
         ),
         PeopleList(onChanged: () => setState(() {})),
-        SizedBox(height: 40),
+        SizedBox(height: 100),
       ],
     );
   }

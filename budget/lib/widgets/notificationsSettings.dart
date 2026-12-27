@@ -5,23 +5,22 @@ import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:budget/pocketsafe/slip.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/initializeNotifications.dart';
 import 'package:budget/struct/notificationsGlobal.dart';
 import 'package:budget/struct/settings.dart';
-import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/widgets/radioItems.dart';
-import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/widgets/transactionEntry/transactionLabel.dart';
 import 'package:budget/widgets/util/showTimePicker.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:budget/widgets/timeDigits.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -62,116 +61,64 @@ class _DailyNotificationsSettingsState
           "daily-notification-type-everyday".tr().toLowerCase().capitalizeFirst,
     };
 
-    return Column(
-      children: [
-        SettingsContainerSwitch(
-          title: "notifications-reminder".tr(),
-          onSwitched: (value) async {
-            await updateSettings("notifications", value,
-                updateGlobalState: false);
-            if (value == true) {
+    Future turn() async {
+      final value = !notificationsEnabled;
+      await updateSettings("notifications", value, updateGlobalState: false);
+      if (value) {
+        await initializeNotificationsPlatform();
+        await setDailyNotifications(context);
+      } else {
+        await cancelDailyNotification();
+      }
+      if (mounted) setState(() => notificationsEnabled = value);
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      LivroRow(
+        title: "notifications-reminder".tr(),
+        sub: notificationsEnabled ? reminderNotificationTypeTranslations[selectedReminderType] : null,
+        end: LivroSwitch(value: notificationsEnabled, onTap: turn),
+        onTap: turn,
+      ),
+      if (notificationsEnabled) ...[
+        SlipLine(
+          label: "notifications-reminder-type".tr(),
+          labelWidth: 128,
+          value: reminderNotificationTypeTranslations[selectedReminderType],
+          onTap: () => openBottomSheet(
+            context,
+            PopupFramework(
+              title: "notifications-reminder-type".tr(),
+              child: RadioItems(
+                items: ReminderNotificationType.values,
+                initial: selectedReminderType,
+                displayFilter: (ReminderNotificationType value) => reminderNotificationTypeTranslations[value] ?? "",
+                onChanged: (ReminderNotificationType option) async {
+                  await updateSettings("notificationsReminderType", option.index, updateGlobalState: false);
+                  setState(() => selectedReminderType = option);
+                  popRoute(context);
+                },
+              ),
+            ),
+          ),
+        ),
+        if (selectedReminderType != ReminderNotificationType.DayFromOpen)
+          SlipLine(
+            label: "alert-time".tr(),
+            labelWidth: 128,
+            value: getWordedTime(null, DateTime(2000, 1, 1, timeOfDay.hour, timeOfDay.minute)),
+            onTap: () async {
+              final newTime = await showCustomTimePicker(context, timeOfDay);
+              if (newTime == null) return;
+              setState(() => timeOfDay = newTime);
+              await updateSettings("notificationHour", newTime.hour, pagesNeedingRefresh: [], updateGlobalState: false);
+              await updateSettings("notificationMinute", newTime.minute, pagesNeedingRefresh: [], updateGlobalState: false);
               await initializeNotificationsPlatform();
               await setDailyNotifications(context);
-            } else {
-              await cancelDailyNotification();
-            }
-            setState(() {
-              notificationsEnabled = !notificationsEnabled;
-            });
-            return true;
-          },
-          initialValue: appStateSettings["notifications"],
-          icon: notificationsEnabled
-              ? appStateSettings["outlinedIcons"]
-                  ? Icons.notifications_outlined
-                  : Icons.notifications_rounded
-              : appStateSettings["outlinedIcons"]
-                  ? Icons.notifications_off_outlined
-                  : Icons.notifications_off_rounded,
-        ),
-        AnimatedExpanded(
-            expand: notificationsEnabled,
-            child: Column(
-              children: [
-                SettingsContainer(
-                  title: "notifications-reminder-type".tr(),
-                  description: reminderNotificationTypeTranslations[
-                      ReminderNotificationType.values[
-                          appStateSettings["notificationsReminderType"]]],
-                  onTap: () {
-                    openBottomSheet(
-                      context,
-                      PopupFramework(
-                        title: "notifications-reminder-type".tr(),
-                        child: RadioItems(
-                          items: ReminderNotificationType.values,
-                          initial: ReminderNotificationType.values[
-                              appStateSettings["notificationsReminderType"]],
-                          displayFilter: (ReminderNotificationType value) {
-                            return reminderNotificationTypeTranslations[
-                                    value] ??
-                                "";
-                          },
-                          onChanged: (ReminderNotificationType option) async {
-                            await updateSettings(
-                                "notificationsReminderType", option.index,
-                                updateGlobalState: false);
-                            setState(() {
-                              selectedReminderType = option;
-                            });
-                            popRoute(context);
-                          },
-                        ),
-                      ),
-                    );
-                  },
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.notification_important_outlined
-                      : Icons.notification_important_rounded,
-                ),
-                AnimatedExpanded(
-                  expand: selectedReminderType !=
-                      ReminderNotificationType.DayFromOpen,
-                  child: SettingsContainer(
-                    key: ValueKey(1),
-                    title: "alert-time".tr(),
-                    icon: Icons.timer,
-                    onTap: () async {
-                      TimeOfDay? newTime =
-                          await showCustomTimePicker(context, timeOfDay);
-                      if (newTime != null) {
-                        setState(() {
-                          timeOfDay = newTime;
-                        });
-                        await updateSettings(
-                          "notificationHour",
-                          timeOfDay.hour,
-                          pagesNeedingRefresh: [],
-                          updateGlobalState: false,
-                        );
-                        await updateSettings(
-                          "notificationMinute",
-                          timeOfDay.minute,
-                          pagesNeedingRefresh: [],
-                          updateGlobalState: false,
-                        );
-                        await initializeNotificationsPlatform();
-                        await setDailyNotifications(context);
-                      }
-                    },
-                    afterWidget: TimeDigits(timeOfDay: timeOfDay),
-                  ),
-                ),
-              ],
-            )),
-        Divider(
-          indent: 20,
-          endIndent: 20,
-          thickness: 2,
-          color: getColor(context, "dividerColor"),
-        ),
+            },
+          ),
       ],
-    );
+    ]);
   }
 }
 
@@ -187,126 +134,64 @@ class _UpcomingTransactionsNotificationsSettingsState
     extends State<UpcomingTransactionsNotificationsSettings> {
   bool notificationsEnabled =
       appStateSettings["notificationsUpcomingTransactions"];
+  final upcoming = database.watchAllOverdueUpcomingTransactions(false);
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        SettingsContainerSwitch(
-          title: "upcoming-transactions".tr(),
-          onSwitched: (value) async {
-            updateSettings("notificationsUpcomingTransactions", value,
-                updateGlobalState: false);
-            if (value == true) {
-              await initializeNotificationsPlatform();
-              await scheduleUpcomingTransactionsNotification(context);
-            } else {
-              await cancelUpcomingTransactionsNotification();
-            }
-            setState(() {
-              notificationsEnabled = !notificationsEnabled;
-            });
-            return true;
-          },
-          initialValue: appStateSettings["notificationsUpcomingTransactions"],
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.calendar_month_outlined
-              : Icons.calendar_month_rounded,
-        ),
-        IgnorePointer(
-          ignoring: !notificationsEnabled,
-          child: AnimatedOpacity(
-            opacity: notificationsEnabled ? 1 : 0,
-            duration: Duration(milliseconds: 300),
-            child: Container(
-              padding:
-                  EdgeInsetsDirectional.symmetric(horizontal: 0, vertical: 0),
-              margin:
-                  EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 10),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadiusDirectional.circular(0),
-                color: appStateSettings["materialYou"]
-                    ? dynamicPastel(context,
-                        Theme.of(context).colorScheme.secondaryContainer,
-                        amountLight: 0, amountDark: 0.6)
-                    : getColor(context, "lightDarkAccent"),
+    Future turn() async {
+      final value = !notificationsEnabled;
+      await updateSettings("notificationsUpcomingTransactions", value, updateGlobalState: false);
+      if (value) {
+        await initializeNotificationsPlatform();
+        await scheduleUpcomingTransactionsNotification(context);
+      } else {
+        await cancelUpcomingTransactionsNotification();
+      }
+      if (mounted) setState(() => notificationsEnabled = value);
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      LivroRow(
+        title: "ps-nt-bills".tr(),
+        sub: "ps-nt-bills-desc".tr(),
+        end: LivroSwitch(value: notificationsEnabled, onTap: turn),
+        onTap: turn,
+      ),
+      if (notificationsEnabled) ...[
+        LivroHeading("ps-nt-next".tr()),
+        StreamBuilder<List<Transaction>>(
+          stream: upcoming,
+          builder: (context, snapshot) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (snapshot.data?.isEmpty == true) LivroNote("ps-nt-none".tr()),
+            for (final Transaction transaction in snapshot.data ?? [])
+              StreamBuilder<TransactionCategory>(
+                key: ValueKey(transaction.transactionPk),
+                stream: database.getCategory(transaction.categoryFk).$1,
+                builder: (context, category) {
+                  if (!category.hasData) return SizedBox.shrink();
+                  final on = transaction.upcomingTransactionNotification ?? true;
+                  return LivroRow(
+                    title: getTransactionLabelSync(transaction, category.data!),
+                    sub: getWordedDateShortMore(transaction.dateCreated) + ", " + getWordedTime(null, transaction.dateCreated),
+                    end: LivroSwitch(
+                      value: on,
+                      onTap: () async {
+                        await database.createOrUpdateTransaction(transaction.copyWith(upcomingTransactionNotification: Value(!on)));
+                        await initializeNotificationsPlatform();
+                        await scheduleUpcomingTransactionsNotification(context);
+                      },
+                    ),
+                    onTap: () => pushRoute(
+                      context,
+                      AddTransactionPage(transaction: transaction, routesToPopAfterDelete: RoutesToPopAfterDelete.One),
+                    ),
+                  );
+                },
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadiusDirectional.circular(0),
-                child: StreamBuilder<List<Transaction>>(
-                  stream: database.watchAllOverdueUpcomingTransactions(false),
-                  builder: (context, snapshot) {
-                    if (snapshot.hasData) {
-                      return Column(
-                        children: [
-                          for (Transaction transaction in snapshot.data!)
-                            StreamBuilder<TransactionCategory>(
-                              stream: database
-                                  .getCategory(transaction.categoryFk)
-                                  .$1,
-                              builder: (context, snapshot) {
-                                if (snapshot.hasData) {
-                                  return SettingsContainerSwitch(
-                                    onLongPress: () {
-                                      pushRoute(
-                                        context,
-                                        AddTransactionPage(
-                                          transaction: transaction,
-                                          routesToPopAfterDelete:
-                                              RoutesToPopAfterDelete.One,
-                                        ),
-                                      );
-                                    },
-                                    onTap: () {
-                                      pushRoute(
-                                        context,
-                                        AddTransactionPage(
-                                          transaction: transaction,
-                                          routesToPopAfterDelete:
-                                              RoutesToPopAfterDelete.One,
-                                        ),
-                                      );
-                                    },
-                                    icon: getTransactionTypeIcon(
-                                        transaction.type),
-                                    title: getTransactionLabelSync(
-                                        transaction, snapshot.data!),
-                                    description: getWordedDateShortMore(
-                                            transaction.dateCreated) +
-                                        ", " +
-                                        getWordedTime(
-                                            null, transaction.dateCreated),
-                                    onSwitched: (value) async {
-                                      await database.createOrUpdateTransaction(
-                                          transaction.copyWith(
-                                              upcomingTransactionNotification:
-                                                  Value(value)));
-                                      await initializeNotificationsPlatform();
-                                      await scheduleUpcomingTransactionsNotification(
-                                          context);
-                                      return;
-                                    },
-                                    syncWithInitialValue: false,
-                                    initialValue: transaction
-                                            .upcomingTransactionNotification ??
-                                        true,
-                                  );
-                                }
-                                return Container();
-                              },
-                            )
-                        ],
-                      );
-                    }
-                    return SizedBox.shrink();
-                  },
-                ),
-              ),
-            ),
-          ),
+          ]),
         ),
       ],
-    );
+    ]);
   }
 }
 

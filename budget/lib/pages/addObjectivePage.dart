@@ -14,6 +14,10 @@ import 'package:budget/pages/objectivesListPage.dart';
 import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:budget/pages/editWalletsPage.dart' show selectWalletPopup;
+import 'package:budget/pocketsafe/slip.dart';
+import 'package:budget/pocketsafe/slipForm.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/button.dart';
@@ -69,7 +73,7 @@ class AddObjectivePage extends StatefulWidget {
 }
 
 class _AddObjectivePageState extends State<AddObjectivePage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, SlipForm {
   bool? canAddObjective;
 
   String? selectedTitle;
@@ -362,6 +366,8 @@ class _AddObjectivePageState extends State<AddObjectivePage>
   @override
   void initState() {
     super.initState();
+    slipPad = widget.objective == null;
+    slipMore = widget.objective != null;
     if (widget.objective != null) {
       //We are editing an objective
       //Fill in the information from the passed in objective
@@ -386,20 +392,6 @@ class _AddObjectivePageState extends State<AddObjectivePage>
       } else {
         _incomeTabController.animateTo(0);
       }
-    } else {
-      Future.delayed(Duration.zero, () async {
-        if (widget.objective == null) {
-          if (objectiveType != ObjectiveType.loan) {
-            openBottomSheet(
-              context,
-              fullSnap: false,
-              SelectObjectiveTypePopup(
-                setObjectiveIncome: setSelectedIncome,
-              ),
-            );
-          }
-        }
-      });
     }
     if (widget.objective == null) {
       Future.delayed(Duration.zero, () async {
@@ -429,6 +421,9 @@ class _AddObjectivePageState extends State<AddObjectivePage>
 
   @override
   Widget build(BuildContext context) {
+    final all = Provider.of<AllWallets>(context);
+    final wallet = all.indexedByPk[selectedWalletPk];
+    final loan = objectiveType == ObjectiveType.loan, editing = widget.objective != null;
     return WillPopScope(
       onWillPop: () async {
         if (widget.objective != null) {
@@ -505,7 +500,13 @@ class _AddObjectivePageState extends State<AddObjectivePage>
         ],
         staticOverlay: Align(
           alignment: AlignmentDirectional.bottomCenter,
-          child: selectedTitle == "" || selectedTitle == null
+          child: SlipBottom(
+            pad: slipPad,
+            round: slipPadRound,
+            amount: selectedAmount,
+            walletPk: selectedWalletPk,
+            onAmount: (amount, _) => setSelectedAmount(amount.abs()),
+            save: selectedTitle == "" || selectedTitle == null
               ? SaveBottomButton(
                   label: "set-name".tr(),
                   onTap: () async {
@@ -522,7 +523,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                   ? SaveBottomButton(
                       label: "set-amount".tr(),
                       onTap: () async {
-                        selectAmount(context);
+                        showSlipPad();
                       },
                       disabled: false,
                     )
@@ -538,187 +539,90 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                       disabled: !(canAddObjective ?? false),
                       onDisabled: widget.objective == null ? null : () async => discardChangesPopup(context, previousObject: widget.objective, currentObject: await createObjective()),
                     ),
+          ),
         ),
         slivers: [
-          if (objectiveType == ObjectiveType.loan &&
-              widget.objective == null &&
-              isDifferenceOnlyLoan == false)
-            SliverToBoxAdapter(
-              child: Column(children: [
-                SettingsContainerSwitch(
-                  title: "ps-loan-account".tr(),
-                  description: "ps-loan-account-desc".tr(),
-                  icon: Icons.account_balance_wallet_rounded,
-                  initialValue: psLoanTouchesAccount,
-                  onSwitched: (value) =>
-                      setState(() => psLoanTouchesAccount = value),
+          SliverToBoxAdapter(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(
+                  child: Opacity(
+                    opacity: isDifferenceOnlyLoan ? 0.5 : 1,
+                    child: SlipKinds(
+                      kinds: loan ? ["lent".tr(), "borrowed".tr()] : ["savings-goal".tr(), "expense-goal".tr()],
+                      selected: selectedIncome ? 0 : 1,
+                      onTap: (i) => setSelectedIncome(i == 0),
+                    ),
+                  ),
                 ),
-                if (psLoanTouchesAccount && selectedIncome == false)
-                  SettingsContainer(
-                    title: "ps-loan-still-have".tr(),
-                    description: convertToMoney(mask: false,
-                        Provider.of<AllWallets>(context),
-                        psLoanStillHave ?? selectedAmount),
-                    icon: Icons.savings_rounded,
-                    onTap: () => openBottomSheet(
-                      context,
-                      PopupFramework(
-                        title: "ps-loan-still-have".tr(),
-                        child: SelectAmount(
-                          amountPassed:
-                              (psLoanStillHave ?? selectedAmount).toString(),
-                          allowZero: true,
-                          onlyShowCurrencyIcon: true,
-                          setSelectedAmount: (amount, _) =>
-                              setState(() => psLoanStillHave = amount.abs()),
-                          next: () => popRoute(context),
-                          nextLabel: "set-amount".tr(),
-                        ),
-                      ),
+                if (appStateSettings["longTermLoansDifferenceFeature"] == true && loan)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 16),
+                    child: ButtonIcon(
+                      onTap: () {
+                        setState(() {
+                          if (isDifferenceOnlyLoan) selectedAmount = 0;
+                          isDifferenceOnlyLoan = !isDifferenceOnlyLoan;
+                          slipPad = !isDifferenceOnlyLoan && !editing;
+                          slipPadRound++;
+                        });
+                        determineBottomButton();
+                      },
+                      icon: appStateSettings["outlinedIcons"] ? Icons.hourglass_empty_outlined : Icons.hourglass_empty_rounded,
+                      color: isDifferenceOnlyLoan ? Theme.of(context).colorScheme.tertiaryContainer : null,
+                      iconColor: isDifferenceOnlyLoan ? Theme.of(context).colorScheme.onTertiaryContainer : null,
                     ),
                   ),
               ]),
-            ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: 13),
-              // Flip the order if ObjectiveType.loan
-              child: Row(
-                children: [
-                  Expanded(
-                    child: AnimatedOpacity(
-                      duration: Duration(milliseconds: 500),
-                      opacity: isDifferenceOnlyLoan ? 0.5 : 1,
-                      child: IncomeExpenseTabSelector(
-                        hasBorderRadius: true,
-                        onTabChanged: (isIncome) {
-                          if (objectiveType == ObjectiveType.loan) {
-                            setSelectedIncome(!isIncome);
-                          } else {
-                            setSelectedIncome(isIncome);
-                          }
-                        },
-                        initialTabIsIncome: objectiveType == ObjectiveType.loan
-                            ? !selectedIncome
-                            : selectedIncome,
-                        syncWithInitial: true,
-                        expenseLabel: objectiveType == ObjectiveType.goal
-                            ? "expense-goal".tr()
-                            : objectiveType == ObjectiveType.loan
-                                ? "lent".tr()
-                                : "",
-                        incomeLabel: objectiveType == ObjectiveType.goal
-                            ? "savings-goal".tr()
-                            : objectiveType == ObjectiveType.loan
-                                ? "borrowed".tr()
-                                : "",
-                        showIcons: objectiveType != ObjectiveType.loan,
-                        expenseCustomIcon: objectiveType == ObjectiveType.goal
-                            ? null
-                            : Icon(
-                                getTransactionTypeIcon(
-                                    TransactionSpecialType.credit),
-                              ),
-                        incomeCustomIcon: objectiveType == ObjectiveType.goal
-                            ? null
-                            : Icon(
-                                getTransactionTypeIcon(
-                                    TransactionSpecialType.debt),
-                              ),
-                      ),
+              // the amount of a loan that exists changes with its transactions
+              if (!isDifferenceOnlyLoan && !(loan && editing))
+                SlipAmount(convertToMoney(mask: false, all, selectedAmount, currencyKey: wallet?.currency), onTap: showSlipPad),
+              if (loan && editing)
+                LivroNote(
+                  (selectedIncome ? "change-loan-amount-tip-lent" : "change-loan-amount-tip-borrowed").tr(),
+                  onTap: () => pushRoute(
+                    context,
+                    AddTransactionPage(
+                      routesToPopAfterDelete: RoutesToPopAfterDelete.None,
+                      selectedObjective: widget.objective,
+                      selectedIncome: !selectedIncome,
                     ),
                   ),
-                  if (appStateSettings["longTermLoansDifferenceFeature"] ==
-                          true &&
-                      (widget.objectiveType == ObjectiveType.loan ||
-                          widget.objective?.type == ObjectiveType.loan))
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 7),
-                      child: ButtonIcon(
-                        onTap: () {
-                          setState(() {
-                            if (isDifferenceOnlyLoan) {
-                              selectedAmount = 0;
-                            }
-                            isDifferenceOnlyLoan = !isDifferenceOnlyLoan;
-                          });
-                          determineBottomButton();
-                        },
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.hourglass_empty_outlined
-                            : Icons.hourglass_empty_rounded,
-                        color: isDifferenceOnlyLoan == false
-                            ? null
-                            : Theme.of(context).colorScheme.tertiaryContainer,
-                        iconColor: isDifferenceOnlyLoan == false
-                            ? null
-                            : Theme.of(context).colorScheme.onTertiaryContainer,
+                ),
+              SlipName(
+                focusNode: _titleFocusNode,
+                initialValue: selectedTitle,
+                onChanged: setSelectedTitle,
+                end: SlipIcon(
+                  image: selectedImage,
+                  emoji: selectedEmoji,
+                  colour: selectedColor,
+                  onTap: () => openBottomSheet(
+                    context,
+                    PopupFramework(
+                      title: "select-icon".tr(),
+                      child: SelectCategoryImage(
+                        setSelectedImage: setSelectedImage,
+                        setSelectedEmoji: setSelectedEmoji,
+                        selectedImage: "assets/categories/" + selectedImage.toString(),
+                        setSelectedTitle: (String? titleRecommendation) {},
                       ),
                     ),
-                ],
+                    showScrollbar: true,
+                  ),
+                ),
               ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Row(
-              mainAxisSize: MainAxisSize.max,
-              children: [
-                Tappable(
-                  onTap: () {
-                    openBottomSheet(
-                      context,
-                      PopupFramework(
-                        title: "select-icon".tr(),
-                        child: SelectCategoryImage(
-                          setSelectedImage: setSelectedImage,
-                          setSelectedEmoji: setSelectedEmoji,
-                          selectedImage:
-                              "assets/categories/" + selectedImage.toString(),
-                          setSelectedTitle: (String? titleRecommendation) {},
-                        ),
-                      ),
-                      showScrollbar: true,
-                    );
-                  },
-                  color: Colors.transparent,
-                  child: IconPreview(
-                    selectedImage: selectedImage,
-                    selectedEmoji: selectedEmoji,
-                    selectedColor: selectedColor,
-                  ),
+              if (!isDifferenceOnlyLoan)
+                SelectDateRange(
+                  padding: EdgeInsetsDirectional.zero,
+                  initialStartDate: selectedStartDate,
+                  initialEndDate: selectedEndDate,
+                  onSelectedStartDate: setSelectedStartDate,
+                  onSelectedEndDate: setSelectedEndDate,
                 ),
-                Expanded(
-                  child: IntrinsicWidth(
-                    child: Padding(
-                      padding:
-                          const EdgeInsetsDirectional.only(end: 20, bottom: 40),
-                      child: TextInput(
-                        autoFocus: kIsWeb && getIsFullScreen(context),
-                        focusNode: _titleFocusNode,
-                        labelText: "name-placeholder".tr(),
-                        bubbly: false,
-                        onChanged: (text) {
-                          setSelectedTitle(text);
-                        },
-                        padding: EdgeInsetsDirectional.zero,
-                        fontSize: getIsFullScreen(context) ? 34 : 27,
-                        fontWeight: FontWeight.bold,
-                        topContentPadding: 40,
-                        initialValue: selectedTitle,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Container(
-              height: 65,
-              child: SelectColor(
-                horizontalList: true,
-                selectedColor: selectedColor,
-                setSelectedColor: setSelectedColor,
+              SlipColour(
+                selected: selectedColor,
+                onChanged: setSelectedColor,
                 previewBuilder: (color) => IconPreview(
                   selectedImage: selectedImage,
                   selectedEmoji: selectedEmoji,
@@ -727,296 +631,41 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                   smallPreview: true,
                 ),
               ),
-            ),
-          ),
-          // PocketSafe: round-ups for this goal
-          if (objectiveType == ObjectiveType.goal && psOn("roundUps"))
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  RoundUpGoalRow(
-                    objectivePk: widget.objective?.objectivePk ?? "",
-                    name: "ps-roundups-use".tr(),
-                    use: psRoundUse,
-                    pct: psRoundPct,
-                    others: psRoundUpGoals(),
-                    onChanged: (use, pct) => setState(() {
-                      psRoundUse = use;
-                      psRoundPct = pct;
-                      canAddObjective = true;
-                    }),
-                  ),
-                  if (psRoundUse && psRoundUps()["toWalletPk"] == null)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 58, end: 18, bottom: 8),
-                      child: TextFont(text: "ps-roundups-need-account".tr(), fontSize: 13, maxLines: 3),
-                    ),
-                ]),
-              ),
-            ),
-          // PocketSafe: own card colour
-          if (widget.objective != null)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-                child: CardColourSetting(storeKey: "objective:" + widget.objective!.objectivePk, onChanged: () => setState(() => canAddObjective = true)),
-              ),
-            ),
-          // PocketSafe: the person this loan is with
-          if (widget.objective != null && widget.objective!.type == ObjectiveType.loan)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-                child: LoanPersonSetting(
-                    objectivePk: widget.objective!.objectivePk,
-                    // a debt of type Loan is with an entity (bank, lender) instead of a person
-                    entity: widget.objective!.income == false && !psIsPersonDebt(widget.objective!.objectivePk)),
-              ),
-            ),
-          // PocketSafe: the amount counts down (what's left) instead of up
-          if (widget.objective != null && !getIsDifferenceOnlyLoan(widget.objective!))
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-                child: SettingsContainerSwitch(
-                  title: "ps-loan-countdown".tr(),
-                  description: "ps-loan-countdown-desc".tr(),
-                  icon: Icons.trending_down_rounded,
-                  initialValue: psCountsDown(widget.objective!.objectivePk),
-                  onSwitched: (on) => setPsCountsDown(widget.objective!.objectivePk, on),
+              if (all.list.map((w) => w.currency).toSet().length > 1 && !isDifferenceOnlyLoan)
+                SlipLine(
+                  label: "currency".tr(),
+                  value: wallet == null ? "" : getWalletStringName(all, wallet),
+                  onTap: () async {
+                    final result = await selectWalletPopup(context, selectedWallet: wallet, allowEditWallet: false, allowDeleteWallet: false);
+                    if (result is TransactionWallet) {
+                      setSelectedWalletPk(result.walletPk);
+                      setState(() => slipPadRound++);
+                      determineBottomButton();
+                    }
+                  },
                 ),
-              ),
-            ),
-          // PocketSafe: what I owe → which section of Debts (Loans or Debts to people)
-          if (widget.objective != null && widget.objective!.type == ObjectiveType.loan && widget.objective!.income == false)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-                child: LoanKindSetting(objectivePk: widget.objective!.objectivePk, onPick: (_) => setState(() {})),
-              ),
-            ),
-          if (widget.objective == null && widget.objectiveType == ObjectiveType.loan && selectedIncome == false)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-                child: LoanKindSetting(picked: psNewLoanKind, onPick: (k) => psNewLoanKind = k),
-              ),
-            ),
-          // PocketSafe: share this goal/loan from here too
-          if (widget.objective != null)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-                child: ShareThisSetting(
-                    type: widget.objective!.type == ObjectiveType.loan ? "loan" : "goal",
-                    pk: widget.objective!.objectivePk,
-                    name: widget.objective!.name,
-                    colour: widget.objective!.colour,
-                    meta: widget.objective!.toJson()),
-              ),
-            ),
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: 25,
-            ),
-          ),
-          if (widget.objective != null || isDifferenceOnlyLoan == false)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-                child: OutlinedContainer(
-                  child: Padding(
-                    padding:
-                        const EdgeInsetsDirectional.symmetric(vertical: 8.0),
-                    child: Column(
-                      children: [
-                        widget.objective != null &&
-                                objectiveType == ObjectiveType.loan
-                            ? TipBox(
-                                borderRadius: 0,
-                                onTap: () {
-                                  pushRoute(
-                                    context,
-                                    AddTransactionPage(
-                                      routesToPopAfterDelete:
-                                          RoutesToPopAfterDelete.None,
-                                      selectedObjective: widget.objective,
-                                      selectedIncome: !selectedIncome,
-                                    ),
-                                  );
-                                },
-                                text: selectedIncome
-                                    ? "change-loan-amount-tip-lent".tr()
-                                    : "change-loan-amount-tip-borrowed".tr(),
-                                settingsString: null,
-                              )
-                            : isDifferenceOnlyLoan
-                                ? SizedBox.shrink()
-                                : Wrap(
-                                    alignment: WrapAlignment.center,
-                                    crossAxisAlignment: WrapCrossAlignment.end,
-                                    children: [
-                                      Padding(
-                                        padding:
-                                            const EdgeInsetsDirectional.only(
-                                                bottom: 14),
-                                        child: AnimatedSizeSwitcher(
-                                          child: TextFont(
-                                            key: ValueKey(
-                                                selectedIncome.toString()),
-                                            text: objectiveType ==
-                                                    ObjectiveType.loan
-                                                ? selectedIncome
-                                                    ? "lent".tr()
-                                                    : "borrowed".tr()
-                                                : "goal".tr() + " ",
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                      TappableTextEntry(
-                                        title: convertToMoney(mask: false,
-                                          Provider.of<AllWallets>(context),
-                                          selectedAmount,
-                                          currencyKey: Provider.of<AllWallets>(
-                                                  context,
-                                                  listen: true)
-                                              .indexedByPk[selectedWalletPk]
-                                              ?.currency,
-                                        ),
-                                        placeholder: convertToMoney(mask: false,
-                                          Provider.of<AllWallets>(context),
-                                          0,
-                                          currencyKey: Provider.of<AllWallets>(
-                                                  context,
-                                                  listen: true)
-                                              .indexedByPk[selectedWalletPk]
-                                              ?.currency,
-                                        ),
-                                        showPlaceHolderWhenTextEquals:
-                                            convertToMoney(mask: false,
-                                          Provider.of<AllWallets>(context),
-                                          0,
-                                          currencyKey: Provider.of<AllWallets>(
-                                                  context,
-                                                  listen: true)
-                                              .indexedByPk[selectedWalletPk]
-                                              ?.currency,
-                                        ),
-                                        onTap: () {
-                                          selectAmount(context);
-                                        },
-                                        fontSize: 32,
-                                        fontWeight: FontWeight.bold,
-                                        internalPadding:
-                                            EdgeInsetsDirectional.symmetric(
-                                                vertical: 2, horizontal: 4),
-                                        padding:
-                                            EdgeInsetsDirectional.symmetric(
-                                                vertical: 10, horizontal: 5),
-                                      ),
-                                    ],
-                                  ),
-                        if (isDifferenceOnlyLoan != true)
-                          HorizontalBreakAbove(
-                            child: Center(
-                              child: SelectDateRange(
-                                padding: EdgeInsetsDirectional.only(bottom: 8),
-                                initialStartDate: selectedStartDate,
-                                initialEndDate: selectedEndDate,
-                                onSelectedStartDate: setSelectedStartDate,
-                                onSelectedEndDate: setSelectedEndDate,
-                              ),
-                            ),
-                          ),
-                        if (widget.objective != null &&
-                            objectiveType == ObjectiveType.loan &&
-                            isDifferenceOnlyLoan == false)
-                          HorizontalBreakAbove(
-                            child: Padding(
-                              padding: const EdgeInsetsDirectional.all(5.0),
-                              child: Column(
-                                children: [
-                                  HeaderWithIconAndInfo(
-                                    padding:
-                                        const EdgeInsetsDirectional.symmetric(
-                                            horizontal: 20 - 5.0),
-                                    iconData: appStateSettings["outlinedIcons"]
-                                        ? Icons.exposure_outlined
-                                        : Icons.exposure_rounded,
-                                    iconScale: 1,
-                                    text: "total-offset".tr(),
-                                    infoButton: IconButtonScaled(
-                                      iconData:
-                                          appStateSettings["outlinedIcons"]
-                                              ? Icons.info_outlined
-                                              : Icons.info_outline_rounded,
-                                      iconSize: 16,
-                                      scale: 1.6,
-                                      onTap: () {
-                                        openPopup(
-                                          context,
-                                          title: "total-offset".tr(),
-                                          description:
-                                              "total-offset-description".tr(),
-                                          icon:
-                                              appStateSettings["outlinedIcons"]
-                                                  ? Icons.exposure_outlined
-                                                  : Icons.exposure_rounded,
-                                          onSubmit: () {
-                                            popRoute(context);
-                                          },
-                                          onSubmitLabel: "ok".tr(),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                  TappableTextEntry(
-                                    title: convertToMoney(mask: false,
-                                      Provider.of<AllWallets>(context),
-                                      selectedAmount,
-                                      currencyKey: Provider.of<AllWallets>(
-                                              context,
-                                              listen: true)
-                                          .indexedByPk[selectedWalletPk]
-                                          ?.currency,
-                                    ),
-                                    placeholder: convertToMoney(mask: false,
-                                      Provider.of<AllWallets>(context),
-                                      0,
-                                      currencyKey: Provider.of<AllWallets>(
-                                              context,
-                                              listen: true)
-                                          .indexedByPk[selectedWalletPk]
-                                          ?.currency,
-                                    ),
-                                    showPlaceHolderWhenTextEquals:
-                                        convertToMoney(mask: false,
-                                      Provider.of<AllWallets>(context),
-                                      0,
-                                      currencyKey: Provider.of<AllWallets>(
-                                              context,
-                                              listen: true)
-                                          .indexedByPk[selectedWalletPk]
-                                          ?.currency,
-                                    ),
-                                    onTap: () {
-                                      selectAmount(context, allowZero: true);
-                                    },
-                                    fontSize: 32,
-                                    fontWeight: FontWeight.bold,
-                                    internalPadding:
-                                        EdgeInsetsDirectional.symmetric(
-                                            vertical: 2, horizontal: 4),
-                                    padding: EdgeInsetsDirectional.symmetric(
-                                        vertical: 10, horizontal: 5),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsetsDirectional.only(
-                                        start: 8, end: 8, bottom: 8, top: 2),
-                                    child: StreamBuilder<Objective>(
+              if (loan && editing && !isDifferenceOnlyLoan) ...[
+                SlipLine(
+                  label: "total-offset".tr(),
+                  value: convertToMoney(mask: false, all, selectedAmount, currencyKey: wallet?.currency),
+                  onTap: () => selectAmount(context, allowZero: true),
+                  end: IconButton(
+                    tooltip: "info".tr(),
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(appStateSettings["outlinedIcons"] ? Icons.info_outlined : Icons.info_outline_rounded, size: 20),
+                    onPressed: () => openPopup(
+                      context,
+                      title: "total-offset".tr(),
+                      description: "total-offset-description".tr(),
+                      icon: appStateSettings["outlinedIcons"] ? Icons.exposure_outlined : Icons.exposure_rounded,
+                      onSubmit: () => popRoute(context),
+                      onSubmitLabel: "ok".tr(),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 8),
+                  child: StreamBuilder<Objective>(
                                       stream: database.getObjective(
                                           widget.objective?.objectivePk ?? "0"),
                                       builder: (context, snapshot) {
@@ -1070,7 +719,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                                                         selectedAmountConverted,
                                                   ),
                                               fontSize: 14.5,
-                                              textAlign: TextAlign.center,
+                                              textAlign: TextAlign.start,
                                               textColor: getColor(
                                                   context, "textLight"),
                                               maxLines: 4,
@@ -1079,19 +728,141 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                                         );
                                       },
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ],
+                ),
+              ],
+            ]),
+          ),
+          if (objectiveType == ObjectiveType.loan &&
+              widget.objective == null &&
+              isDifferenceOnlyLoan == false)
+            SliverToBoxAdapter(
+              child: Column(children: [
+                SettingsContainerSwitch(
+                  title: "ps-loan-account".tr(),
+                  description: "ps-loan-account-desc".tr(),
+                  icon: Icons.account_balance_wallet_rounded,
+                  initialValue: psLoanTouchesAccount,
+                  onSwitched: (value) =>
+                      setState(() => psLoanTouchesAccount = value),
+                ),
+                if (psLoanTouchesAccount && selectedIncome == false)
+                  SettingsContainer(
+                    title: "ps-loan-still-have".tr(),
+                    description: convertToMoney(mask: false,
+                        Provider.of<AllWallets>(context),
+                        psLoanStillHave ?? selectedAmount),
+                    icon: Icons.savings_rounded,
+                    onTap: () => openBottomSheet(
+                      context,
+                      PopupFramework(
+                        title: "ps-loan-still-have".tr(),
+                        child: SelectAmount(
+                          amountPassed:
+                              (psLoanStillHave ?? selectedAmount).toString(),
+                          allowZero: true,
+                          onlyShowCurrencyIcon: true,
+                          setSelectedAmount: (amount, _) =>
+                              setState(() => psLoanStillHave = amount.abs()),
+                          next: () => popRoute(context),
+                          nextLabel: "set-amount".tr(),
+                        ),
+                      ),
                     ),
                   ),
+              ]),
+            ),
+          if (widget.objective == null && widget.objectiveType == ObjectiveType.loan && selectedIncome == false)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsetsDirectional.zero,
+                child: LoanKindSetting(picked: psNewLoanKind, onPick: (k) => psNewLoanKind = k),
+              ),
+            ),
+          // PocketSafe: round-ups for this goal
+          if (objectiveType == ObjectiveType.goal && psOn("roundUps"))
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsetsDirectional.zero,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  RoundUpGoalRow(
+                    objectivePk: widget.objective?.objectivePk ?? "",
+                    name: "ps-roundups-use".tr(),
+                    use: psRoundUse,
+                    pct: psRoundPct,
+                    others: psRoundUpGoals(),
+                    onChanged: (use, pct) => setState(() {
+                      psRoundUse = use;
+                      psRoundPct = pct;
+                      canAddObjective = true;
+                    }),
+                  ),
+                  if (psRoundUse && psRoundUps()["toWalletPk"] == null)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 58, end: 18, bottom: 8),
+                      child: TextFont(text: "ps-roundups-need-account".tr(), fontSize: 13, maxLines: 3),
+                    ),
+                ]),
+              ),
+            ),
+          if (editing)
+            SliverToBoxAdapter(child: slipMoreLine((loan ? "ps-slip-loan-more" : "ps-slip-goal-more").tr())),
+          if (slipMore) ...[
+          // PocketSafe: the person this loan is with
+          if (widget.objective != null && widget.objective!.type == ObjectiveType.loan)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsetsDirectional.zero,
+                child: LoanPersonSetting(
+                    objectivePk: widget.objective!.objectivePk,
+                    // a debt of type Loan is with an entity (bank, lender) instead of a person
+                    entity: widget.objective!.income == false && !psIsPersonDebt(widget.objective!.objectivePk)),
+              ),
+            ),
+          // PocketSafe: the amount counts down (what's left) instead of up
+          if (widget.objective != null && !getIsDifferenceOnlyLoan(widget.objective!))
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsetsDirectional.zero,
+                child: SettingsContainerSwitch(
+                  title: "ps-loan-countdown".tr(),
+                  description: "ps-loan-countdown-desc".tr(),
+                  icon: Icons.trending_down_rounded,
+                  initialValue: psCountsDown(widget.objective!.objectivePk),
+                  onSwitched: (on) => setPsCountsDown(widget.objective!.objectivePk, on),
                 ),
               ),
             ),
-
-          SliverToBoxAdapter(child: SizedBox(height: 65)),
+          // PocketSafe: what I owe → which section of Debts (Loans or Debts to people)
+          if (widget.objective != null && widget.objective!.type == ObjectiveType.loan && widget.objective!.income == false)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsetsDirectional.zero,
+                child: LoanKindSetting(objectivePk: widget.objective!.objectivePk, onPick: (_) => setState(() {})),
+              ),
+            ),
+          // PocketSafe: own card colour
+          if (widget.objective != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsetsDirectional.zero,
+                child: CardColourSetting(storeKey: "objective:" + widget.objective!.objectivePk, onChanged: () => setState(() => canAddObjective = true)),
+              ),
+            ),
+          // PocketSafe: share this goal/loan from here too
+          if (widget.objective != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsetsDirectional.zero,
+                child: ShareThisSetting(
+                    type: widget.objective!.type == ObjectiveType.loan ? "loan" : "goal",
+                    pk: widget.objective!.objectivePk,
+                    name: widget.objective!.name,
+                    colour: widget.objective!.colour,
+                    meta: widget.objective!.toJson()),
+              ),
+            ),
+          ],
+          SliverToBoxAdapter(child: SizedBox(height: slipPad ? 390 : 80)),
           // SliverToBoxAdapter(
           //   child: KeyboardHeightAreaAnimated(),
           // ),

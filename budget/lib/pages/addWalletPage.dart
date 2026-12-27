@@ -8,6 +8,8 @@ import 'package:budget/pages/editWalletsPage.dart';
 import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/pocketsafe/slip.dart';
+import 'package:budget/pocketsafe/slipForm.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/pocketsafe/coverCheck.dart';
 import 'package:budget/pocketsafe/features.dart' show psOn;
@@ -58,7 +60,8 @@ class AddWalletPage extends StatefulWidget {
   _AddWalletPageState createState() => _AddWalletPageState();
 }
 
-class _AddWalletPageState extends State<AddWalletPage> {
+class _AddWalletPageState extends State<AddWalletPage> with SlipForm {
+  bool slipCurrency = false;
   bool? canAddWallet;
 
   String? selectedTitle;
@@ -163,6 +166,8 @@ class _AddWalletPageState extends State<AddWalletPage> {
   @override
   void initState() {
     super.initState();
+    slipPad = widget.wallet == null;
+    slipMore = widget.wallet != null;
     if (widget.wallet != null) {
       //We are editing a wallet
       //Fill in the information from the passed in wallet
@@ -270,87 +275,10 @@ class _AddWalletPageState extends State<AddWalletPage> {
   }
 
   double initialBalance = 0;
-  openEnterInitialBalanceBottomSheet() {
-    openBottomSheet(
-      context,
-      fullSnap: true,
-      PopupFramework(
-        title: "enter-amount".tr(),
-        hasPadding: false,
-        underTitleSpace: false,
-        child: SelectAmount(
-          enableWalletPicker: false,
-          padding: EdgeInsetsDirectional.symmetric(horizontal: 18),
-          onlyShowCurrencyIcon: true,
-          selectedWalletPk: appStateSettings["selectedWalletPk"],
-          amountPassed: initialBalance.toString(),
-          setSelectedAmount: (amount, _) {
-            setState(() {
-              initialBalance = amount;
-            });
-          },
-          next: () async {
-            popRoute(context);
-          },
-          currencyKey: selectedCurrency,
-          nextLabel: "set-amount".tr(),
-          allowZero: true,
-          decimals: selectedDecimals == 2 ? null : selectedDecimals,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    List<Widget> currencyList = [];
-    for (int index = 0; index < currencies.keys.length; index++) {
-      String key = currencies.keys.toList()[index];
-      currencyList.add(Padding(
-        padding:
-            const EdgeInsetsDirectional.only(start: 18.0, end: 18, bottom: 5),
-        child: Tappable(
-          color: selectedCurrency == key
-              ? Theme.of(context).colorScheme.secondaryContainer
-              : getColor(context, "lightDarkAccent"),
-          borderRadius: 13,
-          onTap: () {
-            FocusScopeNode currentFocus = FocusScope.of(context);
-            if (!currentFocus.hasPrimaryFocus) {
-              currentFocus.unfocus();
-            }
-            setSelectedCurrency(key);
-          },
-          child: Padding(
-            padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 17, vertical: 10),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    TextFont(
-                      text: currencies[key]?["CountryName"] ??
-                          currencies[key]?["Currency"] ??
-                          "",
-                    ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    TextFont(
-                        text: (currencies[key]?["Symbol"] ?? "") +
-                            " " +
-                            (currencies[key]?["Code"] ?? "")),
-                  ],
-                )
-              ],
-            ),
-          ),
-        ),
-      ));
-    }
-
+    final code = currenciesJSON[selectedCurrency]?["Code"] ?? selectedCurrency.toString().toUpperCase();
+    final sign = currenciesJSON[selectedCurrency]?["Symbol"] ?? "";
     return WillPopScope(
       onWillPop: () async {
         if (widget.wallet != null) {
@@ -419,7 +347,15 @@ class _AddWalletPageState extends State<AddWalletPage> {
         ],
         staticOverlay: Align(
           alignment: AlignmentDirectional.bottomCenter,
-          child: selectedTitle == "" || selectedTitle == null
+          child: SlipBottom(
+            pad: slipPad,
+            round: slipPadRound,
+            amount: initialBalance,
+            walletPk: appStateSettings["selectedWalletPk"],
+            currencyKey: selectedCurrency,
+            decimals: selectedDecimals == 2 ? null : selectedDecimals,
+            onAmount: (amount, _) => setState(() => initialBalance = amount),
+            save: selectedTitle == "" || selectedTitle == null
               ? SaveBottomButton(
                   label: "set-name".tr(),
                   onTap: () async {
@@ -440,79 +376,83 @@ class _AddWalletPageState extends State<AddWalletPage> {
                   disabled: !(canAddWallet ?? false),
                   onDisabled: widget.wallet == null ? null : () async => discardChangesPopup(context, previousObject: walletInitial, currentObject: await createTransactionWallet()),
                 ),
+          ),
         ),
         slivers: [
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-              child: TextInput(
-                autoFocus: kIsWeb && getIsFullScreen(context),
-                focusNode: _titleFocusNode,
-                labelText: "name-placeholder".tr(),
-                bubbly: false,
-                initialValue: selectedTitle,
-                onChanged: (text) {
-                  setSelectedTitle(text);
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (widget.wallet == null)
+                SlipAmount(
+                  convertToMoney(mask: false, Provider.of<AllWallets>(context), currencyKey: selectedCurrency, initialBalance, decimals: selectedDecimals),
+                  label: "ps-slip-starts-with".tr(),
+                  onTap: showSlipPad,
+                ),
+              SlipName(focusNode: _titleFocusNode, initialValue: selectedTitle, onChanged: setSelectedTitle),
+              SlipLine(
+                label: "currency".tr(),
+                value: "$code $sign",
+                end: SlipArrow(slipCurrency),
+                onTap: () {
+                  hideSlipPad();
+                  setState(() => slipCurrency = !slipCurrency);
                 },
-                padding: EdgeInsetsDirectional.only(start: 7, end: 7),
-                fontSize: 30,
-                fontWeight: FontWeight.bold,
-                topContentPadding: 20,
               ),
+            ]),
+          ),
+          if (slipCurrency) ...[
+            SliverToBoxAdapter(child: SizedBox(height: 10)),
+            CurrencyPicker(
+              showExchangeRateInfoNotice: true,
+              onSelected: setSelectedCurrency,
+              initialCurrency: selectedCurrency,
+              onHasFocus: () {},
             ),
-          ),
+          ],
           SliverToBoxAdapter(
-            child: SizedBox(height: 14),
-          ),
-          SliverToBoxAdapter(
-            child: Container(
-              height: 65,
-              child: SelectColor(
-                horizontalList: true,
-                selectedColor: selectedColor,
-                setSelectedColor: setSelectedColor,
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: SizedBox(height: 15),
-          ),
-          SliverToBoxAdapter(
-            child: widget.wallet == null ||
-                    widget.routesToPopAfterDelete ==
-                        RoutesToPopAfterDelete.PreventDelete
-                ? SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: 24,
-                      end: 24,
-                      bottom: 10,
-                    ),
-                    child: SettingsContainer(
-                      isOutlined: true,
-                      onTap: () async {
-                        if (widget.wallet != null)
-                          mergeWalletPopup(
-                            context,
-                            walletOriginal: widget.wallet!,
-                            routesToPopAfterDelete:
-                                widget.routesToPopAfterDelete,
-                          );
-                      },
-                      title: "merge-account".tr(),
-                      icon: appStateSettings["outlinedIcons"]
-                          ? Icons.merge_outlined
-                          : Icons.merge_rounded,
-                      iconScale: 1,
-                      isWideOutlined: true,
-                    ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SlipLine(label: "decimal-precision".tr(), value: selectedDecimals.toString(), onTap: openDecimalPrecisionPopup),
+              SlipColour(selected: selectedColor, onChanged: setSelectedColor),
+              if (widget.wallet != null) ...[
+                SettingsContainer(
+                  title: "correct-total-balance".tr(),
+                  icon: appStateSettings["outlinedIcons"] ? Icons.library_add_outlined : Icons.library_add_rounded,
+                  afterWidget: SlipArrow(false),
+                  onTap: () async {
+                    // Save any changes made to the wallet
+                    await addWallet(popContext: false);
+                    TransactionWallet wallet = await createTransactionWallet();
+                    openBottomSheet(context, fullSnap: true, CorrectBalancePopup(wallet: wallet));
+                  },
+                ),
+                if (Provider.of<AllWallets>(context).indexedByPk.length > 1)
+                  SettingsContainer(
+                    title: "transfer-balance".tr(),
+                    icon: appStateSettings["outlinedIcons"] ? Icons.compare_arrows_outlined : Icons.compare_arrows_rounded,
+                    afterWidget: SlipArrow(false),
+                    onTap: () async {
+                      // Save any changes made to the wallet
+                      await addWallet(popContext: false);
+                      TransactionWallet wallet = await createTransactionWallet();
+                      openBottomSheet(context, fullSnap: true, TransferBalancePopup(wallet: wallet, allowEditWallet: false));
+                    },
                   ),
+                if (widget.routesToPopAfterDelete != RoutesToPopAfterDelete.PreventDelete)
+                  SettingsContainer(
+                    title: "merge-account".tr(),
+                    icon: appStateSettings["outlinedIcons"] ? Icons.merge_outlined : Icons.merge_rounded,
+                    afterWidget: SlipArrow(false),
+                    onTap: () => mergeWalletPopup(context, walletOriginal: widget.wallet!, routesToPopAfterDelete: widget.routesToPopAfterDelete),
+                  ),
+                slipMoreLine("ps-slip-account-more".tr()),
+              ],
+            ]),
           ),
+          if (slipMore) ...[
           // PocketSafe: own card colour (Home)
           if (widget.wallet != null)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
+                padding: EdgeInsetsDirectional.zero,
                 child: CardColourSetting(storeKey: "wallet:" + widget.wallet!.walletPk, onChanged: () => setState(() => canAddWallet = true)),
               ),
             ),
@@ -520,7 +460,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
           if (widget.wallet != null)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
+                padding: EdgeInsetsDirectional.zero,
                 child: HoldsSetting(walletPk: widget.wallet!.walletPk),
               ),
             ),
@@ -528,7 +468,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
           if (widget.wallet != null)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
+                padding: EdgeInsetsDirectional.zero,
                 child: ShareThisSetting(
                     type: "wallet",
                     pk: widget.wallet!.walletPk,
@@ -542,7 +482,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
           if (widget.wallet != null && psOn("coverCheck"))
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
+                padding: EdgeInsetsDirectional.zero,
                 child: SettingsContainerSwitch(
                   title: "ps-cover-account".tr(),
                   description: "ps-cover-account-desc".tr(),
@@ -556,7 +496,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
           if (widget.wallet != null)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
+                padding: EdgeInsetsDirectional.zero,
                 child: StatefulBuilder(
                   builder: (context, setRow) {
                     final double? limit = lowBalanceLimits()[widget.wallet!.walletPk];
@@ -591,201 +531,8 @@ class _AddWalletPageState extends State<AddWalletPage> {
                 ),
               ),
             ),
-          if (widget.wallet != null)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: 20,
-                  end: 20,
-                  bottom: 10,
-                ),
-                child: WidgetSizeBuilder(widgetBuilder: (Size? size) {
-                  return Container(
-                    height: size?.height,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.symmetric(
-                                horizontal: 4),
-                            child: SettingsContainer(
-                              isOutlinedColumn: true,
-                              isOutlined: true,
-                              onTap: () async {
-                                // Save any changes made to the wallet
-                                await addWallet(popContext: false);
-                                TransactionWallet wallet =
-                                    await createTransactionWallet();
-                                openBottomSheet(
-                                  context,
-                                  fullSnap: true,
-                                  CorrectBalancePopup(wallet: wallet),
-                                );
-                              },
-                              title: "correct-total-balance".tr(),
-                              icon: appStateSettings["outlinedIcons"]
-                                  ? Icons.library_add_outlined
-                                  : Icons.library_add_rounded,
-                              iconScale: 1,
-                              isWideOutlined: true,
-                              horizontalPadding: 5,
-                            ),
-                          ),
-                        ),
-                        if (Provider.of<AllWallets>(context)
-                                .indexedByPk
-                                .keys
-                                .length >
-                            1)
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsetsDirectional.symmetric(
-                                  horizontal: 4),
-                              child: SettingsContainer(
-                                isOutlinedColumn: true,
-                                isOutlined: true,
-                                onTap: () async {
-                                  if (widget.wallet != null) {
-                                    // Save any changes made to the wallet
-                                    await addWallet(popContext: false);
-                                    TransactionWallet wallet =
-                                        await createTransactionWallet();
-                                    openBottomSheet(
-                                      context,
-                                      fullSnap: true,
-                                      TransferBalancePopup(
-                                        wallet: wallet,
-                                        allowEditWallet: false,
-                                      ),
-                                    );
-                                  }
-                                },
-                                title: "transfer-balance".tr(),
-                                icon: appStateSettings["outlinedIcons"]
-                                    ? Icons.compare_arrows_outlined
-                                    : Icons.compare_arrows_rounded,
-                                iconScale: 1,
-                                isWideOutlined: true,
-                                horizontalPadding: 5,
-                              ),
-                            ),
-                          ),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.symmetric(
-                                horizontal: 4),
-                            child: SettingsContainer(
-                              isOutlinedColumn: true,
-                              isOutlined: true,
-                              onTap: () async {
-                                openDecimalPrecisionPopup();
-                              },
-                              title: "decimal-precision".tr(),
-                              icon: appStateSettings["outlinedIcons"]
-                                  ? Symbols.decimal_increase_sharp
-                                  : Symbols.decimal_increase_rounded,
-                              iconScale: 1,
-                              isWideOutlined: true,
-                              horizontalPadding: 5,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }),
-              ),
-            ),
-          if (widget.wallet == null)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  bottom: 10,
-                  start: 20,
-                  end: 20,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(bottom: 14),
-                      child: TextFont(
-                        text: "starting-at".tr() + " ",
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Flexible(
-                      child: TappableTextEntry(
-                        title: convertToMoney(mask: false,
-                          Provider.of<AllWallets>(context),
-                          currencyKey: selectedCurrency,
-                          initialBalance,
-                          decimals: selectedDecimals,
-                        ),
-                        placeholder: convertToMoney(mask: false,
-                          Provider.of<AllWallets>(context),
-                          currencyKey: selectedCurrency,
-                          initialBalance,
-                        ),
-                        showPlaceHolderWhenTextEquals: convertToMoney(mask: false,
-                          Provider.of<AllWallets>(context),
-                          currencyKey: selectedCurrency,
-                          0,
-                        ),
-                        onTap: () {
-                          openEnterInitialBalanceBottomSheet();
-                        },
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        internalPadding: EdgeInsetsDirectional.symmetric(
-                            vertical: 2, horizontal: 4),
-                        padding: EdgeInsetsDirectional.symmetric(
-                            vertical: 10, horizontal: 3),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          if (widget.wallet == null)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: 24,
-                  end: 24,
-                  bottom: 10,
-                ),
-                child: SettingsContainer(
-                  isOutlinedColumn: false,
-                  isOutlined: true,
-                  onTap: () async {
-                    openDecimalPrecisionPopup();
-                  },
-                  title: "decimal-precision".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Symbols.decimal_increase_sharp
-                      : Symbols.decimal_increase_rounded,
-                  iconScale: 1,
-                  isWideOutlined: true,
-                  horizontalPadding: 15,
-                ),
-              ),
-            ),
-          SliverToBoxAdapter(child: SizedBox(height: 10)),
-          CurrencyPicker(
-            showExchangeRateInfoNotice: true,
-            onSelected: setSelectedCurrency,
-            initialCurrency: selectedCurrency,
-            onHasFocus: () {
-              // Disable scroll when focus - because iOS header height is different than that of Android.
-              // Future.delayed(Duration(milliseconds: 500), () {
-              //   addWalletPageKey.currentState?.scrollTo(250);
-              // });
-            },
-          ),
-          SliverToBoxAdapter(child: SizedBox(height: 65)),
+          ],
+          SliverToBoxAdapter(child: SizedBox(height: slipPad ? 390 : 80)),
           // SliverToBoxAdapter(
           //   child: KeyboardHeightAreaAnimated(),
           // ),

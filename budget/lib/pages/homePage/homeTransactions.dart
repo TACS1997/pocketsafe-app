@@ -38,7 +38,7 @@ class HomeTransactions extends StatelessWidget {
       renderType: TransactionEntriesRenderType.implicitlyAnimatedNonSlivers,
       showNoResults: false,
       DateTime.now().justDay(monthOffset: -1),
-      DateTime.now().justDay(dayOffset: numberOfFutureDays),
+      psUntilPayday(DateTime.now().justDay(dayOffset: numberOfFutureDays)),
       dateDividerColor: Colors.transparent,
       useHorizontalPaddingConstrained: false,
       // PocketSafe: only the last 10; "View All Transactions" below shows the rest

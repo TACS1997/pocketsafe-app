@@ -96,22 +96,6 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
             keepOutFirst: true,
             items: [
               DropdownItemMenu(
-                id: "add-loan",
-                label: widget.objectiveType == ObjectiveType.loan
-                    ? "add-loan".tr()
-                    : "add-goal".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.add_outlined
-                    : Icons.add_rounded,
-                action: () => pushRoute(
-                  context,
-                  AddObjectivePage(
-                    routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-                    objectiveType: widget.objectiveType,
-                  ),
-                ),
-              ),
-              DropdownItemMenu(
                 id: "settings",
                 label: "settings".tr(),
                 icon: appStateSettings["outlinedIcons"]
@@ -196,6 +180,8 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
                   itemBuilder: (context, index) {
                     Objective objective = snapshot.data![index];
                     return EditRowEntry(
+                      quiet: true,
+                      extraTooltip: "archive".tr(),
                       key: ValueKey(objective.objectivePk),
                       extraIcon: objective.archived
                           ? appStateSettings["outlinedIcons"]
@@ -218,13 +204,13 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
                       currentReorder:
                           currentReorder != -1 && currentReorder != index,
                       padding: EdgeInsetsDirectional.symmetric(
-                          horizontal: 10, vertical: 5),
+                          vertical: 8),
                       content: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           CategoryIcon(
                             categoryPk: "-1",
-                            size: 31,
+                            size: 22,
                             category: TransactionCategory(
                               categoryPk: "-1",
                               name: "",
@@ -237,8 +223,8 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
                               emojiIconName: objective.emojiIconName,
                             ),
                             canEditByLongPress: false,
-                            borderRadius: 1000,
-                            sizePadding: 23,
+                            sizePadding: 14,
+                            margin: const EdgeInsetsDirectional.only(end: 6),
                           ),
                           SizedBox(width: 5),
                           Expanded(
@@ -248,8 +234,8 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
                               children: [
                                 TextFont(
                                   text: objective.name,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 19,
+                                  fontSize: 17,
+                                  maxLines: 2,
                                 ),
                                 TextFont(
                                   textAlign: TextAlign.start,
@@ -266,9 +252,8 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
                                                   ? "borrowed-funds"
                                                   : "loan").tr()
                                               : "expense-goal".tr(),
-                                  fontSize: 14,
-                                  textColor: getColor(context, "black")
-                                      .withOpacity(0.65),
+                                  fontSize: 13,
+                                  textColor: getColor(context, "textLight"),
                                 ),
                                 WatchTotalAndAmountOfObjective(
                                   objective: objective,
@@ -312,9 +297,8 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
                                                   .toLowerCase())
                                           : (amountSpentLabel +
                                               amountRemainingLabel),
-                                      fontSize: 14,
-                                      textColor: getColor(context, "black")
-                                          .withOpacity(0.65),
+                                      fontSize: 13,
+                                      textColor: getColor(context, "textLight"),
                                       maxLines: 2,
                                     );
                                   },
@@ -338,7 +322,7 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
                                 //                 : "transactions"
                                 //                     .tr()
                                 //                     .toLowerCase()),
-                                //         fontSize: 14,
+                                //         fontSize: 13,
                                 //         textColor:
                                 //             getColor(context, "black")
                                 //                 .withOpacity(0.65),
@@ -347,7 +331,7 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
                                 //       return TextFont(
                                 //         textAlign: TextAlign.start,
                                 //         text: "/ transactions",
-                                //         fontSize: 14,
+                                //         fontSize: 13,
                                 //         textColor:
                                 //             getColor(context, "black")
                                 //                 .withOpacity(0.65),

@@ -4,6 +4,7 @@ import 'package:budget/functions.dart';
 import 'package:budget/pages/addBudgetPage.dart';
 import 'package:budget/pages/addCategoryPage.dart';
 import 'package:budget/pages/addTransactionPage.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
@@ -27,6 +28,7 @@ import 'tappableTextEntry.dart';
 
 class CategoryLimits extends StatefulWidget {
   const CategoryLimits({
+    required this.budget,
     required this.isIncomeBudget,
     required this.budgetPk,
     required this.budgetLimit,
@@ -36,6 +38,7 @@ class CategoryLimits extends StatefulWidget {
     required this.isAbsoluteSpendingLimit,
     super.key,
   });
+  final Budget budget; // for what was spent in each category this period
   final bool isIncomeBudget;
   final String budgetPk;
   final List<String>? categoryFks;
@@ -51,158 +54,79 @@ class CategoryLimits extends StatefulWidget {
 class _CategoryLimitsState extends State<CategoryLimits> {
   @override
   Widget build(BuildContext context) {
+    final all = Provider.of<AllWallets>(context), limit = widget.budgetLimit, absolute = widget.isAbsoluteSpendingLimit;
     return SliverPadding(
       padding: EdgeInsetsDirectional.symmetric(
           horizontal: getHorizontalPaddingConstrained(context)),
       sliver: StreamBuilder<List<TransactionCategory>>(
         stream: database.watchAllCategories(),
-        builder: (context, snapshot) {
-          if (snapshot.hasData && snapshot.data != null) {
-            return SliverStickyLabelDivider(
-              info: widget.isIncomeBudget
-                  ? "category-saving-goals".tr()
-                  : "category-spending-goals".tr(),
-              extraInfoWidget: StreamBuilder<double?>(
-                stream:
-                    database.watchTotalOfCategoryLimitsInBudgetWithCategories(
-                  allWallets: Provider.of<AllWallets>(context),
-                  budgetPk: widget.budgetPk,
-                  categoryPks: widget.categoryFks,
-                  categoryPksExclude: widget.categoryFksExclude,
-                  isAbsoluteSpendingLimit: widget.isAbsoluteSpendingLimit,
-                ),
-                builder: (context, snapshot) {
-                  bool isOver = widget.isAbsoluteSpendingLimit
-                      ? (snapshot.data ?? 0) > widget.budgetLimit
-                      : (snapshot.data ?? 0) > 100;
-                  return CountNumber(
-                    count: snapshot.data ?? 0,
-                    duration: Duration(milliseconds: 700),
-                    initialCount: 0,
-                    textBuilder: (number) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          TextFont(
-                            fontSize: 15,
-                            textColor: isOver
-                                ? getColor(context, "expenseAmount")
-                                : getColor(context, "black").withOpacity(
-                                    appStateSettings["increaseTextContrast"] ==
-                                            true
-                                        ? 0.7
-                                        : 0.5),
-                            text: widget.isAbsoluteSpendingLimit
-                                ? (convertToMoney(mask: false,
-                                        Provider.of<AllWallets>(context),
-                                        number,
-                                        finalNumber: number) +
-                                    " / " +
-                                    convertToMoney(mask: false,
-                                        Provider.of<AllWallets>(context),
-                                        widget.budgetLimit))
-                                : (convertToPercent(number,
-                                        numberDecimals: 2,
-                                        shouldRemoveTrailingZeroes: true,
-                                        finalNumber: number) +
-                                    " / " +
-                                    "100%"),
-                          ),
-                          Opacity(
-                            opacity: appStateSettings["increaseTextContrast"] ==
-                                        false &&
-                                    isOver
-                                ? 0.6
-                                : 1,
+        builder: (context, snapshot) => !snapshot.hasData
+            ? SliverToBoxAdapter(child: SizedBox.shrink())
+            : SliverToBoxAdapter(
+                child: WatchBudgetCategories(
+                  budget: widget.budget,
+                  builder: (context, spent) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    StreamBuilder<double?>(
+                      stream: database.watchTotalOfCategoryLimitsInBudgetWithCategories(
+                        allWallets: all,
+                        budgetPk: widget.budgetPk,
+                        categoryPks: widget.categoryFks,
+                        categoryPksExclude: widget.categoryFksExclude,
+                        isAbsoluteSpendingLimit: absolute,
+                      ),
+                      builder: (context, given) {
+                        final v = given.data ?? 0, whole = absolute ? limit : 100.0, over = v > whole;
+                        final colour = over ? getColor(context, "expenseAmount") : null;
+                        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          LivroTotal("ps-limits-given".tr(), "ps-of".tr(namedArgs: {"a": limitText(all, v, absolute), "b": limitText(all, whole, absolute)}), colour: colour),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
                             child: TextFont(
-                              fontSize: 15,
-                              textColor: isOver
-                                  ? getColor(context, "expenseAmount")
-                                  : getColor(context, "textLight"),
-                              text: (widget.isAbsoluteSpendingLimit
-                                      ? (convertToMoney(mask: false,
-                                          Provider.of<AllWallets>(context),
-                                          (widget.budgetLimit - number).abs(),
-                                          finalNumber:
-                                              (widget.budgetLimit - number)
-                                                  .abs()))
-                                      : (convertToPercent((100 - number).abs(),
-                                          numberDecimals: 2,
-                                          shouldRemoveTrailingZeroes: true,
-                                          finalNumber: (100 - number).abs()))) +
-                                  " " +
-                                  (isOver
-                                      ? "over".tr().toLowerCase()
-                                      : "remaining".tr().toLowerCase()),
+                              text: "${limitText(all, (whole - v).abs(), absolute)} ${(over ? "over" : "remaining").tr().toLowerCase()}",
+                              fontSize: 14,
+                              textAlign: TextAlign.end,
+                              textColor: colour ?? getColor(context, "textLight"),
                             ),
                           ),
-                        ],
-                      );
-                    },
-                  );
-                },
-              ),
-              sliver: ColumnSliver(
-                children: [
-                  SizedBox(height: 5),
-                  for (TransactionCategory category in snapshot.data!)
-                    database.isInCategoryCheck(category.categoryPk,
-                            widget.categoryFks, widget.categoryFksExclude)
-                        ? StreamBuilder<CategoryBudgetLimit?>(
-                            stream: database
-                                .getCategoryLimit(
-                                    widget.budgetPk, category.categoryPk)
-                                .$1,
-                            builder: (context, snapshot) {
-                              return CategoryLimitEntry(
-                                category: category,
-                                key: ValueKey(category.categoryPk),
-                                budgetLimit: widget.budgetLimit,
-                                categoryLimit: snapshot.data,
-                                budgetPk: widget.budgetPk,
-                                categoryFks: widget.categoryFks,
-                                categoryFksExclude: widget.categoryFksExclude,
-                                isAbsoluteSpendingLimit:
-                                    widget.isAbsoluteSpendingLimit,
-                              );
-                            },
-                          )
-                        : Container(
-                            key: ValueKey(
-                                category.categoryPk.toString() + "Container"),
-                          ),
-                  widget.showAddCategoryButton == false
-                      ? SizedBox.shrink()
-                      : Padding(
-                          padding: const EdgeInsetsDirectional.symmetric(
-                            horizontal: 15,
-                            vertical: 10,
-                          ),
-                          child: AddButton(
-                            onTap: () {},
-                            margin: EdgeInsetsDirectional.zero,
-                            openPage: AddCategoryPage(
-                              routesToPopAfterDelete:
-                                  RoutesToPopAfterDelete.None,
-                            ),
-                            width: null,
+                        ]);
+                      },
+                    ),
+                    for (TransactionCategory category in snapshot.data!)
+                      if (database.isInCategoryCheck(category.categoryPk, widget.categoryFks, widget.categoryFksExclude))
+                        StreamBuilder<CategoryBudgetLimit?>(
+                          key: ValueKey(category.categoryPk),
+                          stream: database.getCategoryLimit(widget.budgetPk, category.categoryPk).$1,
+                          builder: (context, snapshot) => CategoryLimitEntry(
+                            category: category,
+                            spent: spent,
+                            budgetLimit: limit,
+                            categoryLimit: snapshot.data,
+                            budgetPk: widget.budgetPk,
+                            categoryFks: widget.categoryFks,
+                            categoryFksExclude: widget.categoryFksExclude,
+                            isAbsoluteSpendingLimit: absolute,
                           ),
                         ),
-                  SizedBox(height: 5),
-                ],
+                    if (widget.showAddCategoryButton)
+                      LivroButtons([
+                        LivroButton("add-category".tr(), filled: false, onTap: () => pushRoute(context, AddCategoryPage(routesToPopAfterDelete: RoutesToPopAfterDelete.None))),
+                      ]),
+                    SizedBox(height: 40),
+                  ]),
+                ),
               ),
-            );
-          }
-          return SliverToBoxAdapter(child: SizedBox.shrink());
-        },
       ),
     );
   }
 }
 
+String limitText(AllWallets all, double v, bool absolute, {String? currency}) =>
+    absolute ? convertToMoney(mask: false, all, v, currencyKey: currency) : convertToPercent(v, numberDecimals: 2, shouldRemoveTrailingZeroes: true);
+
 class CategoryLimitEntry extends StatelessWidget {
   const CategoryLimitEntry({
     required this.category,
+    required this.spent,
     required this.budgetLimit,
     required this.categoryLimit,
     required this.budgetPk,
@@ -214,6 +138,7 @@ class CategoryLimitEntry extends StatelessWidget {
   });
 
   final TransactionCategory category;
+  final Map<String, double> spent;
   final double budgetLimit;
   final CategoryBudgetLimit? categoryLimit;
   final String budgetPk;
@@ -224,253 +149,86 @@ class CategoryLimitEntry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final all = Provider.of<AllWallets>(context);
     double categoryLimitAmount = categoryLimit == null
         ? 0
         : isAbsoluteSpendingLimit
-            ? categoryBudgetLimitToPrimaryCurrency(
-                Provider.of<AllWallets>(context, listen: true), categoryLimit!)
+            ? categoryBudgetLimitToPrimaryCurrency(all, categoryLimit!)
             : categoryLimit!.amount;
+    // the limit in money, whichever way it was written
+    final money = isAbsoluteSpendingLimit ? categoryLimitAmount : budgetLimit * categoryLimitAmount / 100;
+    final used = spent[category.categoryPk] ?? 0, over = money > 0 && used > money;
+    final share = isAbsoluteSpendingLimit ? limitText(all, budgetLimit == 0 ? 0 : categoryLimitAmount / budgetLimit * 100, false) : convertToMoney(mask: false, all, money);
     return StreamBuilder<List<TransactionCategory>>(
       stream: database.watchAllSubCategoriesOfMainCategory(category.categoryPk),
       builder: (context, snapshot) {
-        List<TransactionCategory> subCategories = snapshot.data ?? [];
-        bool hasSubCategories = subCategories.length > 0;
-
-        Widget mainCategory = Tappable(
-          color: Colors.transparent,
-          onTap: () async {
-            enterCategoryLimitPopup(
-              context,
-              category,
-              categoryLimit,
-              budgetPk,
-              (_) {},
-              isAbsoluteSpendingLimit,
-            );
-          },
-          onLongPress: () {
-            pushRoute(
-              context,
-              AddCategoryPage(
-                category: category,
-                routesToPopAfterDelete: RoutesToPopAfterDelete.One,
-              ),
-            );
-          },
-          child: Padding(
-            padding: EdgeInsetsDirectional.symmetric(
-              horizontal: isSubCategory || hasSubCategories ? 16 : 25,
-              vertical: 3,
-            ),
-            child: Row(
-              children: [
-                CategoryIconPercent(
-                  percentageOffset: 0,
-                  category: category,
-                  percent: isAbsoluteSpendingLimit
-                      ? (budgetLimit == 0
-                          ? 0
-                          : (categoryLimitAmount / budgetLimit) * 100)
-                      : categoryLimitAmount,
-                  progressBackgroundColor:
-                      getColor(context, "lightDarkAccentHeavy"),
-                  size: 28,
-                  insetPadding: 18,
-                ),
-                SizedBox(
-                  width: 13,
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      TextFont(
-                        text: category.name,
-                        fontSize: 17,
-                      ),
-                      SizedBox(
-                        height: 1,
-                      ),
-                      TextFont(
-                        text: isAbsoluteSpendingLimit
-                            ? convertToPercent(
-                                  budgetLimit == 0
-                                      ? 0
-                                      : categoryLimitAmount / budgetLimit * 100,
-                                  numberDecimals: 2,
-                                  shouldRemoveTrailingZeroes: true,
-                                ) +
-                                " " +
-                                (isSubCategory == true
-                                    ? "of-category".tr().toLowerCase()
-                                    : "of-budget".tr().toLowerCase())
-                            : (convertToMoney(mask: false, Provider.of<AllWallets>(context),
-                                    budgetLimit * categoryLimitAmount / 100) +
-                                " " +
-                                (isSubCategory == true
-                                    ? "of-category".tr().toLowerCase()
-                                    : "of-budget".tr().toLowerCase())),
-                        fontSize: 14,
-                        textColor: getColor(context, "textLight"),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(width: 10),
-                TappableTextEntry(
-                  title: isAbsoluteSpendingLimit
-                      ? convertToMoney(mask: false, Provider.of<AllWallets>(context),
-                          categoryLimit?.amount ?? 0,
-                          currencyKey:
-                              Provider.of<AllWallets>(context, listen: true)
-                                  .indexedByPk[categoryLimit?.walletFk ??
-                                      appStateSettings["selectedWalletPk"]]
-                                  ?.currency)
-                      : convertToPercent(
-                          categoryLimit?.amount ?? 0,
-                          numberDecimals: 2,
-                          shouldRemoveTrailingZeroes: true,
-                        ),
-                  placeholder: isAbsoluteSpendingLimit
-                      ? convertToMoney(mask: false, Provider.of<AllWallets>(context), 0,
-                          currencyKey:
-                              Provider.of<AllWallets>(context, listen: true)
-                                  .indexedByPk[categoryLimit?.walletFk ??
-                                      appStateSettings["selectedWalletPk"]]
-                                  ?.currency)
-                      : convertToPercent(0),
-                  showPlaceHolderWhenTextEquals: isAbsoluteSpendingLimit
-                      ? convertToMoney(mask: false, Provider.of<AllWallets>(context), 0,
-                          currencyKey:
-                              Provider.of<AllWallets>(context, listen: true)
-                                  .indexedByPk[categoryLimit?.walletFk ??
-                                      appStateSettings["selectedWalletPk"]]
-                                  ?.currency)
-                      : convertToPercent(0),
-                  onTap: () {
-                    enterCategoryLimitPopup(
-                      context,
-                      category,
-                      categoryLimit,
-                      budgetPk,
-                      (_) {},
-                      isAbsoluteSpendingLimit,
-                    );
-                  },
-                  fontSize: 23,
-                  fontWeight: FontWeight.bold,
-                  internalPadding: EdgeInsetsDirectional.symmetric(
-                      vertical: 2, horizontal: 4),
-                  padding: EdgeInsetsDirectional.symmetric(
-                      vertical: 10, horizontal: 3),
-                ),
-              ],
+        final subCategories = snapshot.data ?? <TransactionCategory>[];
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: EdgeInsetsDirectional.only(start: isSubCategory ? 18 : 0),
+            child: LivroBarRow(
+              title: category.name,
+              value: money == 0 ? "ps-limit-set".tr() : limitText(all, categoryLimit!.amount, isAbsoluteSpendingLimit, currency: all.indexedByPk[categoryLimit!.walletFk]?.currency),
+              valueColour: money == 0 ? Theme.of(context).colorScheme.primary : null,
+              part: money == 0 ? 0 : (used / money).clamp(0, 1).toDouble(),
+              colour: over ? getColor(context, "expenseAmount") : null,
+              sub: [
+                "ps-limit-spent".tr(namedArgs: {"amount": convertToMoney(all, used)}),
+                if (over) "ps-limit-over".tr(),
+                if (money == 0) "ps-limit-none".tr() else "$share ${(isSubCategory ? "of-category" : "of-budget").tr().toLowerCase()}",
+              ].join(", "),
+              onTap: () => enterCategoryLimitPopup(context, category, categoryLimit, budgetPk, (_) {}, isAbsoluteSpendingLimit),
+              onLongPress: () => pushRoute(context, AddCategoryPage(category: category, routesToPopAfterDelete: RoutesToPopAfterDelete.One)),
             ),
           ),
-        );
-        if (hasSubCategories) {
-          double subCategoryBudgetLimit = isAbsoluteSpendingLimit
-              ? categoryLimitAmount
-              : categoryLimitAmount / 100 * budgetLimit;
-          return SubCategoriesContainer(
-            mainCategory: mainCategory,
-            separatorBanner: Column(
-              children: [
-                HorizontalBreak(padding: EdgeInsetsDirectional.zero),
-                StickyLabelDivider(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .secondaryContainer
-                      .withOpacity(0.3),
-                  info: "total".tr(),
-                  extraInfoWidget: StreamBuilder<double?>(
-                    stream: database
-                        .watchTotalOfCategoryLimitsInBudgetWithSubCategories(
-                      allWallets:
-                          Provider.of<AllWallets>(context, listen: true),
-                      mainCategoryPk: category.categoryPk,
-                      budgetPk: budgetPk,
-                      categoryPks: categoryFks,
-                      categoryPksExclude: categoryFksExclude,
-                      isAbsoluteSpendingLimit: isAbsoluteSpendingLimit,
-                    ),
-                    builder: (context, snapshot) {
-                      bool isOver = isAbsoluteSpendingLimit
-                          ? (snapshot.data ?? 0) > subCategoryBudgetLimit
-                          : (snapshot.data ?? 0) > 100;
-                      return CountNumber(
-                        count: snapshot.data ?? 0,
-                        duration: Duration(milliseconds: 700),
-                        initialCount: (0),
-                        textBuilder: (number) {
-                          return TextFont(
-                            fontSize: 15,
-                            textColor: isOver
-                                ? getColor(context, "expenseAmount")
-                                : getColor(context, "textLight"),
-                            text: isAbsoluteSpendingLimit
-                                ? (convertToMoney(mask: false,
-                                        Provider.of<AllWallets>(context),
-                                        number,
-                                        finalNumber: snapshot.data ?? 0) +
-                                    " / " +
-                                    convertToMoney(mask: false,
-                                        Provider.of<AllWallets>(context),
-                                        subCategoryBudgetLimit))
-                                : (convertToPercent(number,
-                                        numberDecimals: 2,
-                                        shouldRemoveTrailingZeroes: true,
-                                        finalNumber: snapshot.data ?? 0) +
-                                    " / " +
-                                    "100%"),
-                          );
-                        },
-                      );
-                    },
-                  ),
+          if (subCategories.isNotEmpty) ...[
+            for (TransactionCategory sub in subCategories)
+              StreamBuilder<CategoryBudgetLimit?>(
+                key: ValueKey(sub.categoryPk),
+                stream: database.getCategoryLimit(budgetPk, sub.categoryPk).$1,
+                builder: (context, snapshot) => CategoryLimitEntry(
+                  category: sub,
+                  spent: spent,
+                  budgetLimit: money,
+                  categoryLimit: snapshot.data,
+                  budgetPk: budgetPk,
+                  isSubCategory: true,
+                  isAbsoluteSpendingLimit: isAbsoluteSpendingLimit,
+                  categoryFks: categoryFks,
+                  categoryFksExclude: categoryFksExclude,
                 ),
-                HorizontalBreak(padding: EdgeInsetsDirectional.only(bottom: 5)),
-              ],
-            ),
-            subCategoryEntries: Column(
-              children: [
-                for (TransactionCategory category in subCategories)
-                  StreamBuilder<CategoryBudgetLimit?>(
-                    stream: database
-                        .getCategoryLimit(budgetPk, category.categoryPk)
-                        .$1,
-                    builder: (context, snapshot) {
-                      return CategoryLimitEntry(
-                        category: category,
-                        key: ValueKey(category.categoryPk),
-                        budgetLimit: subCategoryBudgetLimit,
-                        categoryLimit: snapshot.data,
-                        budgetPk: budgetPk,
-                        isSubCategory: true,
-                        isAbsoluteSpendingLimit: isAbsoluteSpendingLimit,
-                        categoryFks: categoryFks,
-                        categoryFksExclude: categoryFksExclude,
-                      );
-                    },
+              ),
+            StreamBuilder<double?>(
+              stream: database.watchTotalOfCategoryLimitsInBudgetWithSubCategories(
+                allWallets: all,
+                mainCategoryPk: category.categoryPk,
+                budgetPk: budgetPk,
+                categoryPks: categoryFks,
+                categoryPksExclude: categoryFksExclude,
+                isAbsoluteSpendingLimit: isAbsoluteSpendingLimit,
+              ),
+              builder: (context, snapshot) {
+                final v = snapshot.data ?? 0, whole = isAbsoluteSpendingLimit ? money : 100.0;
+                return Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 18),
+                  child: LivroRow(
+                    title: "ps-limits-given".tr(),
+                    value: "ps-of".tr(namedArgs: {"a": limitText(all, v, isAbsoluteSpendingLimit), "b": limitText(all, whole, isAbsoluteSpendingLimit)}),
+                    valueColour: getColor(context, v > whole ? "expenseAmount" : "textLight"),
+                    titleColour: getColor(context, "textLight"),
                   ),
-              ],
+                );
+              },
             ),
-            extraButtonEnd: Padding(
-              padding: EdgeInsetsDirectional.only(top: 5, bottom: 7),
-              child: AddButton(
-                onTap: () {},
-                margin: EdgeInsetsDirectional.symmetric(horizontal: 7),
-                openPage: AddCategoryPage(
-                  routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-                  mainCategoryPkWhenSubCategory: category.categoryPk,
-                ),
-                width: null,
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 18),
+              child: LivroNote(
+                "+ ${"add-subcategory".tr()}",
+                onTap: () => pushRoute(context, AddCategoryPage(routesToPopAfterDelete: RoutesToPopAfterDelete.None, mainCategoryPkWhenSubCategory: category.categoryPk)),
               ),
             ),
-          );
-        } else {
-          return mainCategory;
-        }
+          ],
+        ]);
       },
     );
   }

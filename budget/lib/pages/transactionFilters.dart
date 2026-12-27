@@ -1,3 +1,7 @@
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:budget/pocketsafe/slip.dart';
+import 'package:budget/widgets/util/debouncer.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
@@ -577,11 +581,13 @@ class TransactionFiltersSelection extends StatefulWidget {
       {required this.searchFilters,
       required this.setSearchFilters,
       required this.clearSearchFilters,
+      this.onPickDates,
       super.key});
 
   final SearchFilters searchFilters;
   final Function(SearchFilters searchFilters) setSearchFilters;
   final Function() clearSearchFilters;
+  final Future Function()? onPickDates;
 
   @override
   State<TransactionFiltersSelection> createState() =>
@@ -596,9 +602,29 @@ class _TransactionFiltersSelectionState
     initialText: selectedFilters.titleContains,
   );
 
+  // how many the choice shows, only where the whole list is on one page (with a "when" to pick)
+  Stream<int>? count;
+  final _soon = Debouncer(milliseconds: 400);
+  void recount() {
+    if (widget.onPickDates == null) return;
+    _soon.run(() {
+      if (!mounted) return;
+      setState(() => count = database
+          .getTransactionCategoryWithDay(null, null, budgetTransactionFilters: null, memberTransactionFilters: null, searchFilters: selectedFilters)
+          .map((l) => l.length));
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    recount();
+  }
+
   void setSearchFilters() {
     widget.setSearchFilters(selectedFilters);
     setState(() {});
+    recount();
   }
 
   @override
@@ -612,6 +638,18 @@ class _TransactionFiltersSelectionState
   Widget build(BuildContext context) {
     return Column(
       children: [
+        if (widget.onPickDates != null)
+          SlipLine(
+            label: "ps-se-when".tr(),
+            value: selectedFilters.dateTimeRange == null ? "ps-se-any".tr() : rangeText(selectedFilters.dateTimeRange!),
+            empty: selectedFilters.dateTimeRange == null,
+            onTap: () async {
+              await widget.onPickDates!();
+              if (!mounted) return;
+              setState(() {});
+              recount();
+            },
+          ),
         // PocketSafe: categories in one row; both pickers (category, subcategory) in a popup
         StreamBuilder<List<TransactionCategory>>(
           stream: database.watchAllCategories(),
@@ -621,129 +659,18 @@ class _TransactionFiltersSelectionState
               ...selectedFilters.categoryPks.map((pk) => names[pk] ?? ""),
               ...(selectedFilters.subcategoryPks ?? []).map((pk) => names[pk] ?? ""),
             ].where((n) => n != "").join(", ");
-            return Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 3),
-              child: Tappable(
-                color: getColor(context, "lightDarkAccent"),
-                borderRadius: 15,
-                onTap: () => openBottomSheet(
-                  context,
-                  PopupFramework(
-                    title: "ps-filter-categories".tr(),
-                    child: StatefulBuilder(
-                      builder: (context, setPopup) => Column(children: [
-                    SelectCategory(
-                      horizontalList: false,
-                      showSelectedAllCategoriesIfNoneSelected: true,
-                      addButton: false,
-                      selectedCategories: selectedFilters.categoryPks,
-                      setSelectedCategories: (List<String>? categories) async {
-                        selectedFilters.categoryPks = categories ?? [];
-                        if (selectedFilters.categoryPks.length <= 0)
-                          selectedFilters.subcategoryPks = [];
-
-                        // Remove any subcategories that are selected that no longer
-                        // have the primary category selected
-                        for (String subCategoryPk in ([
-                          ...selectedFilters.subcategoryPks ?? []
-                        ])) {
-                          TransactionCategory subCategory =
-                              await database.getCategoryInstance(subCategoryPk);
-                          if ((categories ?? []).contains(subCategory.mainCategoryPk) ==
-                              false) {
-                            (selectedFilters.subcategoryPks ?? []).remove(subCategoryPk);
-                          }
-                        }
-
-                        setSearchFilters();
-                        setPopup(() {});
-                      },
-                    ),
-                    if (selectedFilters.categoryPks.isNotEmpty)
-                    SelectCategory(
-                      horizontalList: false,
-                      showSelectedAllCategoriesIfNoneSelected: true,
-                      addButton: false,
-                      selectedCategories: selectedFilters.subcategoryPks,
-                      setSelectedCategories: (List<String>? categories) {
-                        selectedFilters.subcategoryPks = categories ?? [];
-                        setSearchFilters();
-                        setPopup(() {});
-                      },
-                      mainCategoryPks: selectedFilters.categoryPks,
-                      forceSelectAllToFalse: selectedFilters.subcategoryPks == null,
-                      header: [
-                        SelectedCategoryHorizontalExtraButton(
-                          label: "none".tr(),
-                          onTap: () {
-                            selectedFilters.subcategoryPks = null;
-                            setSearchFilters();
-                        setPopup(() {});
-                          },
-                          isOutlined: selectedFilters.subcategoryPks == null,
-                          icon: appStateSettings["outlinedIcons"]
-                              ? Icons.block_outlined
-                              : Icons.block_rounded,
-                        ),
-                      ],
-                    ),
-                      ]),
-                    ),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 13),
-                  child: Row(children: [
-                    TextFont(text: "ps-filter-categories".tr(), fontSize: 16, fontWeight: FontWeight.bold),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: TextFont(text: chosen == "" ? "all".tr() : chosen, fontSize: 16, marquee: true),
-                      ),
-                    ),
-                    Icon(Icons.expand_more_rounded),
-                  ]),
-                ),
-              ),
+            return SlipLine(
+              label: "ps-filter-categories".tr(),
+              value: chosen == "" ? "all".tr() : chosen,
+              empty: chosen == "",
+              onTap: () async {
+                await pickFilterCategories(context, selectedFilters);
+                setSearchFilters();
+              },
             );
           },
         ),
-        StreamBuilder<RangeValues>(
-          stream: database.getHighestLowestAmount(
-            SearchFilters(
-              dateTimeRange: selectedFilters.dateTimeRange,
-            ),
-          ),
-          builder: ((context, snapshot) {
-            if (snapshot.hasData) {
-              RangeValues rangeLimit = RangeValues(
-                  (snapshot.data?.start ?? -0.00000001),
-                  (snapshot.data?.end ?? 0.00000001));
-              if ((selectedFilters.amountRange?.start ?? 0) <
-                      rangeLimit.start ||
-                  (selectedFilters.amountRange?.end ?? 0) > rangeLimit.end) {
-                selectedFilters.amountRange = rangeLimit;
-              }
-              if (selectedFilters.amountRange?.end == rangeLimit.end &&
-                  selectedFilters.amountRange?.start == rangeLimit.start) {
-                selectedFilters.amountRange = null;
-              }
-              return AmountRangeSlider(
-                rangeLimit: rangeLimit,
-                initialRange: selectedFilters.amountRange,
-                onChange: (RangeValues rangeValue) {
-                  if (rangeLimit == rangeValue)
-                    selectedFilters.amountRange = null;
-                  else
-                    selectedFilters.amountRange = rangeValue;
-                },
-              );
-            }
-            return SizedBox.shrink();
-          }),
-        ),
-        SizedBox(height: 10),
+        FilterAmount(filters: selectedFilters, onChange: recount),
         SelectChips(
           compactTitle: "ps-filter-kind".tr(), // PocketSafe: one row + popup, like Add transaction
           compactEmptyLabel: "all".tr(),
@@ -1204,12 +1131,10 @@ class _TransactionFiltersSelectionState
         //   },
         // ),
 
-        SizedBox(height: 5),
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-          child: Column(
-            children: [
-              TitleInput(
+        SlipLine(
+          label: "ps-se-title".tr(),
+          field: TitleInput(
+                bare: true,
                 maxLines: 5,
                 resizePopupWhenChanged: false,
                 titleInputController: titleContainsController,
@@ -1224,6 +1149,7 @@ class _TransactionFiltersSelectionState
                   } else {
                     selectedFilters.titleContains = value.trim();
                   }
+                  recount();
                 },
                 showCategoryIconForRecommendedTitles: false,
                 unfocusWhenRecommendedTapped: false,
@@ -1269,62 +1195,162 @@ class _TransactionFiltersSelectionState
                 handleOnRecommendedTitleTapped: false,
                 onSubmitted: (_) {},
                 autoFocus: false,
-                labelText: "title-contains".tr() + "...",
+                labelText: "ps-se-any".tr(),
               ),
-              SizedBox(height: 7),
-              TextInput(
-                maxLines: 5,
-                padding: EdgeInsetsDirectional.zero,
-                labelText: "notes-contain".tr() + "...",
-                onChanged: (value) {
-                  if (value.trim() == "") {
-                    selectedFilters.noteContains = null;
-                  } else {
-                    selectedFilters.noteContains = value.trim();
-                  }
-                },
-                initialValue: selectedFilters.noteContains,
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.sticky_note_2_outlined
-                    : Icons.sticky_note_2_rounded,
-              )
-            ],
+        ),
+        SlipLine(
+          label: "ps-se-notes".tr(),
+          field: TextInput(
+            maxLines: 5,
+            padding: EdgeInsetsDirectional.zero,
+            backgroundColor: Colors.transparent,
+            fontSize: 16,
+            topContentPadding: 11,
+            labelText: "ps-se-any".tr(),
+            onChanged: (value) {
+              selectedFilters.noteContains = value.trim() == "" ? null : value.trim();
+              recount();
+            },
+            initialValue: selectedFilters.noteContains,
           ),
         ),
-
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: 20, vertical: 10),
-          child: Row(
-            children: [
-              Flexible(
-                child: Button(
-                  expandedLayout: true,
-                  label: "reset".tr(),
-                  onTap: () {
-                    widget.clearSearchFilters();
-                    popRoute(context);
-                  },
-                  color: Theme.of(context).colorScheme.tertiaryContainer,
-                  textColor: Theme.of(context).colorScheme.onTertiaryContainer,
-                ),
-              ),
-              SizedBox(width: 13),
-              Flexible(
-                child: Button(
-                  expandedLayout: true,
-                  label: "apply".tr(),
-                  onTap: () {
-                    popRoute(context);
-                  },
-                ),
-              ),
-            ],
+        LivroButtons([
+          StreamBuilder<int>(
+            stream: count,
+            builder: (context, n) => LivroButton(
+              n.data == null
+                  ? "ps-se-show".tr()
+                  : n.data == 1
+                      ? "ps-se-count-1".tr()
+                      : "ps-se-show-n".tr(namedArgs: {"n": "${n.data}"}),
+              onTap: () => popRoute(context),
+            ),
           ),
-        )
+          LivroButton("ps-se-clear".tr(), filled: false, onTap: () {
+            widget.clearSearchFilters();
+            popRoute(context);
+          }),
+        ]),
       ],
     );
   }
+}
+
+String rangeText(DateTimeRange r) =>
+    getWordedDateShortMore(r.start, includeYear: r.start.year != DateTime.now().year) + " – " + getWordedDateShortMore(r.end, includeYear: r.end.year != DateTime.now().year);
+
+/// Which categories and subcategories a list shows.
+Future pickFilterCategories(BuildContext context, SearchFilters selectedFilters) => openBottomSheet(
+                  context,
+                  PopupFramework(
+                    title: "ps-filter-categories".tr(),
+                    child: StatefulBuilder(
+                      builder: (context, setPopup) => Column(children: [
+                    SelectCategory(
+                      horizontalList: false,
+                      showSelectedAllCategoriesIfNoneSelected: true,
+                      addButton: false,
+                      selectedCategories: selectedFilters.categoryPks,
+                      setSelectedCategories: (List<String>? categories) async {
+                        selectedFilters.categoryPks = categories ?? [];
+                        if (selectedFilters.categoryPks.length <= 0)
+                          selectedFilters.subcategoryPks = [];
+
+                        // Remove any subcategories that are selected that no longer
+                        // have the primary category selected
+                        for (String subCategoryPk in ([
+                          ...selectedFilters.subcategoryPks ?? []
+                        ])) {
+                          TransactionCategory subCategory =
+                              await database.getCategoryInstance(subCategoryPk);
+                          if ((categories ?? []).contains(subCategory.mainCategoryPk) ==
+                              false) {
+                            (selectedFilters.subcategoryPks ?? []).remove(subCategoryPk);
+                          }
+                        }
+
+                                                setPopup(() {});
+                      },
+                    ),
+                    if (selectedFilters.categoryPks.isNotEmpty)
+                    SelectCategory(
+                      horizontalList: false,
+                      showSelectedAllCategoriesIfNoneSelected: true,
+                      addButton: false,
+                      selectedCategories: selectedFilters.subcategoryPks,
+                      setSelectedCategories: (List<String>? categories) {
+                        selectedFilters.subcategoryPks = categories ?? [];
+                                                setPopup(() {});
+                      },
+                      mainCategoryPks: selectedFilters.categoryPks,
+                      forceSelectAllToFalse: selectedFilters.subcategoryPks == null,
+                      header: [
+                        SelectedCategoryHorizontalExtraButton(
+                          label: "none".tr(),
+                          onTap: () {
+                            selectedFilters.subcategoryPks = null;
+                                                        setPopup(() {});
+                          },
+                          isOutlined: selectedFilters.subcategoryPks == null,
+                          icon: appStateSettings["outlinedIcons"]
+                              ? Icons.block_outlined
+                              : Icons.block_rounded,
+                        ),
+                      ],
+                    ),
+                      ]),
+                    ),
+                  ),
+                );
+
+/// The amounts between two ends.
+class FilterAmount extends StatelessWidget {
+  const FilterAmount({super.key, required this.filters, required this.onChange});
+  final SearchFilters filters;
+  final VoidCallback onChange;
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: TextFont(text: "amount".tr(), fontSize: 14, textColor: getColor(context, "textLight")),
+        ),
+        StreamBuilder<RangeValues>(
+          stream: database.getHighestLowestAmount(
+            SearchFilters(
+              dateTimeRange: filters.dateTimeRange,
+            ),
+          ),
+          builder: ((context, snapshot) {
+            if (snapshot.hasData) {
+              RangeValues rangeLimit = RangeValues(
+                  (snapshot.data?.start ?? -0.00000001),
+                  (snapshot.data?.end ?? 0.00000001));
+              if ((filters.amountRange?.start ?? 0) <
+                      rangeLimit.start ||
+                  (filters.amountRange?.end ?? 0) > rangeLimit.end) {
+                filters.amountRange = rangeLimit;
+              }
+              if (filters.amountRange?.end == rangeLimit.end &&
+                  filters.amountRange?.start == rangeLimit.start) {
+                filters.amountRange = null;
+              }
+              return AmountRangeSlider(
+                rangeLimit: rangeLimit,
+                initialRange: filters.amountRange,
+                onChange: (RangeValues rangeValue) {
+                  if (rangeLimit == rangeValue)
+                    filters.amountRange = null;
+                  else
+                    filters.amountRange = rangeValue;
+                  onChange();
+                },
+              );
+            }
+            return SizedBox.shrink();
+          }),
+        ),
+        Padding(padding: livroSide, child: LivroRule()),
+      ]);
 }
 
 class AppliedFilterChips extends StatelessWidget {

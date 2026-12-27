@@ -2,25 +2,29 @@ import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/pages/aboutPage.dart';
 import 'package:budget/pages/addTransactionPage.dart';
+import 'package:budget/pocketsafe/currencyChoice.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/struct/currencyFunctions.dart';
-import 'package:budget/widgets/button.dart';
-import 'package:budget/widgets/fadeIn.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/noResults.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
-import 'package:budget/widgets/outlinedButtonStacked.dart';
 import 'package:budget/widgets/selectAmount.dart';
-import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textInput.dart';
-import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:budget/main.dart';
 import 'package:provider/provider.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
+
+/// Four digits that say something, also for tiny rates: 1.0842, 0.00001234.
+String rateText(double v) {
+  var digits = 4;
+  for (var x = v.abs(); x > 0 && x < 1 && digits < 14; x *= 10) digits++;
+  return removeTrailingZeroes(v.toStringAsFixed(digits)).replaceAll(".", getDecimalSeparator());
+}
 
 class ExchangeRates extends StatefulWidget {
   const ExchangeRates({super.key});
@@ -143,99 +147,56 @@ class _ExchangeRatesState extends State<ExchangeRates> {
       ],
       slivers: [
         SliverToBoxAdapter(
-          child: AboutInfoBox(
-            title: "exchange-rates-api".tr(),
-            link: "https://github.com/fawazahmed0/exchange-api",
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsetsDirectional.only(top: 5),
-            child: Row(
-              children: [
-                SizedBox(width: 15),
-                Expanded(
-                  child: TextInput(
-                    labelText: "search-currencies-placeholder".tr(),
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.search_outlined
-                        : Icons.search_rounded,
-                    onChanged: (value) {
-                      setState(() {
-                        searchCurrenciesText = value;
-                      });
-                    },
-                    autoFocus: false,
-                    padding: EdgeInsetsDirectional.zero,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            LivroRow(
+              title: "ps-currencies".tr(),
+              sub: (appStateSettings["psCurrencies"] ?? []).isEmpty
+                  ? "ps-rate-shown-all".tr()
+                  : (appStateSettings["psCurrencies"] as List).map((k) => "$k".allCaps).join(", "),
+              end: Icon(Icons.chevron_right_rounded, size: 22, color: getColor(context, "textLight")),
+              onTap: () async {
+                await pushRoute(context, CurrencyChoicePage());
+                setState(() {});
+              },
+            ),
+            AboutInfoBox(title: "exchange-rates-api".tr(), link: "https://github.com/fawazahmed0/exchange-api"),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: TextInput(
+                labelText: "search-currencies-placeholder".tr(),
+                icon: Icons.search_rounded,
+                onChanged: (value) => setState(() => searchCurrenciesText = value),
+                autoFocus: false,
+                padding: EdgeInsetsDirectional.zero,
+              ),
+            ),
+            LivroButtons([
+              LivroButton("add-currency".tr(), filled: false, onTap: () {
+                openBottomSheet(
+                  context,
+                  popupWithKeyboard: true,
+                  PopupFramework(
+                    title: "add-currency".tr(),
+                    child: SelectText(
+                      buttonLabel: "add-currency".tr(),
+                      icon: Icons.account_balance_wallet_rounded,
+                      setSelectedText: (_) {},
+                      nextWithInput: (text) async {
+                        addCustomCurrency(text);
+                      },
+                      selectedText: "",
+                      placeholder: "currency".tr(),
+                      autoFocus: true,
+                    ),
                   ),
-                ),
-                SizedBox(width: 10),
-                ButtonIcon(
-                  onTap: () {
-                    openBottomSheet(
-                      context,
-                      popupWithKeyboard: true,
-                      PopupFramework(
-                        title: "add-currency".tr(),
-                        child: SelectText(
-                          buttonLabel: "add-currency".tr(),
-                          icon: appStateSettings["outlinedIcons"]
-                              ? Icons.account_balance_wallet_outlined
-                              : Icons.account_balance_wallet_rounded,
-                          setSelectedText: (_) {},
-                          nextWithInput: (text) async {
-                            addCustomCurrency(text);
-                          },
-                          selectedText: "",
-                          placeholder: "currency".tr(),
-                          autoFocus: true,
-                        ),
-                      ),
-                    );
-                  },
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.add_outlined
-                      : Icons.add_rounded,
-                ),
-                SizedBox(width: 15),
-              ],
-            ),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsetsDirectional.only(top: 5),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: 17),
-              child: TextFont(
-                text: "select-an-entry-to-set-custom-exchange-rate".tr(),
-                maxLines: 2,
-                fontSize: 13,
-                textColor: getColor(context, "textLight"),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsetsDirectional.only(top: 7),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.symmetric(
-                  horizontal: 17, vertical: 5),
-              child: TextFont(
-                text: "1 " +
-                    Provider.of<AllWallets>(context)
-                        .indexedByPk[appStateSettings["selectedWalletPk"]]!
-                        .currency
-                        .toString()
-                        .allCaps,
-                maxLines: 2,
-                fontSize: 27,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
+                );
+              }),
+            ]),
+            LivroNote("select-an-entry-to-set-custom-exchange-rate".tr()),
+            LivroHeading("ps-rate-one".tr(namedArgs: {
+              "currency": Provider.of<AllWallets>(context).indexedByPk[appStateSettings["selectedWalletPk"]]!.currency.toString().allCaps
+            })),
+          ]),
         ),
         currencyExchangeFiltered.keys.length == 0
             ? SliverToBoxAdapter(
@@ -244,108 +205,28 @@ class _ExchangeRatesState extends State<ExchangeRates> {
             : SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (BuildContext context, int index) {
-                    String key = currencyExchangeFiltered.keys
-                        .toList()[index]
-                        .toString();
-                    bool isCustomCurrency = customCurrencies.contains(key);
-                    bool isUnsetCustomCurrency = isCustomCurrency &&
-                        appStateSettings["customCurrencyAmounts"]?[key] == null;
-                    String calculatedExchangeRateString = isUnsetCustomCurrency
-                        ? "1"
-                        : (1 /
-                                ((amountRatioToPrimaryCurrency(
-                                    Provider.of<AllWallets>(context), key))))
-                            .toStringAsFixed(14);
-                    return ScaledAnimatedSwitcher(
-                      keyToWatch: (appStateSettings["customCurrencyAmounts"]
-                              ?[key])
-                          .toString(),
+                    final key = currencyExchangeFiltered.keys.elementAt(index).toString();
+                    final custom = customCurrencies.contains(key);
+                    final mine = appStateSettings["customCurrencyAmounts"]?[key] != null;
+                    final unset = custom && !mine;
+                    final name = currenciesJSON[key]?["Currency"]?.toString() ?? key.allCaps;
+                    return LivroRow(
                       key: ValueKey(key),
-                      child: Padding(
-                        padding: EdgeInsetsDirectional.only(
-                            bottom: isCustomCurrency ? 5 : 0),
-                        child: Tappable(
-                          onTap: () async {
-                            await openBottomSheet(
-                              context,
-                              SetCustomCurrency(currencyKey: key),
-                            );
-                            setState(() {});
-                          },
-                          color: isCustomCurrency ||
-                                  appStateSettings["customCurrencyAmounts"]
-                                          ?[key] ==
-                                      null
-                              ? Colors.transparent
-                              : Theme.of(context)
-                                  .colorScheme
-                                  .secondaryContainer,
-                          child: Padding(
-                            padding:
-                                EdgeInsetsDirectional.symmetric(horizontal: 8),
-                            child: OutlinedContainer(
-                              enabled: isCustomCurrency,
-                              filled: appStateSettings["customCurrencyAmounts"]
-                                      ?[key] !=
-                                  null,
-                              child: Padding(
-                                padding: const EdgeInsetsDirectional.symmetric(
-                                    horizontal: 7),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: TextFont(
-                                        text: "",
-                                        maxLines: 3,
-                                        richTextSpan: [
-                                          TextSpan(
-                                            text: (isUnsetCustomCurrency
-                                                    ? " " + "1 USD"
-                                                    : "") +
-                                                " = " +
-                                                calculatedExchangeRateString,
-                                            style: TextStyle(
-                                              color: getColor(context, "black"),
-                                              fontFamily:
-                                                  appStateSettings["font"],
-                                              fontFamilyFallback: ['Inter'],
-                                              fontSize: 16,
-                                            ),
-                                          ),
-                                          TextSpan(
-                                            text: " " + key.allCaps,
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontFamily:
-                                                  appStateSettings["font"],
-                                              fontFamilyFallback: ['Inter'],
-                                              color: getColor(context, "black"),
-                                              fontSize: 16,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    if (isCustomCurrency)
-                                      IconButton(
-                                        padding: EdgeInsetsDirectional.all(15),
-                                        tooltip: "delete-currency".tr(),
-                                        onPressed: () {
-                                          deleteCustomCurrency(key);
-                                        },
-                                        icon: Icon(
-                                          appStateSettings["outlinedIcons"]
-                                              ? Icons.delete_outlined
-                                              : Icons.delete_rounded,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                      title: name,
+                      sub: mine ? "ps-rate-mine".tr(namedArgs: {"code": key.allCaps}) : key.allCaps,
+                      value: unset ? "1 USD = 1" : rateText(1 / amountRatioToPrimaryCurrency(Provider.of<AllWallets>(context), key)),
+                      valueColour: mine ? Theme.of(context).colorScheme.primary : null,
+                      onTap: () async {
+                        await openBottomSheet(context, SetCustomCurrency(currencyKey: key));
+                        setState(() {});
+                      },
+                      end: custom
+                          ? IconButton(
+                              tooltip: "delete-currency".tr(),
+                              onPressed: () => deleteCustomCurrency(key),
+                              icon: Icon(Icons.delete_outline_rounded, size: 20),
+                            )
+                          : null,
                     );
                   },
                   childCount: currencyExchangeFiltered.keys.length,

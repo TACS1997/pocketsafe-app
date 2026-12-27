@@ -6,6 +6,10 @@ import 'package:budget/pages/editAssociatedTitlesPage.dart';
 import 'package:budget/pages/editCategoriesPage.dart';
 import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:budget/pocketsafe/slip.dart';
+import 'package:budget/pocketsafe/slipForm.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/categoryIcon.dart';
 import 'package:budget/widgets/editRowEntry.dart';
@@ -510,131 +514,71 @@ class _AddCategoryPageState extends State<AddCategoryPage>
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.max,
               children: [
-                if (isSubCategory == false &&
-                    widget.category?.categoryPk != "0")
-                  Padding(
-                    padding:
-                        const EdgeInsetsDirectional.symmetric(horizontal: 13),
-                    child: IncomeExpenseTabSelector(
-                      onTabChanged: setSelectedIncome,
-                      initialTabIsIncome: selectedIncome,
-                      hasBorderRadius: true,
-                    ),
+                if (isSubCategory == false && widget.category?.categoryPk != "0")
+                  SlipKinds(
+                    kinds: ["expense".tr(), "income".tr()],
+                    selected: selectedIncome ? 1 : 0,
+                    onTap: (i) => setSelectedIncome(i == 1),
                   ),
-                Row(
-                  mainAxisSize: MainAxisSize.max,
-                  children: [
-                    Tappable(
-                      onTap: () {
-                        openBottomSheet(
-                          context,
-                          PopupFramework(
-                            title: "select-icon".tr(),
-                            child: SelectCategoryImage(
-                              setSelectedImage: (String? image) {
-                                iconWasSuggested = false; // picked by hand
-                                setSelectedImage(image);
-                              },
-                              setSelectedEmoji: setSelectedEmoji,
-                              selectedImage: "assets/categories/" +
-                                  selectedImage.toString(),
-                              setSelectedTitle: (String? titleRecommendation) {
-                                if (titleRecommendation != null &&
-                                    (userAttemptedToChangeTitle == false ||
-                                        selectedTitle == "" ||
-                                        selectedTitle == null))
-                                  setSelectedTitle(
-                                      titleRecommendation.capitalizeFirstofEach,
-                                      modifyControllerValue: true);
-                              },
-                            ),
-                          ),
-                          showScrollbar: true,
-                        );
-                      },
-                      color: Colors.transparent,
-                      child: IconPreview(
-                        selectedImage: selectedImage,
-                        selectedEmoji: selectedEmoji,
-                        selectedColor: selectedColor,
-                      ),
-                    ),
-                    Expanded(
-                      child: IntrinsicWidth(
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 20),
-                          child: Builder(builder: (context) {
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                TextInput(
-                                  autoFocus: kIsWeb && getIsFullScreen(context),
-                                  focusNode: _titleFocusNode,
-                                  labelText: "name-placeholder".tr(),
-                                  bubbly: false,
-                                  controller: _titleController,
-                                  onChanged: (text) {
-                                    setSelectedTitle(text,
-                                        userAttemptedToChangeTitlePassed: true);
-                                    // PocketSafe: suggest an icon from the name until one is picked by hand
-                                    if (widget.category == null &&
-                                        (selectedImage == "image.png" || iconWasSuggested)) {
-                                      final found = searchIcons(text).firstOrNull;
-                                      if (found != null) {
-                                        setSelectedImage(found.icon);
-                                        iconWasSuggested = true;
-                                      }
-                                    }
-                                  },
-                                  padding: EdgeInsetsDirectional.zero,
-                                  fontSize: getIsFullScreen(context) ? 34 : 27,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                if (widget.category?.categoryPk != "0")
-                                  SizedBox(height: 17),
-                                if (widget.category?.categoryPk == "0")
-                                  AnimatedOpacity(
-                                    opacity: selectedTitle !=
-                                                "balance-correction".tr() &&
-                                            selectedTitle !=
-                                                "balance-correction"
-                                                    .tr()
-                                                    .capitalizeFirstofEach
-                                        ? 1
-                                        : 0,
-                                    duration: Duration(milliseconds: 500),
-                                    child: Padding(
-                                      padding: const EdgeInsetsDirectional.only(
-                                          start: 5),
-                                      child: TextFont(
-                                        text: "balance-correction".tr(),
-                                        fontSize: 15,
-                                        textColor:
-                                            getColor(context, "textLight"),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            );
-                          }),
-                        ),
-                      ),
-                    ),
-                  ],
+                SizedBox(height: 14),
+                Padding(padding: livroSide, child: Column(children: [LivroRule(height: 1, ink: true), SizedBox(height: 2), LivroRule(height: 1, ink: true)])),
+                SlipName(
+                  focusNode: _titleFocusNode,
+                  controller: _titleController,
+                  onChanged: (text) {
+                    setSelectedTitle(text, userAttemptedToChangeTitlePassed: true);
+                    // PocketSafe: suggest an icon from the name until one is picked by hand
+                    if (widget.category == null && (selectedImage == "image.png" || iconWasSuggested)) {
+                      final found = searchIcons(text).firstOrNull;
+                      if (found != null) {
+                        setSelectedImage(found.icon);
+                        iconWasSuggested = true;
+                      }
+                    }
+                  },
                 ),
-                Container(
-                  height: 65,
-                  child: SelectColor(
-                    horizontalList: true,
-                    selectedColor: selectedColor,
-                    setSelectedColor: setSelectedColor,
-                    previewBuilder: (color) => IconPreview(
-                      selectedImage: selectedImage,
-                      selectedEmoji: selectedEmoji,
-                      selectedColor: color,
-                      switcherDuration: Duration.zero,
-                      smallPreview: true,
-                    ),
+                if (widget.category?.categoryPk == "0" &&
+                    selectedTitle != "balance-correction".tr() &&
+                    selectedTitle != "balance-correction".tr().capitalizeFirstofEach)
+                  LivroNote("balance-correction".tr()),
+                Builder(builder: (context) {
+                  void pick() => openBottomSheet(
+                        context,
+                        PopupFramework(
+                          title: "select-icon".tr(),
+                          child: SelectCategoryImage(
+                            setSelectedImage: (String? image) {
+                              iconWasSuggested = false; // picked by hand
+                              setSelectedImage(image);
+                            },
+                            setSelectedEmoji: setSelectedEmoji,
+                            selectedImage: "assets/categories/" + selectedImage.toString(),
+                            setSelectedTitle: (String? titleRecommendation) {
+                              if (titleRecommendation != null &&
+                                  (userAttemptedToChangeTitle == false || selectedTitle == "" || selectedTitle == null))
+                                setSelectedTitle(titleRecommendation.capitalizeFirstofEach, modifyControllerValue: true);
+                            },
+                          ),
+                        ),
+                        showScrollbar: true,
+                      );
+                  return SlipLine(
+                    label: "ps-slip-icon".tr(),
+                    value: "select-icon".tr(),
+                    empty: true,
+                    onTap: pick,
+                    end: SlipIcon(image: selectedImage, emoji: selectedEmoji, colour: selectedColor, size: 34, onTap: pick),
+                  );
+                }),
+                SlipColour(
+                  selected: selectedColor,
+                  onChanged: setSelectedColor,
+                  previewBuilder: (color) => IconPreview(
+                    selectedImage: selectedImage,
+                    selectedEmoji: selectedEmoji,
+                    selectedColor: color,
+                    switcherDuration: Duration.zero,
+                    smallPreview: true,
                   ),
                 ),
                 if (widget.category?.categoryPk == "0")
@@ -645,11 +589,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                             RoutesToPopAfterDelete.PreventDelete
                     ? SizedBox.shrink()
                     : Padding(
-                        padding: EdgeInsetsDirectional.only(
-                          start: 20,
-                          end: 20,
-                          top: 20,
-                        ),
+                        padding: EdgeInsetsDirectional.zero,
                         child: SettingsContainer(
                           isOutlined: true,
                           onTap: () async {
@@ -685,11 +625,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                         isSubCategory == false
                     ? SizedBox.shrink()
                     : Padding(
-                        padding: EdgeInsetsDirectional.only(
-                          start: 20,
-                          end: 20,
-                          top: 10,
-                        ),
+                        padding: EdgeInsetsDirectional.zero,
                         child: SettingsContainer(
                           isOutlined: true,
                           onTap: () async {
@@ -713,15 +649,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                         widgetCategory == null ||
                         isSubCategory
                     ? SizedBox.shrink()
-                    : Padding(
-                        padding: const EdgeInsetsDirectional.symmetric(
-                            horizontal: 20),
-                        child: TextFont(
-                          text: "subcategories".tr(),
-                          textColor: getColor(context, "textLight"),
-                          fontSize: 16,
-                        ),
-                      ),
+                    : LivroHeading("subcategories".tr()),
                 widget.category?.categoryPk == "0" || widgetCategory == null
                     ? SizedBox.shrink()
                     : SizedBox(height: 5),
@@ -758,12 +686,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                         RoutesToPopAfterDelete.PreventDelete)
                   return SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsetsDirectional.only(
-                        start: 20,
-                        end: 20,
-                        top: 10,
-                        bottom: 8,
-                      ),
+                      padding: EdgeInsetsDirectional.zero,
                       child: SettingsContainer(
                         isOutlined: true,
                         onTap: () async {
@@ -962,15 +885,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                     ? SizedBox.shrink()
                     : SizedBox(height: 20),
                 if (widget.category != null)
-                  Padding(
-                    padding:
-                        const EdgeInsetsDirectional.symmetric(horizontal: 20),
-                    child: TextFont(
-                      text: "associated-titles".tr(),
-                      textColor: getColor(context, "textLight"),
-                      fontSize: 16,
-                    ),
-                  ),
+                  LivroHeading("associated-titles".tr()),
                 if (widget.category != null) SizedBox(height: 5),
                 if (widget.category != null)
                   Padding(
@@ -1248,7 +1163,7 @@ class SelectIsSubcategory extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
       child: Column(
         children: [
           Row(

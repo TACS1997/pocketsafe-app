@@ -8,7 +8,6 @@ import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/pocketsafe/catchingPage.dart';
 import 'package:budget/pocketsafe/splitModel.dart';
 import 'package:budget/pocketsafe/splitLoans.dart';
-import 'package:budget/colors.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
@@ -17,9 +16,12 @@ import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openSnackbar.dart';
 import 'package:budget/widgets/selectAmount.dart';
-import 'package:budget/widgets/selectChips.dart';
-import 'package:budget/widgets/settingsContainers.dart';
-import 'package:budget/widgets/textWidgets.dart';
+import 'package:budget/pocketsafe/slip.dart';
+import 'package:budget/pocketsafe/slipForm.dart';
+import 'package:budget/widgets/saveBottomButton.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:budget/pocketsafe/autoSettings.dart' show pickWallet;
+import 'package:budget/pocketsafe/people.dart' show PersonAvatar, personByName;
 import 'package:budget/widgets/util/appLinks.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -163,7 +165,6 @@ class _SplitEntryPageState extends State<SplitEntryPage> {
     if (mounted) Navigator.pop(context, true);
   }
 
-  @override
   Future addPerson() async {
     final n = await askText(context, "ps-split-add-person".tr());
     if (n == null || n.isEmpty) return;
@@ -185,100 +186,28 @@ class _SplitEntryPageState extends State<SplitEntryPage> {
   Widget build(BuildContext context) {
     final allPeople = [me, ...known.where((n) => n != me)];
     final s = shares();
+    final names = groups.keys.toList(), accent = Theme.of(context).colorScheme.primary;
+    const modes = ["equal", "exact", "percent", "shares"];
     return PageFramework(
       title: "ps-split-new-entry".tr(),
       dragDownToDismiss: true,
+      resizeToAvoidBottomInset: true,
       actions: [IconButton(tooltip: "ps-split-add-person".tr(), icon: Icon(Icons.person_add_rounded), onPressed: addPerson)],
+      staticOverlay: Align(
+        alignment: AlignmentDirectional.bottomCenter,
+        child: SaveBottomButton(label: "ps-form-save".tr(), onTap: save),
+      ),
       listWidgets: [
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 6),
-          child: TextField(controller: title, decoration: InputDecoration(labelText: "title".tr()), textCapitalization: TextCapitalization.sentences),
-        ),
-        SettingsContainer(
-          title: "amount".tr(),
-          description: caughtMoney(context, (amount * 100).round(), mask: false),
-          icon: Icons.euro_rounded,
-          onTap: () async {
-            final a = await askAmount(context, "amount".tr(), initial: amount);
-            if (a != null) setState(() => amount = a);
-          },
-        ),
-        SelectChips<String>(
-          compactTitle: "ps-split-who-paid".tr(),
-          allowMultipleSelected: false,
-          items: allPeople,
-          getLabel: _who,
-          getSelected: (id) => id == paidBy,
-          onSelected: (id) => setState(() {
-            paidBy = id;
-            if (!people.contains(id)) people.add(id);
-          }),
-        ),
-        if (groups.isNotEmpty)
-          SelectChips<String>(
-            compactTitle: "ps-split-groups".tr(),
-            allowMultipleSelected: false,
-            items: groups.keys.toList(),
-            getLabel: (g) => g,
-            getSelected: (g) => groups[g]!.every(people.contains) && people.length == groups[g]!.length + 1,
-            onSelected: (g) => setState(() {
-              people = [me, ...groups[g]!];
-              for (final n in groups[g]!) if (!known.contains(n)) known.add(n);
-            }),
-            onLongPress: (g) async {
-              groups.remove(g);
-              await saveSplitGroups(groups);
-              setState(() {});
-            },
-          ),
-        SelectChips<String>(
-          compactTitle: "ps-split-with".tr(),
-          items: allPeople,
-          getLabel: _who,
-          getSelected: (id) => people.contains(id),
-          onSelected: (id) => setState(() => people.contains(id) ? people.remove(id) : people.add(id)),
-        ),
-        if (people.length > 2)
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(end: 12),
-              child: TextButton.icon(onPressed: saveGroup, icon: Icon(Icons.group_add_rounded), label: Text("ps-split-save-group".tr())),
-            ),
-          ),
-        SelectChips<String>(
-          compactTitle: "ps-split-how".tr(),
-          allowMultipleSelected: false,
-          items: ["equal", "exact", "percent", "shares"],
-          getLabel: (m) => "ps-split-mode-$m".tr(),
-          getSelected: (m) => m == mode,
-          onSelected: (m) => setState(() => mode = m),
-        ),
-        for (final p in people)
-          Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 22, vertical: 2),
-            child: Row(children: [
-              Expanded(child: TextFont(text: _who(p), fontSize: 16)),
-              if (mode != "equal")
-                SizedBox(
-                  width: 90,
-                  child: TextField(
-                    controller: values.putIfAbsent(p, () => TextEditingController()),
-                    keyboardType: TextInputType.numberWithOptions(decimal: true),
-                    textAlign: TextAlign.end,
-                    decoration: InputDecoration(suffixText: mode == "percent" ? "%" : mode == "shares" ? "×" : "€"),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-              SizedBox(width: 12),
-              TextFont(text: caughtMoney(context, s[p] ?? 0, mask: false), fontSize: 16, fontWeight: FontWeight.bold),
-            ]),
-          ),
+        SlipAmount(caughtMoney(context, (amount * 100).round(), mask: false), onTap: () async {
+          final a = await askAmount(context, "amount".tr(), initial: amount);
+          if (a != null) setState(() => amount = a);
+        }),
+        SlipName(controller: title, onChanged: (_) {}),
         if (paidBy == me)
-          SettingsContainer(
-            title: "category".tr().capitalizeFirst,
-            description: category == null ? "ps-cards-choose-category".tr() : category!.name + (subcategory == null ? "" : " → " + subcategory!.name),
-            icon: Icons.category_rounded,
+          SlipLine(
+            label: "category".tr().capitalizeFirst,
+            value: category == null ? "ps-cards-choose-category".tr() : category!.name + (subcategory == null ? "" : ", " + subcategory!.name),
+            empty: category == null,
             onTap: () async {
               final picked = await selectCategorySequence(context,
                   selectedCategory: category, setSelectedCategory: (_) {}, selectedSubCategory: subcategory, setSelectedSubCategory: (_) {},
@@ -290,26 +219,79 @@ class _SplitEntryPageState extends State<SplitEntryPage> {
             },
           ),
         if (paidBy == me && Provider.of<AllWallets>(context).list.length > 1)
-          SelectChips<TransactionWallet>(
-            compactTitle: "account".tr(),
-            allowMultipleSelected: false,
-            items: Provider.of<AllWallets>(context).list,
-            getLabel: (w) => w.name,
-            getSelected: (w) => w.walletPk == walletPk,
-            onSelected: (w) => setState(() => walletPk = w.walletPk),
+          SlipLine(
+            label: "account".tr().capitalizeFirst,
+            value: Provider.of<AllWallets>(context).list.where((w) => w.walletPk == walletPk).firstOrNull?.name ?? "",
+            onTap: () async {
+              final pk = await pickWallet(context);
+              if (pk != null) setState(() => walletPk = pk);
+            },
+          ),
+        LivroHeading("ps-split-who-paid".tr()),
+        LivroTags(
+          [for (final p in allPeople) _who(p)],
+          selected: {allPeople.indexOf(paidBy)},
+          onTap: (i) => setState(() {
+            paidBy = allPeople[i];
+            if (!people.contains(paidBy)) people.add(paidBy);
+          }),
+        ),
+        LivroHeading("ps-split-with".tr()),
+        LivroTags(
+          [for (final p in allPeople) _who(p)],
+          selected: {for (final (i, p) in allPeople.indexed) if (people.contains(p)) i},
+          onTap: (i) => setState(() => people.contains(allPeople[i]) ? people.remove(allPeople[i]) : people.add(allPeople[i])),
+        ),
+        if (groups.isNotEmpty) ...[
+          LivroNote("ps-split-groups".tr()),
+          LivroTags(
+            names,
+            top: 0,
+            selected: {for (final (i, g) in names.indexed) if (groups[g]!.every(people.contains) && people.length == groups[g]!.length + 1) i},
+            onTap: (i) => setState(() {
+              people = [me, ...groups[names[i]]!];
+              for (final n in groups[names[i]]!) if (!known.contains(n)) known.add(n);
+            }),
+            onLongPress: (i) async {
+              groups.remove(names[i]);
+              await saveSplitGroups(groups);
+              setState(() {});
+            },
+          ),
+        ],
+        LivroRow(title: "ps-split-add-person".tr(), titleColour: accent, onTap: addPerson),
+        if (people.length > 2) LivroRow(title: "ps-split-save-group".tr(), titleColour: accent, onTap: saveGroup),
+        LivroHeading("ps-split-each".tr()),
+        LivroTags([for (final m in modes) "ps-split-mode-$m".tr()], selected: {modes.indexOf(mode)}, onTap: (i) => setState(() => mode = modes[i])),
+        for (final p in people)
+          LivroBarRow(
+            key: ValueKey(p),
+            before: p == me ? LivroFace(_who(p), colour: Theme.of(context).colorScheme.primary, size: 30) : PersonAvatar(person: personByName(p), label: p, size: 30),
+            title: _who(p),
+            value: caughtMoney(context, s[p] ?? 0, mask: false),
+            part: amount == 0 ? 0 : ((s[p] ?? 0) / (amount * 100)).clamp(0, 1).toDouble(),
+            end: mode == "equal"
+                ? null
+                : Container(
+                    width: 84,
+                    margin: const EdgeInsetsDirectional.only(start: 12),
+                    child: TextField(
+                      controller: values.putIfAbsent(p, () => TextEditingController()),
+                      keyboardType: TextInputType.numberWithOptions(decimal: true),
+                      textAlign: TextAlign.end,
+                      decoration: InputDecoration(isDense: true, suffixText: mode == "percent" ? "%" : mode == "shares" ? "×" : "€"),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
           ),
         if (psOn("repeatingSplits"))
-          SettingsContainerSwitch(
+          LivroRow(
             title: "ps-split-repeat".tr(),
-            description: "ps-split-repeat-desc".tr(),
-            icon: Icons.repeat_rounded,
-            initialValue: repeat,
-            onSwitched: (v) => setState(() => repeat = v),
+            sub: "ps-split-repeat-desc".tr(),
+            end: LivroSwitch(value: repeat, onTap: () => setState(() => repeat = !repeat)),
+            onTap: () => setState(() => repeat = !repeat),
           ),
-        Padding(
-          padding: const EdgeInsetsDirectional.all(18),
-          child: FilledButton(onPressed: save, child: Text("save".tr())),
-        ),
+        SizedBox(height: 100),
       ],
     );
   }

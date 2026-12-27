@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart' show convertToMoney, getBudgetDate, pushRoute;
 import 'package:budget/pocketsafe/features.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/pocketsafe/insights.dart' show leftUntilPayday;
 import 'package:budget/pocketsafe/psData.dart';
 import 'package:budget/struct/currencyFunctions.dart';
@@ -140,21 +141,18 @@ class CapAccountsPage extends StatelessWidget {
       dragDownToDismiss: true,
       horizontalPaddingConstrained: true,
       listWidgets: [
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 8),
-          child: TextFont(text: "ps-cap-accounts-desc".tr(), fontSize: 15, maxLines: 10),
-        ),
+        LivroNote("ps-cap-accounts-desc".tr()),
         for (final w in Provider.of<AllWallets>(context).list)
-          SettingsContainerSwitch(
-            key: ValueKey(w.walletPk),
-            title: w.name,
-            icon: Icons.account_balance_wallet_rounded,
-            initialValue: chosen().contains(w.walletPk),
-            onSwitched: (on) async {
+          Builder(builder: (context) {
+            Future turn() async {
+              final on = !chosen().contains(w.walletPk);
               await updateSettings("psCapWallets", [...chosen().where((pk) => pk != w.walletPk), if (on) w.walletPk], updateGlobalState: true);
+              if (context.mounted) (context as Element).markNeedsBuild();
               refreshMoneyFree();
-            },
-          ),
+            }
+
+            return LivroRow(title: w.name, end: LivroSwitch(value: chosen().contains(w.walletPk), onTap: turn), onTap: turn);
+          }),
         SizedBox(height: 40),
       ],
     );

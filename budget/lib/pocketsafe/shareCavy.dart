@@ -8,8 +8,8 @@ import 'package:budget/pocketsafe/psWidgets.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
-import 'package:budget/widgets/settingsContainers.dart';
-import 'package:budget/widgets/textWidgets.dart';
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
@@ -44,24 +44,27 @@ class ShareCavyPage extends StatelessWidget {
           dragDownToDismiss: true,
           horizontalPaddingConstrained: true,
           listWidgets: [
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 18, end: 18, bottom: 12),
-              child: TextFont(text: "ps-cavy-explain".tr(), fontSize: 14, maxLines: 12),
-            ),
+            LivroNote("ps-cavy-explain".tr()),
+            Padding(padding: livroSide, child: LivroRule(ink: true)),
             if (snap.hasData) ...[
-              _row("left", "ps-f-leftToSpend".tr(), Icons.account_balance_wallet_rounded),
-              for (final b in snap.data!.where(shareableBudget)) _row(b.budgetPk, b.name, Icons.donut_small_rounded),
+              _row("left", "ps-f-leftToSpend".tr()),
+              for (final b in snap.data!.where(shareableBudget)) _row(b.budgetPk, b.name),
             ],
             SizedBox(height: 40),
           ],
         ),
       );
 
-  Widget _row(String id, String name, IconData icon) => SettingsContainerSwitch(
+  Widget _row(String id, String name) => StatefulBuilder(
         key: ValueKey(id),
-        title: name,
-        icon: icon,
-        initialValue: sharedWithCavy().contains(id),
-        onSwitched: (v) => _set(id, v),
+        builder: (context, setState) {
+          final on = sharedWithCavy().contains(id);
+          Future turn() async {
+            await _set(id, !on);
+            if (context.mounted) setState(() {});
+          }
+
+          return LivroRow(title: name, end: LivroSwitch(value: on, onTap: turn), onTap: turn);
+        },
       );
 }

@@ -1,5 +1,6 @@
 import 'package:budget/colors.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/pocketsafe/slip.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/outlinedButtonStacked.dart';
@@ -98,70 +99,16 @@ class _IncomeExpenseTabSelectorState extends State<IncomeExpenseTabSelector>
 
   @override
   Widget build(BuildContext context) {
-    Widget tabSelector = ClipRRect(
-      borderRadius: widget.hasBorderRadius
-          ? BorderRadiusDirectional.circular(0)
-          : BorderRadiusDirectional.zero,
-      child: Material(
-        color: widget.unselectedColor == null
-            ? appStateSettings["materialYou"]
-                ? Theme.of(context).colorScheme.primary.withOpacity(0.1)
-                : Theme.of(context).brightness == Brightness.dark
-                    ? getColor(context, "lightDarkAccentHeavyLight")
-                        .withOpacity(0.5)
-                    : Colors.black.withOpacity(0.03)
-            : widget.unselectedColor,
-        child: TabBar(
-          splashFactory:
-              getPlatform() == PlatformOS.isIOS ? NoSplash.splashFactory : null,
-          controller: _incomeTabController,
-          dividerColor: Colors.transparent,
-          indicatorColor: Colors.transparent,
-          indicatorSize: TabBarIndicatorSize.tab,
-          indicator: BoxDecoration(
-            color: widget.color != null
-                ? widget.color
-                : (appStateSettings["materialYou"]
-                    ? Theme.of(context).colorScheme.primary.withOpacity(0.25)
-                    : Theme.of(context).brightness == Brightness.dark
-                        ? getColor(context, "black").withOpacity(0.15)
-                        : Theme.of(context).colorScheme.secondaryContainer),
-          ),
-          labelColor: getColor(context, "black"),
-          unselectedLabelColor: widget.unselectedLabelColor ??
-              getColor(context, "black").withOpacity(0.3),
-          onTap: (value) {
-            widget.onTabChanged(value == 1);
-            setState(() {
-              selectedIncome = value == 1;
-            });
-          },
-          tabs: [
-            Tab(
-              child: ExpenseIncomeSelectorLabel(
-                selectedIncome: selectedIncome,
-                showIcons: widget.showIcons,
-                label: widget.expenseLabel,
-                isIncome: false,
-                customIcon: widget.expenseCustomIcon,
-                tabController: _incomeTabController,
-                customColor: widget.expenseIconColor,
-              ),
-            ),
-            Tab(
-              child: ExpenseIncomeSelectorLabel(
-                selectedIncome: selectedIncome,
-                showIcons: widget.showIcons,
-                label: widget.incomeLabel,
-                isIncome: true,
-                customIcon: widget.incomeCustomIcon,
-                tabController: _incomeTabController,
-                customColor: widget.incomeIconColor,
-              ),
-            ),
-          ],
-        ),
-      ),
+    // PocketSafe: two squares, like the kinds of a new entry
+    Widget tabSelector = SlipKinds(
+      kinds: [widget.expenseLabel ?? "expense".tr(), widget.incomeLabel ?? "income".tr()],
+      selected: selectedIncome ? 1 : 0,
+      margin: EdgeInsets.zero,
+      onTap: (i) {
+        _incomeTabController.animateTo(i);
+        widget.onTabChanged(i == 1);
+        setState(() => selectedIncome = i == 1);
+      },
     );
     if (widget.belowWidgetBuilder == null)
       return tabSelector;

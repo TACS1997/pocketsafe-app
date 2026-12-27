@@ -67,16 +67,20 @@ class StickyLabelDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       color: color == null ? Theme.of(context).colorScheme.background : color,
-      padding: EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 5),
+      padding: EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 6),
       alignment: AlignmentDirectional.centerStart,
-      child: Row(
+      child: Container(
+        // PocketSafe: a heading of the book
+        padding: const EdgeInsets.only(top: 6, bottom: 4),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "black")))),
+        child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Expanded(
             child: TextFont(
               text: info,
-              fontSize: fontSize,
-              textColor: getColor(context, "textLight"),
+              fontSize: fontSize + 1,
+              fontWeight: FontWeight.bold,
               maxLines: maxLines,
             ),
           ),
@@ -89,6 +93,7 @@ class StickyLabelDivider extends StatelessWidget {
             ),
           if (extraInfoWidget != null) extraInfoWidget!,
         ],
+      ),
       ),
     );
   }

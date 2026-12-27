@@ -10,8 +10,9 @@ import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/openSnackbar.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/openPopup.dart' show RoutesToPopAfterDelete;
-import 'package:budget/widgets/settingsContainers.dart';
-import 'package:budget/widgets/textWidgets.dart';
+import 'package:budget/colors.dart' show getColor;
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/widgets/transactionEntry/transactionEntry.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -105,10 +106,12 @@ class TxGroupPage extends StatelessWidget {
             final parts = (snap.data ?? []).whereType<Transaction>().toList()..sort((a, b) => b.amount.abs().compareTo(a.amount.abs()));
             final total = parts.fold<double>(0, (s, t) => s + t.amount);
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 8),
-                child: TextFont(text: "ps-group-total".tr(namedArgs: {"amount": convertToMoney(Provider.of<AllWallets>(context), total)}), fontSize: 18, fontWeight: FontWeight.bold),
+              LivroBig(
+                convertToMoney(Provider.of<AllWallets>(context), total),
+                sub: "ps-group-lines".tr(namedArgs: {"n": "${parts.length}"}),
+                colour: getColor(context, total > 0 ? "incomeAmount" : "expenseAmount"),
               ),
+              Padding(padding: livroSide, child: LivroRule(ink: true)),
               for (final t in parts)
                 FutureBuilder<TransactionCategory>(
                   future: database.getCategoryInstance(t.categoryFk),
@@ -122,15 +125,12 @@ class TxGroupPage extends StatelessWidget {
                           allowSelect: false,
                         ),
                 ),
-              SizedBox(height: 12),
-              SettingsContainer(
-                title: "ps-group-ungroup".tr(),
-                icon: Icons.link_off_rounded,
-                onTap: () async {
+              LivroButtons([
+                LivroButton("ps-group-ungroup".tr(), filled: false, onTap: () async {
                   await psUngroup(groupId);
                   if (context.mounted) Navigator.of(context).pop();
-                },
-              ),
+                }),
+              ]),
             ]);
           },
         ),

@@ -292,7 +292,7 @@ class BudgetContainer extends StatelessWidget {
                         stream: database.watchTotalOfBudget(
                           allWallets: Provider.of<AllWallets>(context),
                           start: budgetRange.start,
-                          end: budgetRange.end,
+                          end: psUntilPayday(budgetRange.end),
                           categoryFks: budget.categoryFks,
                           categoryFksExclude: budget.categoryFksExclude,
                           budgetTransactionFilters:

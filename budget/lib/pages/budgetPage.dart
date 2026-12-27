@@ -512,7 +512,7 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                                 stream: database.watchTotalOfBudget(
                                   allWallets: Provider.of<AllWallets>(context),
                                   start: budgetRange.start,
-                                  end: budgetRange.end,
+                                  end: psUntilPayday(budgetRange.end),
                                   categoryFks: widget.budget.categoryFks,
                                   categoryFksExclude: widget.budget.categoryFksExclude,
                                   budgetTransactionFilters: widget.budget.budgetTransactionFilters,

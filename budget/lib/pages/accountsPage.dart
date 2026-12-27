@@ -2,7 +2,13 @@ import 'package:budget/colors.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
 import 'package:budget/pages/addTransactionPage.dart';
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/widgets/exportCSV.dart';
+import 'package:budget/widgets/exportDB.dart';
+import 'package:budget/widgets/importCSV.dart';
+import 'package:budget/widgets/importDB.dart';
 import 'package:budget/widgets/accountAndBackup.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/button.dart';
@@ -20,8 +26,6 @@ import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:transparent_image/transparent_image.dart';
-import 'package:budget/widgets/extraInfoBoxes.dart';
 import 'package:budget/widgets/outlinedButtonStacked.dart';
 
 class AccountsPage extends StatefulWidget {
@@ -40,38 +44,14 @@ class AccountsPageState extends State<AccountsPage> {
 
   @override
   Widget build(BuildContext context) {
-    Widget profileWidget = Container(
-      width: 100,
-      height: 100,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: dynamicPastel(context, Theme.of(context).colorScheme.primary,
-            amount: 0.2),
-      ),
-      child: Center(
-        child: TextFont(
-            text: googleUser?.displayName![0] ?? "",
-            fontSize: 60,
-            textAlign: TextAlign.center,
-            fontWeight: FontWeight.bold,
-            textColor: dynamicPastel(
-                context, Theme.of(context).colorScheme.primary,
-                amount: 0.85, inverse: false)),
-      ),
-    );
+    final muted = getColor(context, "textLight");
+    final go = Icon(Icons.chevron_right_rounded, size: 22, color: muted);
+    // lastBackup starts as "yesterday" on a new install, so it only counts after a real one
+    final last = appStateSettings["psBackedUp"] == true ? DateTime.tryParse(appStateSettings["lastBackup"].toString()) : null;
     return PageFramework(
       horizontalPaddingConstrained: true,
       dragDownToDismiss: true,
-      expandedHeight: 56,
-      title: getPlatform() == PlatformOS.isIOS
-          ? "backup".tr()
-          : "data-backup".tr(),
-      appBarBackgroundColor: getPlatform() == PlatformOS.isIOS
-          ? null
-          : Theme.of(context).colorScheme.secondaryContainer,
-      appBarBackgroundColorStart: getPlatform() == PlatformOS.isIOS
-          ? null
-          : Theme.of(context).colorScheme.secondaryContainer,
+      title: getPlatform() == PlatformOS.isIOS ? "backup".tr() : "data-backup".tr(),
       bottomPadding: false,
       actions: [
         // Show the tip if it was dissmissed
@@ -109,270 +89,74 @@ class AccountsPageState extends State<AccountsPage> {
             ],
           ),
       ],
-      slivers: [
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: Center(
-            child: googleUser == null
-                ? Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SettingsContainerOutlined(
-                        title: getPlatform() == PlatformOS.isIOS
-                            ? "google-drive-backup".tr()
-                            : "sign-in-with-google".tr(),
-                        icon: getPlatform() == PlatformOS.isIOS
-                            ? MoreIcons.google_drive
-                            : MoreIcons.google,
-                        isExpanded: false,
-                        onTap: () async {
-                          await signInAndSync(context, next: () {});
-                        },
-                      )
-                    ],
-                  )
-                : Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SizedBox(height: 35),
-                      getPlatform() == PlatformOS.isIOS
-                          ? Container(
-                              padding: EdgeInsetsDirectional.all(20),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.primary,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                MoreIcons.google_drive,
-                                size: 50,
-                                color: Theme.of(context).colorScheme.onPrimary,
-                              ),
-                            )
-                          : ClipOval(
-                              child: googleUser == null ||
-                                      googleUser!.photoUrl == null
-                                  ? profileWidget
-                                  : FadeInImage.memoryNetwork(
-                                      fadeInDuration:
-                                          Duration(milliseconds: 100),
-                                      fadeOutDuration:
-                                          Duration(milliseconds: 100),
-                                      placeholder: kTransparentImage,
-                                      image: googleUser!.photoUrl.toString(),
-                                      height: 95,
-                                      width: 95,
-                                      imageErrorBuilder: (BuildContext context,
-                                          Object exception,
-                                          StackTrace? stackTrace) {
-                                        return profileWidget;
-                                      },
-                                    ),
-                            ),
-                      SizedBox(height: 10),
-                      TextFont(
-                        text: getPlatform() == PlatformOS.isIOS
-                            ? "google-drive-backup".tr()
-                            : (googleUser?.displayName ?? "").toString(),
-                        textAlign: TextAlign.center,
-                        fontSize: 25,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      SizedBox(height: 2),
-                      TextFont(
-                        text: (appStateSettings["currentUserEmail"] ?? "")
-                            .toString(),
-                        textAlign: TextAlign.center,
-                        fontSize: 15,
-                      ),
-                      SizedBox(height: 15),
-                      IntrinsicWidth(
-                        child: Button(
-                          label: "logout".tr(),
-                          onTap: () async {
-                            final result = await signOutGoogle();
-                            if (result == true) {
-                              if (getIsFullScreen(context) == false) {
-                                maybePopRoute(context);
-                                settingsPageStateKey.currentState
-                                    ?.refreshState();
-                              } else {
-                                pageNavigationFrameworkKey.currentState!
-                                    .changePage(0, switchNavbar: true);
-                              }
-                            }
-                          },
-                          padding: EdgeInsetsDirectional.symmetric(
-                              horizontal: 17, vertical: 12),
-                          fontSize: 15,
-                        ),
-                      ),
-                      SizedBox(height: 25),
-                      Padding(
-                        padding: const EdgeInsetsDirectional.symmetric(
-                            horizontal: 18.0),
-                        child: IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, 
-                          children: [
-                            Expanded(
-                              child: IgnorePointer(
-                                ignoring: currentlyExporting,
-                                child: AnimatedOpacity(
-                                  opacity: currentlyExporting ? 0.4 : 1,
-                                  duration: Duration(milliseconds: 200),
-                                  child: OutlinedButtonStacked(fillHeight: true, 
-                                    text: "backup".tr(),
-                                    iconData: appStateSettings["outlinedIcons"]
-                                        ? Icons.cloud_upload_outlined
-                                        : Icons.cloud_upload_rounded,
-                                    customIconBuilder: (icon) => BouncingWidget(
-                                      animate: currentlyExporting,
-                                      child: icon,
-                                    ),
-                                    onTap: () async {
-                                      setState(() {
-                                        currentlyExporting = true;
-                                      });
-                                      await createBackup(context,
-                                          deleteOldBackups: true);
-                                      if (mounted)
-                                        setState(() {
-                                          currentlyExporting = false;
-                                        });
-                                    },
-                                  ),
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: 15),
-                            Expanded(
-                              child: OutlinedButtonStacked(fillHeight: true, 
-                                text: "restore".tr(),
-                                iconData: appStateSettings["outlinedIcons"]
-                                    ? Icons.cloud_download_outlined
-                                    : Icons.cloud_download_rounded,
-                                onTap: () async {
-                                  await chooseBackup(context);
-                                },
-                              ),
-                            ),
-                          ],
-                        )),
-                      ),
-                      SizedBox(height: 15),
-                      Padding(
-                        padding: const EdgeInsetsDirectional.symmetric(
-                            horizontal: 18.0),
-                        child: IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, 
-                          children: [
-                            Expanded(
-                              child: SyncCloudBackupButton(fillHeight: true, 
-                                onTap: () async {
-                                  chooseBackup(context,
-                                      isManaging: true, isClientSync: true);
-                                },
-                              ),
-                            ),
-                            SizedBox(width: 18),
-                            Expanded(
-                              child: BackupsCloudBackupButton(fillHeight: true, 
-                                onTap: () async {
-                                  await chooseBackup(context, isManaging: true);
-                                },
-                              ),
-                            ),
-                          ],
-                        )),
-                      ),
-                      if (kIsWeb)
-                        TipBox(
-                          padding: const EdgeInsetsDirectional.symmetric(
-                              vertical: 20, horizontal: 7),
-                          settingsString: "autoLoginDisabledOnWebTip",
-                          onTap: () {
-                            openUrl(
-                                "https://pub.dev/packages/google_sign_in_web#differences-between-google-identity-services-sdk-and-google-sign-in-for-web-sdk");
-                          },
-                          text: "",
-                          richTextSpan: [
-                            TextSpan(
-                              text: "why-is-auto-login-disabled-on-web".tr() +
-                                  " ",
-                              style: TextStyle(
-                                color: getColor(context, "black"),
-                                fontFamily: appStateSettings["font"],
-                                fontFamilyFallback: ['Inter'],
-                              ),
-                            ),
-                            TextSpan(
-                              text: "read-more-here".tr() + ".",
-                              style: TextStyle(
-                                decoration: TextDecoration.underline,
-                                decorationStyle: TextDecorationStyle.solid,
-                                decorationColor:
-                                    getColor(context, "unPaidOverdue")
-                                        .withOpacity(0.8),
-                                color: getColor(context, "unPaidOverdue")
-                                    .withOpacity(0.8),
-                                fontFamily: appStateSettings["font"],
-                                fontFamilyFallback: ['Inter'],
-                              ),
-                            ),
-                          ],
-                        ),
-                      // if (kIsWeb)
-                      //   Padding(
-                      //     padding: const EdgeInsetsDirectional.symmetric(
-                      //         horizontal: 18, vertical: 15),
-                      //     child: SettingsContainerSwitch(
-                      //       icon: appStateSettings["outlinedIcons"]
-                      //           ? Icons.key_outlined
-                      //           : Icons.key_rounded,
-                      //       isOutlined: true,
-                      //       horizontalPadding: 20,
-                      //       title: "automatic-google-login-popup-web".tr(),
-                      //       description:
-                      //           "automatic-google-login-popup-web-description"
-                      //               .tr(),
-                      //       initialValue: appStateSettings[
-                      //               "webForceLoginPopupOnLaunch"] ==
-                      //           true,
-                      //       onSwitched: (value) async {
-                      //         await updateSettings(
-                      //             "webForceLoginPopupOnLaunch", value,
-                      //             updateGlobalState: false);
-                      //       },
-                      //     ),
-                      //   ),
-                      getPlatform() == PlatformOS.isIOS &&
-                              appStateSettings["showExtraInfoText"] != false
-                          ? Padding(
-                              padding: const EdgeInsetsDirectional.symmetric(
-                                  vertical: 20, horizontal: 7),
-                              child: Tappable(
-                                borderRadius: 15,
-                                onTap: () {
-                                  openUrl(
-                                      "https://github.com/TACS1997/pocketsafe-app/blob/main/PRIVACY.md");
-                                },
-                                child: Padding(
-                                  padding:
-                                      const EdgeInsetsDirectional.symmetric(
-                                          horizontal: 8, vertical: 10),
-                                  child: TextFont(
-                                    text:
-                                        "google-drive-backup-description".tr(),
-                                    textAlign: TextAlign.center,
-                                    fontSize: 14,
-                                    maxLines: 10,
-                                    textColor: getColor(context, "textLight"),
-                                  ),
-                                ),
-                              ),
-                            )
-                          : SizedBox(height: 75),
-                    ],
-                  ),
+      listWidgets: [
+        if (googleUser == null) ...[
+          LivroNote("ps-bk-signin".tr()),
+          LivroButtons([
+            LivroButton(
+              (getPlatform() == PlatformOS.isIOS ? "google-drive-backup" : "sign-in-with-google").tr(),
+              onTap: () async {
+                await signInAndSync(context, next: () {});
+                if (mounted) setState(() {});
+              },
+            ),
+          ]),
+        ] else ...[
+          if (last != null)
+            LivroBig(
+              getWordedDateShortMore(last) + ", " + getWordedTime(context.locale.toString(), last),
+              sub: "ps-bk-last".tr(),
+              colour: getColor(context, "incomeAmount"),
+            ),
+          LivroButtons([
+            LivroButton(
+              "ps-bk-now".tr(),
+              onTap: currentlyExporting
+                  ? null
+                  : () async {
+                      setState(() => currentlyExporting = true);
+                      await createBackup(context, deleteOldBackups: true);
+                      if (mounted) setState(() => currentlyExporting = false);
+                    },
+            ),
+            LivroButton("restore".tr(), filled: false, onTap: () => chooseBackup(context)),
+          ]),
+          Padding(padding: livroSide, child: LivroRule(ink: true)),
+          LivroRow(title: "ps-bk-saved".tr(), sub: "ps-bk-saved-desc".tr(), end: go, onTap: () => chooseBackup(context, isManaging: true)),
+          LivroRow(
+            title: "ps-bk-devices".tr(),
+            sub: "ps-bk-devices-desc".tr(),
+            end: go,
+            onTap: () => chooseBackup(context, isManaging: true, isClientSync: true),
           ),
-        ),
+        ],
+        LivroHeading("ps-bk-files".tr()),
+        ExportCSV(),
+        ImportCSV(),
+        ExportDB(),
+        ImportDB(),
+        if (googleUser != null) ...[
+          LivroHeading("ps-bk-account".tr()),
+          LivroRow(title: googleUser?.displayName ?? "", sub: (appStateSettings["currentUserEmail"] ?? "").toString()),
+          LivroRow(
+            title: "logout".tr(),
+            titleColour: muted,
+            onTap: () async {
+              final result = await signOutGoogle();
+              if (result != true) return;
+              if (getIsFullScreen(context) == false) {
+                maybePopRoute(context);
+                settingsPageStateKey.currentState?.refreshState();
+              } else {
+                pageNavigationFrameworkKey.currentState!.changePage(0, switchNavbar: true);
+              }
+            },
+          ),
+        ],
+        if (getPlatform() == PlatformOS.isIOS && appStateSettings["showExtraInfoText"] != false)
+          LivroNote("google-drive-backup-description".tr(),
+              onTap: () => openUrl("https://github.com/TACS1997/pocketsafe-app/blob/main/PRIVACY.md")),
+        SizedBox(height: 40),
       ],
     );
   }

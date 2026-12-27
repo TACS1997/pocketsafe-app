@@ -1,9 +1,8 @@
 // PocketSafe: how to turn on a bank app's own notifications, shown when you let PocketSafe read that app.
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/pocketsafe/native.dart';
-import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
-import 'package:budget/widgets/settingsContainers.dart';
-import 'package:budget/widgets/textWidgets.dart';
 import 'package:budget/widgets/util/onAppResume.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -23,24 +22,10 @@ String bankGuideKey(String pkg) => switch (pkg) {
     };
 
 /// One numbered step of a guide; [children] come between its text and its button.
-Widget guideStep(int n, String text, {String? button, VoidCallback? onTap, List<Widget> children = const []}) => Padding(
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 8),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        CircleAvatar(radius: 14, child: Text("$n")),
-        SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            TextFont(text: text, fontSize: 15, maxLines: 20),
-            ...children,
-            if (button != null)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(top: 6),
-                child: FilledButton.tonal(onPressed: onTap, child: Text(button)),
-              ),
-          ]),
-        ),
-      ]),
-    );
+Widget guideStep(int n, String text, {String? button, VoidCallback? onTap, List<Widget> children = const [], bool done = false}) => LivroStep("$n", text, done: done, children: [
+      ...children,
+      if (button != null) Padding(padding: const EdgeInsetsDirectional.only(top: 10), child: LivroButton(button, onTap: onTap)),
+    ]);
 
 class BankGuidePage extends StatefulWidget {
   const BankGuidePage({required this.app, super.key});
@@ -59,7 +44,6 @@ class _BankGuidePageState extends State<BankGuidePage> {
 
   @override
   Widget build(BuildContext context) {
-    final outlined = appStateSettings["outlinedIcons"] == true;
     final name = {"app": app.label};
     return OnAppResume(
       onAppResume: load,
@@ -67,10 +51,8 @@ class _BankGuidePageState extends State<BankGuidePage> {
         title: app.label,
         dragDownToDismiss: true,
         listWidgets: [
-          Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 8),
-            child: TextFont(text: "ps-guide-intro".tr(namedArgs: name), fontSize: 15, maxLines: 8),
-          ),
+          LivroSay("ps-guide-intro".tr(namedArgs: name)),
+          Padding(padding: livroSide, child: LivroRule(height: 3, ink: true)),
           guideStep(1, "ps-guide-android".tr(namedArgs: name),
               button: "ps-guide-open-settings".tr(),
               onTap: () => pocketSafeChannel.invokeMethod("openNotifSettings", {"pkg": app.pkg})),
@@ -78,16 +60,15 @@ class _BankGuidePageState extends State<BankGuidePage> {
               button: "ps-guide-open-app".tr(namedArgs: name),
               onTap: () => pocketSafeChannel.invokeMethod("openApp", {"pkg": app.pkg})),
           guideStep(3, "ps-guide-test".tr(namedArgs: name)),
-          SettingsContainer(
-            title: (app.heard == 0 ? "ps-guide-waiting" : "ps-guide-works").tr(namedArgs: name),
-            description: app.heard == 0
+          LivroStep(
+            app.heard == 0 ? "…" : "✓",
+            (app.heard == 0 ? "ps-guide-waiting" : "ps-guide-works").tr(namedArgs: name),
+            sub: app.heard == 0
                 ? "ps-guide-waiting-desc".tr(namedArgs: name)
                 : "ps-guide-last".tr(namedArgs: {
                     "when": intl.DateFormat.MMMd(context.locale.toString()).add_Hm().format(DateTime.fromMillisecondsSinceEpoch(app.heard))
                   }),
-            icon: app.heard == 0
-                ? (outlined ? Icons.hourglass_empty_outlined : Icons.hourglass_empty_rounded)
-                : (outlined ? Icons.check_circle_outlined : Icons.check_circle_rounded),
+            done: app.heard != 0,
           ),
           SizedBox(height: 40),
         ],

@@ -1,6 +1,4 @@
-import 'package:budget/colors.dart';
 import 'package:budget/functions.dart';
-import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/dateTimePickerLocalizationsDelegate.dart';
 import 'package:budget/widgets/textInput.dart';
 import 'package:budget/widgets/timeDigits.dart';
@@ -18,59 +16,21 @@ Future<TimeOfDay?> showCustomTimePicker(
     helpText: "",
     confirmText: confirmText,
     builder: (BuildContext context, Widget? child) {
-      child = Apply24HourFormatSetting(
-          materialLocalizations: MaterialLocalizations.of(context),
-          child: child ?? SizedBox.shrink());
-
-      if (appStateSettings["materialYou"]) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            // ignore: deprecated_member_use
-            useMaterial3: appStateSettings["materialYou"],
-            colorScheme: Theme.of(context).colorScheme.copyWith(
-                  tertiaryContainer:
-                      Theme.of(context).colorScheme.primaryContainer,
-                  onTertiaryContainer:
-                      Theme.of(context).colorScheme.onPrimaryContainer,
-                ),
-            shadowColor: getPlatform() == PlatformOS.isIOS &&
-                    appStateSettings["materialYou"]
-                ? Theme.of(context).colorScheme.secondaryContainer
-                : null,
-            textTheme: TextTheme(
-              displayLarge: TextStyle(
-                fontSize: 65,
-                fontWeight: FontWeight.w300,
-              ),
-              bodySmall: TextStyle(
-                color: getColor(context, "textLight"),
-              ),
-            ),
-          ),
-          child: child,
-        );
-      }
+      final scheme = Theme.of(context).colorScheme;
       return Theme(
-        data: Theme.of(context).brightness == Brightness.light
-            ? ThemeData.light().copyWith(
-                // ignore: deprecated_member_use
-                useMaterial3: appStateSettings["materialYou"],
-                primaryColor: Theme.of(context).colorScheme.primary,
-                colorScheme: ColorScheme.light(
-                    primary: Theme.of(context).colorScheme.primary),
-                buttonTheme:
-                    ButtonThemeData(textTheme: ButtonTextTheme.primary),
-              )
-            : ThemeData.dark().copyWith(
-                // ignore: deprecated_member_use
-                useMaterial3: appStateSettings["materialYou"],
-                primaryColor: Theme.of(context).colorScheme.secondary,
-                colorScheme: ColorScheme.dark(
-                    primary: Theme.of(context).colorScheme.secondary),
-                buttonTheme:
-                    ButtonThemeData(textTheme: ButtonTextTheme.primary),
-              ),
-        child: child,
+        data: Theme.of(context).copyWith(
+          timePickerTheme: TimePickerThemeData(
+            shape: const RoundedRectangleBorder(),
+            hourMinuteShape: const RoundedRectangleBorder(),
+            dayPeriodShape: RoundedRectangleBorder(side: BorderSide(color: scheme.onSurface)),
+            backgroundColor: scheme.background,
+            hourMinuteTextStyle: const TextStyle(fontFamily: "IBMPlexMono", fontSize: 48, height: 1.1, fontWeight: FontWeight.w600),
+          ),
+        ),
+        child: Apply24HourFormatSetting(
+          materialLocalizations: MaterialLocalizations.of(context),
+          child: child ?? SizedBox.shrink(),
+        ),
       );
     },
   );

@@ -1,12 +1,21 @@
 // PocketSafe: charts and report pages (net worth, spending calendar, report, money flow, per shop,
 // bill calendar, debt payoff plan). Opened from Insights; each can be switched off in Features.
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:budget/pocketsafe/budgetCap.dart' show refreshMoneyFree;
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
-import 'package:budget/functions.dart' show convertToMoney, psMask, psPrivate, pushRoute;
+import 'package:budget/functions.dart';
+import 'package:budget/pages/addTransactionPage.dart' show AddTransactionPage;
+import 'package:budget/pocketsafe/livro.dart' show livroSide;
+import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:budget/pocketsafe/scheduledPages.dart' show dueOn, recurrenceText;
+import 'package:budget/struct/currencyFunctions.dart';
+
+import 'package:budget/widgets/openPopup.dart' show RoutesToPopAfterDelete;
+import 'package:budget/widgets/transactionEntry/transactionEntryTypeButton.dart' show getTransactionActionNameFromType;
+import 'package:budget/widgets/textInput.dart';
+import 'package:budget/widgets/transactionEntry/transactionEntryTypeButton.dart' show openTransactionActionFromType;
 import 'package:budget/widgets/selectAmount.dart' show removeTrailingZeroes;
 import 'package:budget/pages/objectivesListPage.dart' show getIsDifferenceOnlyLoan;
 import 'package:budget/pocketsafe/analysis.dart';
@@ -25,7 +34,7 @@ import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart' hide TextInput;
 import 'package:provider/provider.dart';
 import 'package:budget/widgets/navigationFramework.dart' show navigatorKey;
 
@@ -59,10 +68,7 @@ LineTouchData psLineTouch(BuildContext context, {String Function(int x)? title, 
       ),
     );
 
-Widget psHeader(String key) => Padding(
-      padding: const EdgeInsetsDirectional.only(start: 20, end: 20, top: 18, bottom: 6),
-      child: TextFont(text: key.tr(), fontSize: 18, fontWeight: FontWeight.bold, maxLines: 2),
-    );
+Widget psHeader(String key) => LivroHeading(key.tr());
 
 /// A month chooser: ‹ December 2026 ›
 class MonthPicker extends StatelessWidget {
@@ -71,18 +77,11 @@ class MonthPicker extends StatelessWidget {
   final bool year;
   final ValueChanged<DateTime> onChanged;
   @override
-  Widget build(BuildContext context) => Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        IconButton(
-            icon: Icon(Icons.chevron_left_rounded),
-            onPressed: () => onChanged(year ? DateTime(month.year - 1) : DateTime(month.year, month.month - 1))),
-        TextFont(
-            text: year ? "${month.year}" : DateFormat.yMMMM(context.locale.toString()).format(month),
-            fontSize: 17,
-            fontWeight: FontWeight.bold),
-        IconButton(
-            icon: Icon(Icons.chevron_right_rounded),
-            onPressed: () => onChanged(year ? DateTime(month.year + 1) : DateTime(month.year, month.month + 1))),
-      ]);
+  Widget build(BuildContext context) => LivroMonth(
+        year ? "${month.year}" : DateFormat.yMMMM(context.locale.toString()).format(month).capitalizeFirst,
+        onBack: () => onChanged(year ? DateTime(month.year - 1) : DateTime(month.year, month.month - 1)),
+        onNext: () => onChanged(year ? DateTime(month.year + 1) : DateTime(month.year, month.month + 1)),
+      );
 }
 
 // ---------- Net worth ----------
@@ -161,6 +160,7 @@ class SpendingHeatmap extends StatelessWidget {
     openBottomSheet(
       context,
       PopupFramework(
+        hasPadding: false,
         title: DateFormat.yMMMMEEEEd(context.locale.toString()).format(DateTime(month.year, month.month, d)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           TextFont(
@@ -171,8 +171,7 @@ class SpendingHeatmap extends StatelessWidget {
               maxLines: 2),
           SizedBox(height: 8),
           for (final l in day)
-            ListTile(
-              dense: true,
+            LivroListTile(
               title: Text(l.title.isEmpty ? (l.category ?? "") : l.title),
               subtitle: l.category == null || l.title.isEmpty ? null : Text(l.category!),
               trailing: Text(psMoney(context, -l.amount), style: TextStyle(fontWeight: FontWeight.bold)),
@@ -221,8 +220,8 @@ class SpendingHeatmap extends StatelessWidget {
                       color: future
                           ? Colors.transparent
                           : v == 0
-                              ? Colors.green.withOpacity(0.18)
-                              : Color.lerp(scheme.secondaryContainer, Colors.redAccent, t),
+                              ? getColor(context, "incomeAmount").withOpacity(0.18)
+                              : Color.lerp(scheme.secondaryContainer, getColor(context, "expenseAmount"), t),
                       borderRadius: BorderRadius.circular(0),
                       border: future ? Border.all(color: scheme.secondaryContainer) : null,
                     ),
@@ -256,23 +255,79 @@ class _ReportsPageState extends State<ReportsPage> {
     psData().then((d) => mounted ? setState(() => data = d) : null);
   }
 
-  Widget bars(List<Total> items, double max) => Column(children: [
-        for (final t in items.take(8))
-          Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 5),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(child: TextFont(text: t.name, fontSize: 15)),
-                TextFont(text: psMoney(context, t.amount), fontSize: 15, fontWeight: FontWeight.bold),
-              ]),
-              SizedBox(height: 3),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(0),
-                child: LinearProgressIndicator(value: max == 0 ? 0 : t.amount / max, minHeight: 7),
-              ),
-            ]),
-          ),
-      ]);
+  String _money(double v) => psMoney(context, v);
+
+  /// Costs, income and what was kept in one sentence.
+  Widget _say(Report r, DateTime from, DateTime prev) {
+    final l = context.locale.toString(), good = getColor(context, "incomeAmount"), bad = getColor(context, "expenseAmount");
+    String name(DateTime d) => year ? "${d.year}" : DateFormat.MMMM(l).format(d);
+    final pct = r.prevSpent > 0 ? ((r.spent / r.prevSpent - 1) * 100).round() : null;
+    var text = "ps-rep-cost${pct == null || pct == 0 ? "" : pct > 0 ? "-more" : "-less"}"
+        .tr(namedArgs: {"period": name(from).capitalizeFirst, "amount": _money(r.spent), "pct": "${pct?.abs()}%", "prev": name(prev)});
+    if (r.income > 0) text += " " + "ps-rep-${r.saved >= 0 ? "kept" : "lost"}".tr(namedArgs: {"amount": _money(r.saved.abs())});
+    return LivroSay(text, colours: [null, if (pct != null && pct != 0) pct > 0 ? bad : good, r.saved >= 0 ? good : bad]);
+  }
+
+  List<Widget> _lists(Report r) => [
+        if (r.categories.isNotEmpty) psHeader("ps-rep-most"),
+        for (final t in r.categories.take(8)) LivroBarRow(title: t.name, value: _money(t.amount), part: t.amount / r.categories.first.amount),
+        if (r.shops.isNotEmpty) psHeader("ps-report-shops"),
+        for (final t in r.shops.take(8)) LivroRow(title: t.name, sub: timesText(t.count), value: _money(t.amount)),
+      ];
+
+  /// The whole year in twelve squares; a tap opens that month.
+  List<Widget> _year(PsData d, Report r) {
+    final now = DateTime.now(), l = context.locale.toString(), c = Theme.of(context).colorScheme, ink = getColor(context, "black");
+    final months = [
+      for (var m = 1; m <= 12; m++)
+        d.spending.where((x) => x.amount < 0 && x.date.year == month.year && x.date.month == m).fold(0.0, (double t, x) => t - x.amount),
+    ];
+    final spent = [for (var i = 0; i < 12; i++) if (months[i] > 0) i]..sort((a, b) => months[a].compareTo(months[b]));
+    String named(int i) => "${DateFormat.MMMM(l).format(DateTime(month.year, i + 1))}, ${_money(months[i])}";
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+        child: GridView.count(
+          crossAxisCount: 3,
+          shrinkWrap: true,
+          physics: NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.zero,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 1.65,
+          children: [
+            for (var i = 0; i < 12; i++)
+              () {
+                final here = month.year == now.year && i + 1 == now.month;
+                return Material(
+                  color: here ? c.primary : getColor(context, "lightDarkAccent"),
+                  child: InkWell(
+                    onTap: () => setState(() {
+                      year = false;
+                      month = DateTime(month.year, i + 1);
+                    }),
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        TextFont(text: DateFormat.MMM(l).format(DateTime(month.year, i + 1)).replaceAll(".", ""), fontSize: 14, textColor: here ? c.onPrimary : ink),
+                        FittedBox(child: TextFont(text: months[i] == 0 ? "–" : _money(months[i]), fontSize: 16, textColor: here ? c.onPrimary : ink)),
+                      ]),
+                    ),
+                  ),
+                );
+              }(),
+          ],
+        ),
+      ),
+      LivroTotal("${month.year}", _money(r.spent)),
+      if (spent.length > 1) ...[
+        LivroRow(title: "ps-rep-dearest".tr(), value: named(spent.last), valueColour: getColor(context, "expenseAmount")),
+        LivroRow(title: "ps-rep-lightest".tr(), value: named(spent.first), valueColour: getColor(context, "incomeAmount")),
+      ],
+      LivroRow(title: "ps-rep-saved".tr(), value: _money(r.saved), valueColour: getColor(context, r.saved < 0 ? "expenseAmount" : "incomeAmount")),
+      LivroNote("ps-rep-tap".tr()),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -286,56 +341,24 @@ class _ReportsPageState extends State<ReportsPage> {
       dragDownToDismiss: true,
       horizontalPaddingConstrained: true,
       listWidgets: [
-        Center(
-          child: SegmentedButton<bool>(
-            segments: [
-              ButtonSegment(value: false, label: Text("ps-month".tr())),
-              ButtonSegment(value: true, label: Text("ps-year".tr())),
-            ],
-            selected: {year},
-            onSelectionChanged: (s) => setState(() => year = s.first),
-          ),
-        ),
+        LivroTags(["ps-month".tr(), "ps-year".tr()], selected: {year ? 1 : 0}, onTap: (i) => setState(() => year = i == 1)),
         MonthPicker(month: month, year: year, onChanged: (m) => setState(() => month = m)),
-        if (r == null) Center(child: CircularProgressIndicator()),
+        if (r == null) psWaiting(),
         if (r != null) ...[
-          Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 6),
-            child: Row(children: [
-              for (final (k, v, c) in [
-                ("ps-in", r.income, Colors.green),
-                ("ps-out", r.spent, Colors.redAccent),
-                ("ps-rep-saved", r.saved, Theme.of(context).colorScheme.primary),
-              ])
-                Expanded(
-                  child: Column(children: [
-                    TextFont(text: k.tr(), fontSize: 14, textColor: getColor(context, "textLight")),
-                    TextFont(text: psMoney(context, v), fontSize: 18, fontWeight: FontWeight.bold, textColor: c),
-                  ]),
-                ),
-            ]),
-          ),
-          if (r.prevSpent > 0)
-            Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-              child: TextFont(
-                  text: "ps-report-vs".tr(namedArgs: {
-                    "pct": "${r.spent >= r.prevSpent ? "+" : ""}${((r.spent / r.prevSpent - 1) * 100).round()}%",
-                    "amount": psMoney(context, r.prevSpent),
-                  }),
-                  fontSize: 14,
-                  maxLines: 2),
-            ),
-          psHeader("ps-report-cats"),
-          bars(r.categories, r.categories.isEmpty ? 0 : r.categories.first.amount),
-          psHeader("ps-report-shops"),
-          bars(r.shops, r.shops.isEmpty ? 0 : r.shops.first.amount),
+          _say(r, from, prevFrom),
+          if (year) ..._year(d!, r) else LivroTwo(("ps-in".tr(), _money(r.income), getColor(context, "incomeAmount")), ("ps-out".tr(), _money(r.spent), getColor(context, "expenseAmount"))),
+          ..._lists(r),
         ],
         SizedBox(height: 40),
       ],
     );
   }
 }
+
+/// "6 vezes"
+String timesText(int n) => "ps-times${n == 1 ? "-1" : ""}".tr(namedArgs: {"n": "$n"});
+
+Widget psWaiting() => Padding(padding: const EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
 
 // ---------- Money flow ----------
 
@@ -360,127 +383,69 @@ class _MoneyFlowPageState extends State<MoneyFlowPage> {
     final lines = d?.spending.where((l) => l.date.year == month.year && l.date.month == month.month).toList() ?? [];
     final ins = perCategory(lines, income: true), outs = perCategory(lines);
     final inTotal = ins.fold(0.0, (a, t) => a + t.amount), outTotal = outs.fold(0.0, (a, t) => a + t.amount);
-    final right = [...outs.take(7), if (outs.length > 7) Total("ps-others".tr(), outs.skip(7).fold(0.0, (a, t) => a + t.amount), 0)];
-    if (inTotal > outTotal) right.add(Total("ps-rep-saved".tr(), inTotal - outTotal, 0));
-    final left = [...ins.take(5), if (ins.length > 5) Total("ps-others".tr(), ins.skip(5).fold(0.0, (a, t) => a + t.amount), 0)];
-    if (outTotal > inTotal) left.add(Total("ps-from-savings".tr(), outTotal - inTotal, 0));
+    // money that came in climbs, every category goes down from there; what is left is the last step
+    final incomes = [...ins.take(5), if (ins.length > 5) Total("ps-others".tr(), ins.skip(5).fold(0.0, (a, t) => a + t.amount), 0)];
+    if (outTotal > inTotal + 0.005) incomes.add(Total("ps-from-savings".tr(), outTotal - inTotal, 0));
+    final costs = [...outs.take(9), if (outs.length > 9) Total("ps-others".tr(), outs.skip(9).fold(0.0, (a, t) => a + t.amount), 0)];
+    final top = math.max(inTotal, outTotal), left = inTotal - outTotal, good = getColor(context, "incomeAmount"), bad = getColor(context, "expenseAmount");
+    var at = 0.0;
+    final steps = <Widget>[];
+    for (final t in incomes) {
+      steps.add(_FlowStep(name: t.name, value: "+" + psMoney(context, t.amount), from: at / top, part: t.amount / top, colour: good));
+      at += t.amount;
+    }
+    for (final t in costs) {
+      at -= t.amount;
+      steps.add(_FlowStep(name: t.name, value: "−" + psMoney(context, t.amount), from: math.max(0, at / top), part: t.amount / top, colour: bad));
+    }
     return PageFramework(
       title: "ps-f-moneyFlow".tr(),
       dragDownToDismiss: true,
       horizontalPaddingConstrained: true,
       listWidgets: [
         MonthPicker(month: month, onChanged: (m) => setState(() => month = m)),
-        if (d == null) Center(child: CircularProgressIndicator()),
-        if (d != null && (left.isEmpty || right.isEmpty))
-          Padding(padding: const EdgeInsets.all(20), child: TextFont(text: "ps-ins-none".tr(), maxLines: 3)),
-        if (d != null && left.isNotEmpty && right.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: SizedBox(
-              height: math.max(320.0, 48.0 * math.max(left.length, right.length)),
-              child: CustomPaint(
-                painter: _FlowPainter(left, right, Theme.of(context).colorScheme, (v) => psMoney(context, v),
-                    Theme.of(context).textTheme.bodyMedium!.color!),
-                size: Size.infinite,
-              ),
-            ),
+        if (d == null) psWaiting(),
+        if (d != null && steps.isEmpty) LivroNote("ps-ins-none".tr()),
+        if (steps.isNotEmpty) ...[
+          LivroSay(
+            "ps-flow-${inTotal == 0 ? "none" : left >= 0 ? "left" : "short"}".tr(namedArgs: {"in": psMoney(context, inTotal), "left": psMoney(context, left.abs()), "out": psMoney(context, outTotal)}),
+            colours: [null, left >= 0 ? good : bad],
           ),
+          ...steps,
+          if (left > 0.005) _FlowStep(name: "ps-flow-stays".tr(), value: psMoney(context, left), from: 0, part: left / top, colour: Theme.of(context).colorScheme.primary),
+        ],
         SizedBox(height: 40),
       ],
     );
   }
 }
 
-class _FlowPainter extends CustomPainter {
-  _FlowPainter(this.left, this.right, this.scheme, this.money, this.textColor);
-  final List<Total> left, right;
-  final ColorScheme scheme;
-  final String Function(double) money;
-  final Color textColor;
-  static const palette = [
-    Color(0xFF5B8DEF), Color(0xFFEF6F6C), Color(0xFF4CB782), Color(0xFFF2B134),
-    Color(0xFF9B6EF3), Color(0xFF2EC4B6), Color(0xFFE9724C), Color(0xFF8D99AE), Color(0xFF6A994E),
-  ];
-
+/// One step of the staircase: where it starts and how long it is, as parts of the whole width.
+class _FlowStep extends StatelessWidget {
+  const _FlowStep({required this.name, required this.value, required this.from, required this.part, required this.colour});
+  final String name, value;
+  final double from, part;
+  final Color colour;
   @override
-  void paint(Canvas canvas, Size size) {
-    if (left.isEmpty || right.isEmpty) return;
-    const gap = 6.0, barW = 14.0, minH = 30.0; // minH: room for a two-line label
-    final labelW = size.width * 0.28;
-    final xl = labelW, xr = size.width - labelW - barW;
-    // each side: every block gets minH, the rest of the height is shared by amount
-    List<Rect> blocks(List<Total> items, double x) {
-      final sum = items.fold(0.0, (a, t) => a + t.amount);
-      final free = size.height - gap * (items.length - 1) - minH * items.length;
-      double y = 0;
-      return [
-        for (final t in items)
-          () {
-            final h = minH + (free > 0 && sum > 0 ? free * t.amount / sum : 0);
-            final r = Rect.fromLTWH(x, y, barW, h);
-            y += h + gap;
-            return r;
-          }()
-      ];
-    }
-
-    final lb = blocks(left, xl), rb = blocks(right, xr);
-    // bands: left blocks flow into the right blocks in order; each end is as thick as its share of its block
-    double li = 0, ri = 0;
-    int a = 0, b = 0;
-    double leftLeft = left.isEmpty ? 0 : left[0].amount, rightLeft = right.isEmpty ? 0 : right[0].amount;
-    while (a < left.length && b < right.length) {
-      final take = math.min(leftLeft, rightLeft);
-      final hL = left[a].amount == 0 ? 0.0 : lb[a].height * take / left[a].amount;
-      final hR = right[b].amount == 0 ? 0.0 : rb[b].height * take / right[b].amount;
-      final y0 = lb[a].top + li, y1 = rb[b].top + ri;
-      final path = Path()
-        ..moveTo(xl + barW, y0)
-        ..cubicTo((xl + xr) / 2, y0, (xl + xr) / 2, y1, xr, y1)
-        ..lineTo(xr, y1 + hR)
-        ..cubicTo((xl + xr) / 2, y1 + hR, (xl + xr) / 2, y0 + hL, xl + barW, y0 + hL)
-        ..close();
-      canvas.drawPath(path, Paint()..color = palette[b % palette.length].withOpacity(0.35));
-      li += hL;
-      ri += hR;
-      leftLeft -= take;
-      rightLeft -= take;
-      if (leftLeft <= 0.0001) {
-        a++;
-        li = 0;
-        if (a < left.length) leftLeft = left[a].amount;
-      }
-      if (rightLeft <= 0.0001) {
-        b++;
-        ri = 0;
-        if (b < right.length) rightLeft = right[b].amount;
-      }
-    }
-    void label(String text, String amount, Rect r, bool isLeft) {
-      final tp = TextPainter(
-        text: TextSpan(children: [
-          TextSpan(text: "$text\n", style: TextStyle(fontSize: 12, color: textColor)),
-          TextSpan(text: amount, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textColor)),
+  Widget build(BuildContext context) => Container(
+        margin: livroSide,
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
+        child: Column(children: [
+          Row(children: [Expanded(child: TextFont(text: name, fontSize: 16, maxLines: 2)), TextFont(text: value, fontSize: 15, textColor: colour)]),
+          SizedBox(height: 6),
+          ColoredBox(
+            color: getColor(context, "lightDarkAccent"),
+            child: LayoutBuilder(
+              builder: (context, size) => SizedBox(
+                height: 18,
+                width: size.maxWidth,
+                child: Stack(children: [Positioned(left: size.maxWidth * from, top: 0, bottom: 0, width: math.max(2, size.maxWidth * part), child: ColoredBox(color: colour))]),
+              ),
+            ),
+          ),
         ]),
-        textDirection: ui.TextDirection.ltr,
-        maxLines: 2,
-        ellipsis: "…",
-      )..layout(maxWidth: labelW - 8);
-      tp.paint(canvas, Offset(isLeft ? r.left - tp.width - 6 : r.right + 6, r.center.dy - tp.height / 2));
-    }
-
-    for (int i = 0; i < left.length; i++) {
-      canvas.drawRRect(RRect.fromRectAndRadius(lb[i], Radius.circular(0)), Paint()..color = scheme.primary);
-      label(left[i].name, money(left[i].amount), lb[i], true);
-    }
-    for (int i = 0; i < right.length; i++) {
-      canvas.drawRRect(RRect.fromRectAndRadius(rb[i], Radius.circular(0)), Paint()..color = palette[i % palette.length]);
-      label(right[i].name, money(right[i].amount), rb[i], false);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+      );
 }
 
 // ---------- Per shop ----------
@@ -493,6 +458,7 @@ class PerShopPage extends StatefulWidget {
 
 class _PerShopPageState extends State<PerShopPage> {
   int months = 1;
+  String? search; // null: closed
   PsData? data;
   @override
   void initState() {
@@ -506,35 +472,26 @@ class _PerShopPageState extends State<PerShopPage> {
     final from = DateTime(now.year, now.month - months + 1);
     final shops = data == null ? <Total>[] : perShop(data!.spending.where((l) => !l.date.isBefore(from)));
     final max = shops.isEmpty ? 0.0 : shops.first.amount;
+    final shown = search == null ? shops : shops.where((t) => t.name.toLowerCase().contains(search!.trim().toLowerCase())).toList();
     return PageFramework(
       title: "ps-f-perShop".tr(),
       dragDownToDismiss: true,
       horizontalPaddingConstrained: true,
+      actions: [
+        IconButton(tooltip: "search".tr(), icon: Icon(search == null ? Icons.search_rounded : Icons.search_off_rounded), onPressed: () => setState(() => search = search == null ? "" : null)),
+      ],
       listWidgets: [
-        Center(
-          child: SegmentedButton<int>(
-            segments: [
-              ButtonSegment(value: 1, label: Text("ps-month".tr())),
-              ButtonSegment(value: 3, label: Text("ps-3-months".tr())),
-              ButtonSegment(value: 12, label: Text("ps-year".tr())),
-            ],
-            selected: {months},
-            onSelectionChanged: (s) => setState(() => months = s.first),
-          ),
-        ),
-        if (data == null) Center(child: CircularProgressIndicator()),
-        for (final t in shops.take(40))
-          Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 6),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(child: TextFont(text: t.name, fontSize: 15)),
-                TextFont(text: "${t.count}× · ", fontSize: 13, textColor: getColor(context, "textLight")),
-                TextFont(text: psMoney(context, t.amount), fontSize: 15, fontWeight: FontWeight.bold),
-              ]),
-              SizedBox(height: 3),
-              ClipRRect(borderRadius: BorderRadius.circular(0), child: LinearProgressIndicator(value: max == 0 ? 0 : t.amount / max, minHeight: 6)),
-            ]),
+        if (search != null)
+          TextInput(labelText: "search".tr(), icon: Icons.search_rounded, padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 0), autoFocus: true, onChanged: (v) => setState(() => search = v)),
+        LivroTags(["ps-month".tr(), "ps-3-months".tr(), "ps-year".tr()], selected: {const [1, 3, 12].indexOf(months)}, onTap: (i) => setState(() => months = const [1, 3, 12][i])),
+        if (data == null) psWaiting(),
+        if (data != null && shown.isEmpty) LivroNote("ps-ins-none".tr()),
+        for (final t in shown.take(40))
+          LivroBarRow(
+            title: t.name,
+            value: psMoney(context, t.amount),
+            part: max == 0 ? 0 : t.amount / max,
+            sub: t.count == 1 ? timesText(1) : "${timesText(t.count)}, ${"ps-shop-each".tr(namedArgs: {"amount": psMoney(context, t.amount / t.count)})}",
           ),
         SizedBox(height: 40),
       ],
@@ -582,100 +539,160 @@ class _BillCalendarPageState extends State<BillCalendarPage> {
   @override
   void initState() {
     super.initState();
-    psData().then((d) => mounted ? setState(() => data = d) : null);
+    _load();
   }
+
+  void _load() => psData().then((d) => mounted ? setState(() => data = d) : null);
 
   @override
   Widget build(BuildContext context) {
+    final l = context.locale.toString(), all = Provider.of<AllWallets>(context), now = DateTime.now();
     final bills = data == null ? <int, List<Transaction>>{} : billsByDay(data!.all, month);
-    final days = DateTime(month.year, month.month + 1, 0).day;
-    final firstWeekday = DateTime(month.year, month.month, 1).weekday;
-    final scheme = Theme.of(context).colorScheme;
-    final sel = selected == null ? <Transaction>[] : bills[selected] ?? [];
+    final line = appStateSettings["psBillLine"] == true;
+    final days = DateTime(month.year, month.month + 1, 0).day, firstWeekday = DateTime(month.year, month.month, 1).weekday;
+    final payday = math.min((appStateSettings["psPayday"] ?? 0) as int, days);
+    final scheme = Theme.of(context).colorScheme, ink = getColor(context, "black"), muted = getColor(context, "textLight");
+    final good = getColor(context, "incomeAmount"), bad = getColor(context, "expenseAmount");
+    double value(Transaction t) => t.amount * amountRatioToPrimaryCurrency(all, all.indexedByPk[t.walletFk]?.currency);
+    double sum(Iterable<Transaction> list) => list.fold(0.0, (double x, t) => x + value(t));
+    String signed(double v) => "${v > 0 ? "+" : "−"}${psMoney(context, v.abs())}";
+    final everything = bills.values.expand((x) => x);
+
+    /// The payment, its Multibanco reference and what can be done with it.
+    List<Widget> bill(Transaction t, DateTime day) {
+      final m = psOn("mbRefs") ? _mbRef.firstMatch(t.note) : null;
+      final next = t.dateCreated.justDay() == day; // only the one still to come can be paid; the others are repeats of it
+      return [
+        LivroRow(
+          title: t.name,
+          sub: m == null ? [dueOn(day), if (recurrenceText(t) != "") recurrenceText(t)].join(", ") : "ps-bills-ref".tr(namedArgs: {"entity": m.group(1)!, "ref": m.group(2)!.replaceAll(" ", "")}),
+          value: signed(value(t)),
+          valueColour: t.income ? good : bad,
+          onTap: () => pushRoute(context, AddTransactionPage(transaction: t, routesToPopAfterDelete: RoutesToPopAfterDelete.One)).then((_) => _load()),
+        ),
+        if (m != null || next)
+          LivroButtons([
+            if (next) LivroButton(getTransactionActionNameFromType(t), onTap: () async {
+              await openTransactionActionFromType(context, t);
+              _load();
+            }),
+            if (m != null) LivroButton("ps-copy-ref".tr(), filled: false, onTap: () => Clipboard.setData(ClipboardData(text: "${m.group(1)} ${m.group(2)!.replaceAll(" ", "")}"))),
+          ]),
+      ];
+    }
+
     return PageFramework(
       title: "ps-f-billCalendar".tr(),
       dragDownToDismiss: true,
       horizontalPaddingConstrained: true,
       listWidgets: [
+        LivroTags(["ps-bills-month".tr(), "ps-bills-line".tr()], selected: {line ? 1 : 0}, onTap: (i) async {
+          await updateSettings("psBillLine", i == 1, updateGlobalState: false);
+          setState(() {});
+        }),
         MonthPicker(month: month, onChanged: (m) => setState(() {
               month = m;
               selected = null;
             })),
-        Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: 700), child: Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
-          child: Column(children: [
-            Row(children: [
-              for (int i = 0; i < 7; i++)
-                Expanded(
-                    child: Center(
-                        child: Text(DateFormat.E(context.locale.toString()).format(DateTime(2024, 1, 1 + i)).substring(0, 1),
-                            style: TextStyle(fontSize: 12, color: getColor(context, "textLight"))))),
-            ]),
-            SizedBox(height: 4),
-            GridView.count(
-            crossAxisCount: 7,
-            shrinkWrap: true,
-            physics: NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 4,
-            crossAxisSpacing: 4,
-            childAspectRatio: 1.1,
-            children: [
-              for (int i = 1; i < firstWeekday; i++) SizedBox.shrink(),
-              for (int d = 1; d <= days; d++)
-                InkWell(
-                  borderRadius: BorderRadius.circular(0),
-                  onTap: () => setState(() => selected = d),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: selected == d ? scheme.primaryContainer : scheme.secondaryContainer.withOpacity(0.5),
-                      borderRadius: BorderRadius.circular(0),
-                    ),
-                    padding: const EdgeInsets.all(4),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text("$d", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                      Spacer(),
-                      Wrap(spacing: 2, runSpacing: 2, children: [
-                        for (final t in (bills[d] ?? []).take(4))
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(shape: BoxShape.circle, color: t.income ? Colors.green : Colors.redAccent),
-                          ),
-                      ]),
+        LivroTwo(("ps-bills-topay".tr(), psMoney(context, sum(everything.where((t) => !t.income)).abs()), bad), ("ps-bills-comes".tr(), psMoney(context, sum(everything.where((t) => t.income))), good)),
+        if (data != null && line) ...[
+          SizedBox(height: 12),
+          if (bills.isEmpty) LivroNote("ps-bills-none-month".tr()),
+          for (final d in bills.keys.toList()..sort())
+            for (final t in bills[d]!)
+              InkWell(
+                onTap: () => pushRoute(context, AddTransactionPage(transaction: t, routesToPopAfterDelete: RoutesToPopAfterDelete.One)).then((_) => _load()),
+                child: Padding(
+                  padding: livroSide,
+                  child: IntrinsicHeight(
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      SizedBox(width: 26, child: Padding(padding: const EdgeInsets.only(top: 11), child: TextFont(text: "$d", fontSize: 16, textAlign: TextAlign.end, textColor: d == payday ? scheme.primary : null))),
+                      SizedBox(
+                        width: 32,
+                        child: Stack(alignment: Alignment.topCenter, children: [
+                          Container(width: 3, color: ink),
+                          Positioned(top: 15, child: Container(width: 13, height: 13, color: t.income ? good : bad)),
+                        ]),
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 10, bottom: 14),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Row(children: [Expanded(child: TextFont(text: t.name, fontSize: 17, maxLines: 2)), TextFont(text: signed(value(t)), fontSize: 16, textColor: t.income ? good : bad)]),
+                            TextFont(text: [dueOn(DateTime(month.year, month.month, d)), if (recurrenceText(t) != "") recurrenceText(t)].join(", "), fontSize: 13, maxLines: 2, textColor: muted),
+                          ]),
+                        ),
+                      ),
                     ]),
                   ),
                 ),
-            ],
-          ),
-          ]),
-        ))),
-        if (selected != null) ...[
-          psHeader("ps-bills-day"),
-          if (sel.isEmpty) Padding(padding: const EdgeInsetsDirectional.symmetric(horizontal: 20), child: Text("ps-bills-none".tr())),
-          for (final t in sel)
-            Builder(builder: (context) {
-              final m = psOn("mbRefs") ? _mbRef.firstMatch(t.note) : null;
-              return ListTile(
-                leading: Icon(t.income ? Icons.south_west_rounded : Icons.north_east_rounded, color: t.income ? Colors.green : Colors.redAccent),
-                title: Text(t.name),
-                subtitle: m == null ? null : Text("Ent. ${m.group(1)} · Ref. ${m.group(2)!.replaceAll(" ", "")}"),
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (m != null)
-                    IconButton(
-                      tooltip: "ps-copy-ref".tr(),
-                      icon: Icon(Icons.copy_rounded),
-                      onPressed: () => Clipboard.setData(ClipboardData(text: "${m.group(1)} ${m.group(2)!.replaceAll(" ", "")}")),
-                    ),
-                  Text(psMoney(context, t.amount), style: TextStyle(fontWeight: FontWeight.bold)),
-                ]),
-              );
-            }),
-          if (psOn("mbRefs"))
-            Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 8),
-              child: TextFont(text: "ps-mb-hint".tr(), fontSize: 13, maxLines: 3, textColor: getColor(context, "textLight")),
-            ),
+              ),
         ],
+        if (data != null && !line) ...[
+          Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: 700),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                child: Column(children: [
+                  Row(children: [
+                    for (int i = 0; i < 7; i++)
+                      Expanded(child: TextFont(text: DateFormat.E(l).format(DateTime(2024, 1, 1 + i)).substring(0, 1).toUpperCase(), fontSize: 12, textAlign: TextAlign.center, textColor: muted)),
+                  ]),
+                  SizedBox(height: 6),
+                  GridView.count(
+                    crossAxisCount: 7,
+                    shrinkWrap: true,
+                    physics: NeverScrollableScrollPhysics(),
+                    padding: EdgeInsets.zero,
+                    mainAxisSpacing: 4,
+                    crossAxisSpacing: 4,
+                    childAspectRatio: 0.92,
+                    children: [
+                      for (int i = 1; i < firstWeekday; i++) SizedBox.shrink(),
+                      for (int d = 1; d <= days; d++)
+                        () {
+                          final day = bills[d] ?? [], total = sum(day), pay = d == payday;
+                          return Semantics(
+                            button: true,
+                            selected: selected == d,
+                            label: "$d${day.isEmpty ? "" : ", ${signed(total)}"}",
+                            excludeSemantics: true,
+                            child: Material(
+                              color: pay ? scheme.primary : getColor(context, "lightDarkAccent"),
+                              shape: Border.all(color: selected == d || month.year == now.year && month.month == now.month && d == now.day && selected == null ? ink : Colors.transparent, width: 2),
+                              child: InkWell(
+                                onTap: () => setState(() => selected = d),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    TextFont(text: "$d", fontSize: 13, textColor: pay ? scheme.onPrimary : ink),
+                                    Spacer(),
+                                    if (day.isNotEmpty)
+                                      FittedBox(child: TextFont(text: psPrivate ? psMask : (total > 0 ? "+" : "−") + NumberFormat.compact(locale: l).format(total.abs().round()), fontSize: 13, textColor: pay ? scheme.onPrimary : total > 0 ? good : bad)),
+                                  ]),
+                                ),
+                              ),
+                            ),
+                          );
+                        }(),
+                    ],
+                  ),
+                ]),
+              ),
+            ),
+          ),
+          if (payday > 0) LivroNote("ps-bills-payday".tr()),
+          if (selected != null) ...[
+            LivroHeading(
+              DateFormat.MMMMEEEEd(l).format(DateTime(month.year, month.month, selected!)).capitalizeFirst,
+              end: (bills[selected] ?? []).isEmpty ? null : TextFont(text: signed(sum(bills[selected]!)), fontSize: 14, textColor: muted),
+            ),
+            if ((bills[selected] ?? []).isEmpty) LivroNote("ps-bills-none".tr()),
+            for (final t in bills[selected] ?? <Transaction>[]) ...bill(t, DateTime(month.year, month.month, selected!)),
+          ],
+        ],
+        if (psOn("mbRefs") && (line || selected != null)) LivroNote("ps-mb-hint".tr()),
         SizedBox(height: 40),
       ],
     );
@@ -811,58 +828,14 @@ class _DebtPlannerPageState extends State<DebtPlannerPage> {
       dragDownToDismiss: true,
       horizontalPaddingConstrained: true,
       listWidgets: [
-        Padding(padding: const EdgeInsetsDirectional.all(18), child: TextFont(text: "ps-debt-intro".tr(), fontSize: 15, maxLines: 6)),
-        if (ds == null) Center(child: CircularProgressIndicator()),
-        if (ds != null && ds.isEmpty) Padding(padding: const EdgeInsets.all(20), child: TextFont(text: "ps-debt-none".tr(), maxLines: 3)),
-        for (final (i, (o, r)) in debtList.indexed)
-          ListTile(
-            leading: Icon(Icons.circle, color: _color(o, i), size: 18),
-            title: Text(o.name),
-            subtitle: Text("ps-debt-terms".tr(namedArgs: {
-                  "rate": removeTrailingZeroes(((terms[o.objectivePk]?["rate"] ?? 0) as num).toString()),
-                  "pay": psMoney(context, _pay(terms[o.objectivePk], r)),
-                }) +
-                (DateTime.tryParse((terms[o.objectivePk]?["by"] ?? "").toString()) == null
-                    ? ""
-                    : " · " +
-                        "ps-debt-until".tr(namedArgs: {
-                          "date": DateFormat.yMMMM(context.locale.toString())
-                              .format(DateTime.parse(terms[o.objectivePk]!["by"]))
-                        }))),
-            trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(psMoney(context, r), style: TextStyle(fontWeight: FontWeight.bold)),
-              Text(
-                  paidOffMonth(i) == null
-                      ? "ps-debt-never".tr()
-                      : DateFormat.yMMM(context.locale.toString())
-                          .format(DateTime(DateTime.now().year, DateTime.now().month + paidOffMonth(i)!)),
-                  style: TextStyle(fontSize: 12)),
-            ]),
-            onTap: () => _edit(o, r),
+        if (ds == null) psWaiting(),
+        if (ds != null && ds.isEmpty) LivroNote("ps-debt-none".tr()),
+        if (list.isNotEmpty)
+          LivroBig(
+            plan?.months == null ? "–" : DateFormat.yMMM(context.locale.toString()).format(DateTime(DateTime.now().year, DateTime.now().month + plan!.months!)).replaceAll(".", ""),
+            sub: plan?.months == null ? "ps-debt-never".tr() : "ps-debt-free".tr(namedArgs: {"interest": psMoney(context, plan!.interest)}),
           ),
         if (list.isNotEmpty) ...[
-          ListTile(
-            leading: Icon(Icons.add_card_rounded),
-            title: Text("ps-debt-extra".tr()),
-            trailing: Text(psMoney(context, extra), style: TextStyle(fontWeight: FontWeight.bold)),
-            onTap: () async {
-              final a = await askAmount(context, "ps-debt-extra".tr(), initial: extra);
-              if (a == null) return;
-              await updateSettings("psDebtExtra", a, updateGlobalState: false);
-              setState(() => extra = a);
-            },
-          ),
-          psHeader("ps-debt-result"),
-          for (final (k, p, a) in [("ps-debt-snowball", snow, false), ("ps-debt-avalanche", aval, true)])
-            ListTile(
-              leading: Icon(avalanche == a ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded),
-              title: Text(k.tr()),
-              subtitle: Text("ps-debt-plan".tr(namedArgs: {"date": when(p), "interest": psMoney(context, p?.interest ?? 0)})),
-              onTap: () async {
-                await updateSettings("psDebtAvalanche", a, updateGlobalState: false);
-                setState(() {});
-              },
-            ),
           SizedBox(
             height: 200,
             child: Padding(
@@ -905,6 +878,61 @@ class _DebtPlannerPageState extends State<DebtPlannerPage> {
               )),
             ),
           ),
+          LivroSlider(
+            label: "ps-debt-extra".tr(),
+            text: psMoney(context, extra),
+            value: extra,
+            max: math.max(math.max(100, (extra / 50).ceil() * 50.0), (list.fold(0.0, (double x, d) => x + d.minPay) / 50).ceil() * 50.0),
+            step: 5,
+            onChanged: (v) => setState(() => extra = v),
+            onEnd: (v) => updateSettings("psDebtExtra", v, updateGlobalState: false),
+            onTap: () async {
+              final a = await askAmount(context, "ps-debt-extra".tr(), initial: extra);
+              if (a == null) return;
+              await updateSettings("psDebtExtra", a, updateGlobalState: false);
+              setState(() => extra = a);
+            },
+          ),
+          () {
+            final without = payoff(list, 0, avalanche: avalanche);
+            if (extra <= 0 || plan?.months == null) return LivroNote("ps-debt-extra-hint".tr());
+            if (without.months == null) return LivroNote("ps-debt-extra-only".tr());
+            final months = without.months! - plan!.months!;
+            return LivroNote("ps-debt-extra-gain${months == 1 ? "-1" : ""}".tr(namedArgs: {"n": "$months", "amount": psMoney(context, math.max(0, without.interest - plan.interest))}));
+          }(),
+          psHeader("ps-debt-yours"),
+        ],
+        for (final (i, (o, r)) in debtList.indexed)
+          LivroListTile(
+            leading: Container(width: 14, height: 14, color: _color(o, i)),
+            title: Text(o.name),
+            subtitle: Text([
+              "ps-debt-terms".tr(namedArgs: {
+                "rate": removeTrailingZeroes(((terms[o.objectivePk]?["rate"] ?? 0) as num).toString()),
+                "pay": psMoney(context, _pay(terms[o.objectivePk], r)),
+              }),
+              paidOffMonth(i) == null
+                  ? "ps-debt-never".tr()
+                  : "ps-debt-ends".tr(namedArgs: {"date": DateFormat.yMMM(context.locale.toString()).format(DateTime(DateTime.now().year, DateTime.now().month + paidOffMonth(i)!)).replaceAll(".", "")}),
+            ].join(", ")),
+            trailing: Text(psMoney(context, r)),
+            onTap: () => _edit(o, r),
+          ),
+        if (list.isNotEmpty) ...[
+          if (list.length > 1) ...[
+            psHeader("ps-debt-order"),
+            for (final (k, p, a) in [("ps-debt-snowball", snow, false), ("ps-debt-avalanche", aval, true)])
+              LivroListTile(
+                leading: LivroTick(avalanche == a),
+                title: Text(k.tr()),
+                subtitle: Text("ps-debt-plan".tr(namedArgs: {"date": when(p), "interest": psMoney(context, p?.interest ?? 0)})),
+                onTap: () async {
+                  await updateSettings("psDebtAvalanche", a, updateGlobalState: false);
+                  setState(() {});
+                },
+              ),
+          ],
+          LivroNote("ps-debt-intro".tr()),
         ],
         SizedBox(height: 40),
       ],
@@ -924,7 +952,6 @@ List<Widget> psBudgetsRows(BuildContext context) => [
           afterWidget: Icon(Icons.chevron_right_rounded),
           onTap: () => pushRoute(context, DebtPlannerPage()),
         ),
-      if (psOn("leftToSpend") || psOn("budgetCap"))
         StatefulBuilder(
           builder: (context, setState) => SettingsContainer(
             icon: Icons.event_available_rounded,
@@ -952,7 +979,7 @@ List<Widget> psBudgetsRows(BuildContext context) => [
                 ),
               );
               if (picked == null) return;
-              await updateSettings("psPayday", picked, updateGlobalState: false);
+              await updateSettings("psPayday", picked, updateGlobalState: true);
               refreshMoneyFree();
               setState(() {});
             },

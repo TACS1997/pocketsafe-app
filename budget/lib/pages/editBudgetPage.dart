@@ -117,19 +117,6 @@ class _EditBudgetPageState extends State<EditBudgetPage> {
             keepOutFirst: true,
             items: [
               DropdownItemMenu(
-                id: "add-budget",
-                label: "add-budget".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.add_outlined
-                    : Icons.add_rounded,
-                action: () => pushRoute(
-                  context,
-                  AddBudgetPage(
-                    routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-                  ),
-                ),
-              ),
-              DropdownItemMenu(
                 id: "settings",
                 label: "settings".tr(),
                 icon: appStateSettings["outlinedIcons"]
@@ -220,6 +207,9 @@ class _EditBudgetPageState extends State<EditBudgetPage> {
                       key: ValueKey(index),
                       children: [
                         EditRowEntry(
+                          quiet: true,
+                          extraTooltip: "archive".tr(),
+                          padding: const EdgeInsetsDirectional.symmetric(vertical: 10, horizontal: 10),
                           key: ValueKey(budget.budgetPk),
                           extraIcon: budget.archived
                               ? appStateSettings["outlinedIcons"]
@@ -259,8 +249,7 @@ class _EditBudgetPageState extends State<EditBudgetPage> {
                             children: [
                               TextFont(
                                 text: budget.name,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 21,
+                                fontSize: 18,
                               ),
                               Container(height: 2),
                               Row(
@@ -273,13 +262,11 @@ class _EditBudgetPageState extends State<EditBudgetPage> {
                                             Provider.of<AllWallets>(context)
                                                 .indexedByPk[budget.walletFk]
                                                 ?.currency),
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 18,
+                                    fontSize: 15,
                                   ),
                                   TextFont(
                                     text: " / ",
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
+                                    fontSize: 14,
                                   ),
                                   // budget.reoccurrence!.index != 0
                                   //     ? TextFont(
@@ -300,8 +287,7 @@ class _EditBudgetPageState extends State<EditBudgetPage> {
                                             .toLowerCase()
                                             .tr()
                                             .toLowerCase(),
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
+                                    fontSize: 14,
                                   ),
                                 ],
                               ),
@@ -309,7 +295,8 @@ class _EditBudgetPageState extends State<EditBudgetPage> {
                                 text: getWordedDateShort(budgetRange.start) +
                                     " – " +
                                     getWordedDateShort(budgetRange.end),
-                                fontSize: 15,
+                                fontSize: 13,
+                                textColor: getColor(context, "textLight"),
                               ),
                               Container(height: 2),
                               budget.sharedKey == null &&
@@ -322,7 +309,8 @@ class _EditBudgetPageState extends State<EditBudgetPage> {
                                                   .toString() +
                                               " " +
                                               "category-budget".tr(),
-                                      fontSize: 14,
+                                      fontSize: 13,
+                                      textColor: getColor(context, "textLight"),
                                     )
                                   : FutureBuilder<int?>(
                                       future: database

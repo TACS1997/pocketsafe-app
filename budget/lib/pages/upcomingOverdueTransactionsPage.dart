@@ -3,6 +3,7 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/subscriptionsPage.dart';
+import 'package:budget/pocketsafe/scheduledPages.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/initializeNotifications.dart';
 import 'package:budget/struct/settings.dart';
@@ -48,8 +49,6 @@ class UpcomingOverdueTransactionsState
   late bool? overdueTransactions = widget.overdueTransactions;
   String? searchValue;
   FocusNode _searchFocusNode = FocusNode();
-  SelectedSubscriptionsType selectedType = SelectedSubscriptionsType
-      .values[appStateSettings["selectedSubscriptionType"]];
   GlobalKey<PageFrameworkState> pageState = GlobalKey();
 
   void scrollToTop() {
@@ -92,6 +91,14 @@ class UpcomingOverdueTransactionsState
         title: "scheduled".tr(),
         dragDownToDismiss: true,
         actions: [
+          IconButton(
+            tooltip: "search-transactions-placeholder".tr(),
+            icon: Icon(searchValue == null ? Icons.search_rounded : Icons.search_off_rounded),
+            onPressed: () {
+              setState(() => searchValue = searchValue == null ? "" : null);
+              if (searchValue != null) WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocusNode.requestFocus());
+            },
+          ),
           CustomPopupMenuButton(
             showButtons: enableDoubleColumn(context),
             keepOutFirst: true,
@@ -115,195 +122,24 @@ class UpcomingOverdueTransactionsState
           ),
         ],
         slivers: [
-          SliverToBoxAdapter(
-              child: AnimatedSizeSwitcher(
-            child: overdueTransactions == null
-                ? TotalUpcomingHeaderPeriodSwitcher(
-                    transactionListStream:
-                        database.watchAllOverdueUpcomingTransactions(
-                            overdueTransactions,
-                            searchString: searchValue),
-                    selectedType: selectedType,
-                    setSelectedType: (chosenType) {
-                      setState(() {
-                        selectedType = chosenType;
-                      });
-                    },
-                    selectedSubtitleTranslation: (selectedType) {
-                      return selectedType == SelectedSubscriptionsType.yearly
-                          ? "yearly-upcoming".tr()
-                          : selectedType == SelectedSubscriptionsType.monthly
-                              ? "monthly-upcoming".tr()
-                              : "total-upcoming".tr();
-                    },
-                  )
-                : CenteredAmountAndNumTransactions(
-                    totalWithCountStream:
-                        database.watchTotalWithCountOfUpcomingOverdue(
-                      allWallets: Provider.of<AllWallets>(context),
-                      isOverdueTransactions: overdueTransactions,
-                      searchString: searchValue,
-                    ),
-                    textColor: overdueTransactions == null
-                        ? getColor(context, "black")
-                        : overdueTransactions == true
-                            ? getColor(context, "unPaidOverdue")
-                            : getColor(context, "unPaidUpcoming"),
-                  ),
-          )),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsetsDirectional.symmetric(
-                  horizontal: getHorizontalPaddingConstrained(context)),
-              child: Row(
-                children: [
-                  SizedBox(width: 13),
-                  Flexible(
-                    child: AnimatedSize(
-                      clipBehavior: Clip.none,
-                      duration: Duration(milliseconds: 500),
-                      child: SlidingSelectorIncomeExpense(
-                        useHorizontalPaddingConstrained: false,
-                        initialIndex: overdueTransactions == null
-                            ? 0
-                            : overdueTransactions == false
-                                ? 1
-                                : 2,
-                        onSelected: (int index) {
-                          if (index == 1)
-                            overdueTransactions = null;
-                          else if (index == 2)
-                            overdueTransactions = false;
-                          else if (index == 3) overdueTransactions = true;
-                          setState(() {});
-                        },
-                        options: ["all", "upcoming", "overdue"],
-                        customPadding: EdgeInsetsDirectional.zero,
-                      ),
-                    ),
-                  ),
-                  AnimatedSizeSwitcher(
-                    child: searchValue == null
-                        ? Padding(
-                            padding:
-                                const EdgeInsetsDirectional.only(start: 7.0),
-                            child: ButtonIcon(
-                              key: ValueKey(1),
-                              onTap: () {
-                                setState(() {
-                                  searchValue = "";
-                                });
-                                _searchFocusNode.requestFocus();
-                              },
-                              icon: appStateSettings["outlinedIcons"]
-                                  ? Icons.search_outlined
-                                  : Icons.search_rounded,
-                            ),
-                          )
-                        : Container(
-                            key: ValueKey(2),
-                          ),
-                  ),
-                  SizedBox(width: 13),
-                ],
+          if (searchValue != null)
+            SliverToBoxAdapter(
+              child: TextInput(
+                labelText: "search-transactions-placeholder".tr(),
+                icon: Icons.search_rounded,
+                focusNode: _searchFocusNode,
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 0),
+                onChanged: (value) => setState(() => searchValue = value),
+                autoFocus: false,
               ),
             ),
-          ),
           SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsetsDirectional.symmetric(
-                  horizontal: getHorizontalPaddingConstrained(context)),
-              child: AnimatedExpanded(
-                expand: searchValue != null,
-                child: Padding(
-                  padding:
-                      const EdgeInsetsDirectional.only(bottom: 4.0, top: 8),
-                  child: TextInput(
-                    labelText: "search-transactions-placeholder".tr(),
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.search_outlined
-                        : Icons.search_rounded,
-                    focusNode: _searchFocusNode,
-                    onSubmitted: (value) {
-                      setState(() {
-                        searchValue = value == "" ? null : value;
-                      });
-                    },
-                    onChanged: (value) {
-                      setState(() {
-                        searchValue = value == "" ? null : value;
-                      });
-                    },
-                    autoFocus: false,
-                  ),
-                ),
-              ),
+            child: ScheduledBody(
+              overdue: overdueTransactions,
+              onOverdue: (value) => setState(() => overdueTransactions = value),
+              search: searchValue == "" ? null : searchValue,
+              listID: pageId,
             ),
-          ),
-          SliverToBoxAdapter(
-            child: SizedBox(height: 15),
-          ),
-          StreamBuilder<List<Transaction>>(
-            stream: database.watchAllOverdueUpcomingTransactions(
-                overdueTransactions,
-                searchString: searchValue),
-            builder: (context, snapshot) {
-              if (snapshot.hasData) {
-                if (snapshot.data!.length <= 0) {
-                  return SliverToBoxAdapter(
-                    child: Center(
-                      child: NoResults(message: "no-transactions-found".tr()),
-                    ),
-                  );
-                }
-                return SliverImplicitlyAnimatedList<Transaction>(
-                  spawnIsolate: false,
-                  items: snapshot.data!,
-                  areItemsTheSame: (a, b) => a.transactionPk == b.transactionPk,
-                  insertDuration: Duration(milliseconds: 500),
-                  removeDuration: Duration(milliseconds: 500),
-                  updateDuration: Duration(milliseconds: 500),
-                  itemBuilder: (BuildContext context,
-                      Animation<double> animation,
-                      Transaction item,
-                      int index) {
-                    return SizeFadeTransition(
-                      sizeFraction: 0.7,
-                      curve: Curves.easeInOut,
-                      animation: animation,
-                      child: Column(
-                        key: ValueKey(item.transactionPk),
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          HorizontalBreak(
-                              padding: EdgeInsetsDirectional.only(
-                                  top: 4, bottom: 6)),
-                          TransactionEntry(
-                            aboveWidget: UpcomingTransactionDateHeader(
-                              selectedType: selectedType,
-                              transaction: item,
-                            ),
-                            openPage: AddTransactionPage(
-                              transaction: item,
-                              routesToPopAfterDelete:
-                                  RoutesToPopAfterDelete.One,
-                            ),
-                            transaction: item,
-                            listID: pageId,
-                          ),
-                          if (index == (snapshot.data?.length ?? 0) - 1)
-                            HorizontalBreak(
-                                padding: EdgeInsetsDirectional.only(
-                                    top: 4, bottom: 6)),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              } else {
-                return SliverToBoxAdapter();
-              }
-            },
           ),
           SliverToBoxAdapter(
             child: SizedBox(height: 75),
@@ -358,97 +194,6 @@ class DoubleTotalWithCountStreamBuilder extends StatelessWidget {
     return StreamBuilder<TotalWithCount?>(
       stream: totalWithCountStream,
       builder: builder,
-    );
-  }
-}
-
-class CenteredAmountAndNumTransactions extends StatelessWidget {
-  const CenteredAmountAndNumTransactions({
-    required this.totalWithCountStream,
-    this.totalWithCountStream2,
-    required this.textColor,
-    this.getTextColor,
-    this.getInitialText,
-    this.showIncomeArrow = true,
-    super.key,
-  });
-
-  final Stream<TotalWithCount?> totalWithCountStream;
-  final Stream<TotalWithCount?>? totalWithCountStream2;
-  final Color textColor;
-  final String? Function(double totalAmount)? getInitialText;
-  final Color? Function(double totalAmount)? getTextColor;
-  final bool showIncomeArrow;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        SizedBox(height: 10),
-        DoubleTotalWithCountStreamBuilder(
-          totalWithCountStream: totalWithCountStream,
-          totalWithCountStream2: totalWithCountStream2,
-          builder: (context, snapshot) {
-            double totalSpent = snapshot.data?.total ?? 0;
-            int totalCount = snapshot.data?.count ?? 0;
-            return Column(
-              children: [
-                AnimatedSizeSwitcher(
-                  child: getInitialText != null &&
-                          getInitialText!(totalSpent) != null
-                      ? TextFont(
-                          key: ValueKey(getInitialText!(totalSpent) ?? ""),
-                          text: getInitialText!(totalSpent) ?? "",
-                          fontSize: 16,
-                          textColor: getColor(context, "textLight"),
-                        )
-                      : Container(
-                          key: ValueKey(2),
-                        ),
-                ),
-                Tappable(
-                  color: Colors.transparent,
-                  borderRadius: 15,
-                  onLongPress: () {
-                    copyToClipboard(
-                      convertToMoney(
-                        Provider.of<AllWallets>(context, listen: false),
-                        totalSpent.abs(),
-                        finalNumber: totalSpent,
-                      ),
-                    );
-                  },
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.all(10),
-                    child: AmountWithColorAndArrow(
-                      showIncomeArrow: showIncomeArrow,
-                      totalSpent: totalSpent,
-                      absoluteValueWhenNoArrow: true,
-                      fontSize: 30,
-                      iconSize: 30,
-                      iconWidth: 20,
-                      getTextColor: getTextColor,
-                      textColor: textColor,
-                    ),
-                  ),
-                ),
-                TextFont(
-                  text: totalCount.toString() +
-                      " " +
-                      (totalCount == 1
-                          ? "transaction".tr().toLowerCase()
-                          : "transactions".tr().toLowerCase()),
-                  fontSize: 16,
-                  textColor: getColor(context, "textLight"),
-                ),
-              ],
-            );
-          },
-        ),
-        SizedBox(height: 20),
-      ],
     );
   }
 }

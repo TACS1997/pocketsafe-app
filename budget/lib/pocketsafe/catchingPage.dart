@@ -1,15 +1,17 @@
 // PocketSafe: Settings → Purchase catching (replaces Cashew's template-based notification scanning).
+import 'package:budget/colors.dart' show getColor;
 import 'package:budget/functions.dart' show psMask, psPrivate, pushRoute;
 import 'package:budget/pocketsafe/bankGuide.dart';
 import 'package:budget/pocketsafe/catching.dart';
 import 'package:budget/pocketsafe/feedback.dart';
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/pocketsafe/native.dart';
 import 'package:budget/pocketsafe/statementCsv.dart' show bankLineName;
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/openSnackbar.dart';
-import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:budget/widgets/util/onAppResume.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -64,157 +66,143 @@ class _PurchaseCatchingPageState extends State<PurchaseCatchingPage> {
     await load();
   }
 
+  Future turn(CatchApp a) async {
+    await setCatchApp(a.pkg, !a.on);
+    await load();
+    if (!a.on && !a.mail && mounted) pushRoute(context, BankGuidePage(app: a));
+  }
+
   @override
   Widget build(BuildContext context) {
     final waiting = caught.where((c) => c.state == "new").toList();
     final unknown = caught.where((c) => c.state == "unknown").toList();
-    final outlined = appStateSettings["outlinedIcons"] == true;
+    final locale = context.locale.toString(), accent = Theme.of(context).colorScheme.primary;
+    final now = DateTime.now();
+    final month = caught.where((c) => c.state != "unknown" && c.time.year == now.year && c.time.month == now.month).length;
+    final on = [for (final a in apps) if (a.on && !a.mail) a.label];
+    final xiaomi = health["xiaomi"] == true;
+    // (works, what, more about it, how to fix it). Autostart as Xiaomi reports it or, where it can't be read, once its page was opened.
+    final needs = <(bool, String, String, VoidCallback?)>[
+      (
+        enabled,
+        "ps-catch-read",
+        !enabled
+            ? "ps-catch-missing".tr()
+            : (health["heard"] ?? 0) == 0
+                ? "ps-catch-heard-never".tr()
+                // When Android last gave PocketSafe any notification: a stale time means the reader was stopped.
+                : "ps-catch-heard".tr(namedArgs: {"when": intl.DateFormat.MMMd(locale).add_Hm().format(DateTime.fromMillisecondsSinceEpoch(health["heard"]))}),
+        () => pocketSafeChannel.invokeMethod("openCatchSettings"),
+      ),
+      (health["notifs"] != false, "ps-catch-ask", (health["notifs"] != false ? "ps-catch-allowed" : "ps-catch-notifs-off-desc").tr(), () => pocketSafeChannel.invokeMethod("openNotifSettings")),
+      if (xiaomi) ...[
+        ((health["autostart"] ?? health["autostartOpened"] == true) == true, "ps-catch-auto", "ps-catch-autostart-desc".tr(), () => pocketSafeChannel.invokeMethod("openAutostart")),
+        (health["battery"] == true, "ps-catch-power", "ps-catch-battery-desc".tr(), () => pocketSafeChannel.invokeMethod("openAppInfo")),
+      ],
+      (on.isNotEmpty, "ps-catch-app", on.isEmpty ? "ps-catch-no-app".tr() : on.join(", "), null),
+    ];
+    final fine = needs.where((n) => n.$1).length;
     return OnAppResume(
       onAppResume: load,
       child: PageFramework(
         title: "ps-catch-title".tr(),
         dragDownToDismiss: true,
         listWidgets: [
-          Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 8),
-            child: TextFont(text: "ps-catch-explain".tr(), fontSize: 15, maxLines: 10),
-          ),
-          if (enabled) ...[
-            SettingsContainer(
-              title: "ps-catch-on".tr(),
-              // When Android last gave PocketSafe any notification: a stale time means the reader was stopped.
-              description: (health["heard"] ?? 0) == 0
-                  ? "ps-catch-heard-never".tr()
-                  : "ps-catch-heard".tr(namedArgs: {
-                      "when": intl.DateFormat.MMMd(context.locale.toString()).add_Hm().format(DateTime.fromMillisecondsSinceEpoch(health["heard"]))
-                    }),
-              icon: outlined ? Icons.notifications_active_outlined : Icons.notifications_active_rounded,
-            ),
-            if (health["notifs"] == false)
-              SettingsContainer(
-                title: "ps-catch-notifs-off".tr(),
-                description: "ps-catch-notifs-off-desc".tr(),
-                icon: Icons.notifications_off_rounded,
-                onTap: () => pocketSafeChannel.invokeMethod("openNotifSettings"),
-              ),
-            // Each Xiaomi row goes once done: battery as Android reports it; Autostart as Xiaomi reports it,
-            // or, where it can't be read, once its page was opened.
-            if (health["xiaomi"] == true && !(health["autostart"] ?? health["autostartOpened"] == true))
-              SettingsContainer(
-                title: "ps-catch-autostart".tr(),
-                description: "ps-catch-autostart-desc".tr(),
-                icon: Icons.play_circle_rounded,
-                onTap: () => pocketSafeChannel.invokeMethod("openAutostart"),
-              ),
-            if (health["xiaomi"] == true && health["battery"] != true)
-              SettingsContainer(
-                title: "ps-catch-battery".tr(),
-                description: "ps-catch-battery-desc".tr(),
-                icon: Icons.battery_charging_full_rounded,
-                onTap: () => pocketSafeChannel.invokeMethod("openAppInfo"),
-              ),
-          ]
-          else ...[
-            SettingsContainer(
-              title: "ps-catch-enable".tr(),
-              description: "ps-catch-restricted".tr(),
-              icon: outlined ? Icons.notification_add_outlined : Icons.notification_add_rounded,
-              onTap: () => pocketSafeChannel.invokeMethod("openCatchSettings"),
-            ),
-            SettingsContainer(
-              title: "ps-app-info".tr(),
-              icon: outlined ? Icons.info_outlined : Icons.info_rounded,
-              onTap: () => pocketSafeChannel.invokeMethod("openAppInfo"),
-            ),
-          ],
-          if (waiting.isNotEmpty) SettingsHeader(title: "ps-caught-waiting".tr()),
-          for (final c in waiting)
+          LivroSay(fine < needs.length ? "ps-catch-say-bad".tr() : ("ps-catch-say" + (month > 1 ? "" : "-$month")).tr(namedArgs: {"n": "$month"}),
+              colours: [fine < needs.length ? getColor(context, "expenseAmount") : null]),
+          if (waiting.isNotEmpty) LivroHeading("ps-caught-waiting".tr(), top: 8, end: TextFont(text: "${waiting.length}", fontSize: 16)),
+          for (final c in waiting) ...[
             Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 4),
-              child: Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    TextFont(text: bankLineName(c.merchant, pt: context.locale.languageCode == "pt"), fontSize: 16, fontWeight: FontWeight.bold),
-                    TextFont(
-                      text: c.isDebit
-                          ? [
-                              "ps-debit".tr(),
-                              if (c.cents != 0) caughtMoney(context, c.cents),
-                              if (c.due != null) intl.DateFormat.MMMd(context.locale.toString()).format(c.due!),
-                            ].join(" · ")
-                          : caughtMoney(context, c.cents) + " · " + intl.DateFormat.MMMd(context.locale.toString()).add_Hm().format(c.time),
-                      fontSize: 13,
-                    ),
-                  ]),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: TextFont(text: bankLineName(c.merchant, pt: context.locale.languageCode == "pt"), fontSize: 17, maxLines: 2)),
+                  if (c.cents != 0) ...[SizedBox(width: 10), TextFont(text: caughtMoney(context, c.cents), fontSize: 16)],
+                ]),
+                TextFont(
+                  text: c.isDebit
+                      ? ["ps-debit".tr(), if (c.due != null) intl.DateFormat.MMMd(locale).format(c.due!)].join(", ")
+                      : intl.DateFormat.MMMd(locale).add_Hm().format(c.time),
+                  fontSize: 13,
+                  textColor: getColor(context, "textLight"),
                 ),
-                TextButton(onPressed: () => act(c, "ignored"), child: Text("ps-ignore".tr())),
-                FilledButton.tonal(onPressed: () async { await syncEdit(c); await load(); }, child: Text("add".tr())),
               ]),
             ),
-          SettingsHeader(title: "ps-catch-apps".tr()),
-          if (apps.isEmpty)
-            Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 8),
-              child: TextFont(text: "ps-catch-apps-none".tr(), fontSize: 14, maxLines: 6),
+            LivroButtons(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), [
+              LivroButton("add".tr(), onTap: () async { await syncEdit(c); await load(); }),
+              LivroButton("ps-ignore".tr(), filled: false, onTap: () => act(c, "ignored")),
+            ]),
+            Padding(padding: livroSide, child: LivroRule()),
+          ],
+          LivroHeading("ps-catch-need".tr(),
+              top: waiting.isEmpty ? 8 : 22, end: TextFont(text: "ps-catch-of".tr(namedArgs: {"n": "$fine", "total": "${needs.length}"}), fontSize: 14, textColor: getColor(context, "textLight"))),
+          for (final (ok, what, more, fix) in needs)
+            InkWell(
+              onTap: ok ? null : fix,
+              child: Container(
+                margin: livroSide,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
+                child: Row(children: [
+                  LivroTick(ok, colour: getColor(context, "incomeAmount"), offColour: getColor(context, "expenseAmount")),
+                  SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      TextFont(text: what.tr(), fontSize: 16, maxLines: 3),
+                      TextFont(text: ok && (what == "ps-catch-auto" || what == "ps-catch-power") ? "on".tr().toLowerCase() : more, fontSize: 13, maxLines: 6, textColor: getColor(context, "textLight")),
+                    ]),
+                  ),
+                  if (!ok && fix != null) ...[
+                    SizedBox(width: 10),
+                    TextFont(text: "ps-catch-fix".tr(), fontSize: 15, fontWeight: FontWeight.bold, textColor: accent),
+                  ],
+                ]),
+              ),
             ),
+          if (!enabled) ...[
+            LivroNote("ps-catch-restricted".tr()),
+            LivroRow(title: "ps-app-info".tr(), titleColour: accent, onTap: () => pocketSafeChannel.invokeMethod("openAppInfo")),
+          ],
+          LivroHeading("ps-catch-apps".tr(),
+              end: TextFont(text: "ps-catch-of".tr(namedArgs: {"n": "${apps.where((a) => a.on).length}", "total": "${apps.length}"}), fontSize: 14, textColor: getColor(context, "textLight"))),
+          if (apps.isEmpty) LivroNote("ps-catch-apps-none".tr()),
           for (final a in apps)
             if (showHidden || !hidden.contains(a.pkg))
-              Row(children: [
-                Expanded(
-                  child: SettingsContainerSwitch(
-                    key: ValueKey(a.pkg),
-                    title: a.label,
-                    description: hidden.contains(a.pkg) ? "ps-catch-hidden".tr() : a.mail ? "ps-catch-mail".tr() : (a.known ? null : "ps-catch-seen".tr()),
-                    initialValue: a.on,
-                    icon: outlined ? Icons.apps_outlined : Icons.apps_rounded,
-                    onSwitched: (v) async {
-                      await setCatchApp(a.pkg, v);
-                      if (v && !a.mail && mounted) pushRoute(this.context, BankGuidePage(app: a));
-                    },
-                  ),
-                ),
-                if (!a.mail)
+              LivroRow(
+                key: ValueKey(a.pkg),
+                title: a.label,
+                sub: hidden.contains(a.pkg) ? "ps-catch-hidden".tr() : a.mail ? "ps-catch-mail".tr() : (a.known ? null : "ps-catch-seen".tr()),
+                onTap: () => turn(a),
+                end: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (!a.mail)
+                    IconButton(
+                      icon: Icon(Icons.help_outline_rounded, size: 20),
+                      tooltip: "ps-guide-how".tr(),
+                      onPressed: () => pushRoute(context, BankGuidePage(app: a)),
+                    ),
                   IconButton(
-                    icon: Icon(outlined ? Icons.help_outline : Icons.help_outline_rounded),
-                    tooltip: "ps-guide-how".tr(),
-                    onPressed: () => pushRoute(context, BankGuidePage(app: a)),
+                    icon: Icon(hidden.contains(a.pkg) ? Icons.visibility_rounded : Icons.visibility_off_rounded, size: 20),
+                    tooltip: (hidden.contains(a.pkg) ? "ps-catch-unhide" : "ps-catch-hide").tr(),
+                    onPressed: () => setHidden(a.pkg, !hidden.contains(a.pkg)),
                   ),
-                IconButton(
-                  icon: Icon(hidden.contains(a.pkg) ? Icons.visibility_rounded : Icons.visibility_off_rounded),
-                  tooltip: (hidden.contains(a.pkg) ? "ps-catch-unhide" : "ps-catch-hide").tr(),
-                  onPressed: () => setHidden(a.pkg, !hidden.contains(a.pkg)),
-                ),
-                SizedBox(width: 8),
-              ]),
-          if (apps.any((a) => hidden.contains(a.pkg)))
-            Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 4),
-              child: TextButton.icon(
-                icon: Icon(showHidden ? Icons.visibility_off_rounded : Icons.visibility_rounded),
-                label: Text(showHidden
-                    ? "ps-catch-hide-hidden".tr()
-                    : "ps-catch-show-hidden".tr(namedArgs: {"n": "${apps.where((a) => hidden.contains(a.pkg)).length}"})),
-                onPressed: () => setState(() => showHidden = !showHidden),
+                  LivroSwitch(value: a.on, onTap: () => turn(a)),
+                ]),
               ),
+          if (apps.any((a) => hidden.contains(a.pkg)))
+            LivroRow(
+              title: showHidden
+                  ? "ps-catch-hide-hidden".tr()
+                  : "ps-catch-show-hidden".tr(namedArgs: {"n": "${apps.where((a) => hidden.contains(a.pkg)).length}"}),
+              titleColour: accent,
+              onTap: () => setState(() => showHidden = !showHidden),
             ),
           if (unknown.isNotEmpty) ...[
-            SettingsHeader(title: "ps-catch-unknown".tr(namedArgs: {"count": unknown.length.toString()})),
-            Padding(
-              padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 4),
-              child: TextFont(text: "ps-catch-unknown-sub".tr(), fontSize: 14, maxLines: 6),
-            ),
-            for (final u in unknown.take(10))
-              Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 4),
-                child: TextFont(text: u.text.replaceAll("\n", " · "), fontSize: 13, maxLines: 4),
-              ),
-            SettingsContainer(
-              title: "ps-report".tr(),
-              description: "ps-report-sub".tr(),
-              icon: outlined ? Icons.bug_report_outlined : Icons.bug_report_rounded,
-              onTap: () => reportUnknown(context, unknown),
-            ),
+            LivroHeading("ps-catch-unknown".tr(namedArgs: {"count": unknown.length.toString()})),
+            LivroNote("ps-catch-unknown-sub".tr()),
+            for (final u in unknown.take(10)) LivroRow(title: u.text.replaceAll("\n", ", ")),
+            LivroRow(title: "ps-report".tr(), sub: "ps-report-sub".tr(), titleColour: accent, onTap: () => reportUnknown(context, unknown)),
           ],
+          LivroNote("ps-catch-explain".tr()),
           SizedBox(height: 50),
         ],
       ),

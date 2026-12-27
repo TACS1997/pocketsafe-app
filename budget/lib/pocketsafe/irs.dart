@@ -16,8 +16,9 @@ import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/settingsContainers.dart';
-import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
@@ -77,6 +78,7 @@ Future<String?> _pickType(BuildContext context, {bool allowNone = true}) async {
   await openBottomSheet(
     context,
     PopupFramework(
+      hasPadding: false,
       title: "ps-irs-type".tr(),
       child: Column(children: [
         for (final t in irsTypes) ...[
@@ -137,49 +139,43 @@ class _IrsPageState extends State<IrsPage> {
         MonthPicker(month: year, year: true, onChanged: (y) => setState(() => year = y)),
         if (d == null) Center(child: CircularProgressIndicator()),
         if (d != null) ...[
-          Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-            child: Column(children: [
-              TextFont(text: "ps-irs-estimate".tr(), fontSize: 15),
-              TextFont(text: psMoney(context, estimate), fontSize: 30, fontWeight: FontWeight.bold, textColor: Colors.green),
-              TextFont(text: "ps-irs-note".tr(), fontSize: 12, maxLines: 4, textAlign: TextAlign.center, textColor: getColor(context, "textLight")),
-            ]),
-          ),
+          LivroBig(psMoney(context, estimate), sub: "ps-irs-estimate".tr(), colour: getColor(context, "incomeAmount")),
+          LivroNote("ps-irs-note".tr()),
+          Padding(padding: livroSide, child: LivroRule(ink: true)),
           for (final type in irsTypes) ...[
             if (type == irsVatRules.keys.first) ...[
               psHeader("ps-irs-vat"),
-              Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-                child: TextFont(text: "ps-irs-vat-desc".tr(), fontSize: 13, maxLines: 4, textColor: getColor(context, "textLight")),
-              ),
+              LivroNote("ps-irs-vat-desc".tr()),
             ],
-            ListTile(
-              leading: Icon(open == type ? Icons.expand_less_rounded : Icons.expand_more_rounded),
-              title: Text("ps-irs-$type".tr()),
-              subtitle: irsRules[type] == null
-                  ? Text("ps-irs-vat-back".tr(namedArgs: {
-                      "amount": psMoney(context, irsDeduction(type, total(type))),
-                      "pct": "${(irsVatRules[type]!.$2 * 100).round()}",
-                    }))
-                  : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text("ps-irs-deduction".tr(namedArgs: {
-                        "amount": psMoney(context, irsDeduction(type, total(type))),
-                        "cap": psMoney(context, irsRules[type]!.$2),
-                      })),
-                      SizedBox(height: 4),
-                      LinearProgressIndicator(value: irsDeduction(type, total(type)) / irsRules[type]!.$2, minHeight: 6),
-                    ]),
-              trailing: Text(psMoney(context, total(type)), style: TextStyle(fontWeight: FontWeight.bold)),
-              onTap: () => setState(() => open = open == type ? null : type),
-            ),
+            if (irsRules[type] == null)
+              LivroRow(
+                title: "ps-irs-$type".tr(),
+                sub: "ps-irs-vat-back".tr(namedArgs: {
+                  "amount": psMoney(context, irsDeduction(type, total(type))),
+                  "pct": "${(irsVatRules[type]!.$2 * 100).round()}",
+                }),
+                value: psMoney(context, total(type)),
+                onTap: () => setState(() => open = open == type ? null : type),
+              )
+            else
+              LivroBarRow(
+                title: "ps-irs-$type".tr(),
+                value: psMoney(context, total(type)),
+                part: irsDeduction(type, total(type)) / irsRules[type]!.$2,
+                colour: irsDeduction(type, total(type)) >= irsRules[type]!.$2 ? getColor(context, "incomeAmount") : null,
+                sub: "ps-irs-deduction".tr(namedArgs: {
+                  "amount": psMoney(context, irsDeduction(type, total(type))),
+                  "cap": psMoney(context, irsRules[type]!.$2),
+                }),
+                onTap: () => setState(() => open = open == type ? null : type),
+              ),
             if (open == type)
               for (final t in byType[type] ?? <Transaction>[])
-                ListTile(
-                  dense: true,
-                  contentPadding: const EdgeInsetsDirectional.only(start: 56, end: 16),
-                  title: Text(t.name),
-                  subtitle: Text(DateFormat.yMMMd(context.locale.toString()).format(t.dateCreated)),
-                  trailing: Text(psMoney(context, t.amount)),
+                LivroRow(
+                  title: t.name,
+                  sub: DateFormat.yMMMd(context.locale.toString()).format(t.dateCreated),
+                  value: psMoney(context, t.amount),
+                  titleColour: Theme.of(context).colorScheme.primary,
                   onTap: () async {
                     final p = await _pickType(context);
                     if (p == null) return;
@@ -189,17 +185,14 @@ class _IrsPageState extends State<IrsPage> {
                 ),
           ],
           psHeader("ps-irs-cats"),
-          Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-            child: TextFont(text: "ps-irs-cats-desc".tr(), fontSize: 13, maxLines: 4, textColor: getColor(context, "textLight")),
-          ),
+          LivroNote("ps-irs-cats-desc".tr()),
           for (final c in cats)
-            ListTile(
-              dense: true,
-              title: Text(c.name),
-              trailing: Text(catTypes[c.categoryPk] == null
-                  ? "—"
-                  : "ps-irs-${catTypes[c.categoryPk] == "cultura" ? "ivaRestauracao" : catTypes[c.categoryPk]}".tr()),
+            LivroRow(
+              title: c.name,
+              value: catTypes[c.categoryPk] == null
+                  ? "ps-form-choose".tr()
+                  : "ps-irs-${catTypes[c.categoryPk] == "cultura" ? "ivaRestauracao" : catTypes[c.categoryPk]}".tr(),
+              valueColour: catTypes[c.categoryPk] == null ? getColor(context, "textLight") : Theme.of(context).colorScheme.primary,
               onTap: () async {
                 final p = await _pickType(context);
                 if (p == null) return;

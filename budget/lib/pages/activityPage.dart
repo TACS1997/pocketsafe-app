@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart' hide AppSettings;
 import 'package:budget/pages/addTransactionPage.dart';
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/dateDivider.dart';
@@ -14,7 +16,7 @@ import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/widgets/openSnackbar.dart';
 import 'package:budget/widgets/selectedTransactionsAppBar.dart';
-import 'package:budget/widgets/tappable.dart';
+import 'package:provider/provider.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:budget/widgets/transactionEntry/transactionEntry.dart';
 import 'package:budget/widgets/transactionEntry/transactionLabel.dart';
@@ -154,6 +156,7 @@ class ActivityPage extends StatefulWidget {
 class ActivityPageState extends State<ActivityPage> {
   GlobalKey<PageFrameworkState> pageState = GlobalKey();
   String pageId = "ActivityLog";
+  late bool deletedOnly = widget.deletedOnly;
 
   void scrollToTop() {
     pageState.currentState?.scrollToTop();
@@ -174,7 +177,7 @@ class ActivityPageState extends State<ActivityPage> {
       child: PageFramework(
         key: pageState,
         dragDownToDismiss: true,
-        title: widget.deletedOnly ? "deleted-transactions".tr() : "activity-log".tr(),
+        title: "activity-log".tr(),
         listID: pageId,
         floatingActionButton: AnimateFABDelayed(
           fab: AddFAB(
@@ -185,15 +188,22 @@ class ActivityPageState extends State<ActivityPage> {
           ),
         ),
         slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: getHorizontalPaddingConstrained(context)),
+              child: LivroTags(["all".tr(), "deleted-transactions".tr()],
+                  selected: {deletedOnly ? 1 : 0}, onTap: (i) => setState(() => deletedOnly = i == 1)),
+            ),
+          ),
           StreamBuilder<List<TransactionActivityLog>>(
-            stream: widget.deletedOnly
+            stream: deletedOnly
                 ? Stream.value(<TransactionActivityLog>[])
                 : database.watchAllTransactionActivityLog(limit: 30),
             builder: (context, snapshot1) {
               return Container(
                 child: StreamBuilder<List<TransactionActivityLog>>(
                   stream:
-                      database.watchAllTransactionDeleteActivityLog(limit: widget.deletedOnly ? 50 : 30),
+                      database.watchAllTransactionDeleteActivityLog(limit: deletedOnly ? 50 : 30),
                   builder: (context, snapshot2) {
                     // print(snapshot1.data);
                     // print(snapshot2.data);
@@ -213,120 +223,74 @@ class ActivityPageState extends State<ActivityPage> {
                         ),
                       );
                     }
+                    final deleted = activityLogList.where((l) => l.deleteLog != null).toList();
+                    final shown = deletedOnly ? deleted : activityLogList;
+                    String clock(DateTime d) => getWordedTime(context.locale.toString(), d);
                     return SliverList(
                       delegate: SliverChildBuilderDelegate(
-                        childCount: activityLogList.length,
+                        childCount: shown.length,
                         (BuildContext context, int index) {
-                          TransactionActivityLog item = activityLogList[index];
-                          bool wasADeletedTransaction = item.deleteLog != null;
-                          Transaction? transaction = item.transaction;
-                          TransactionCategory? category =
-                              item.transactionWithCategory?.category;
-                          TransactionCategory? subCategory =
-                              item.transactionWithCategory?.subCategory;
-                          Budget? budget = item.transactionWithCategory?.budget;
-                          Objective? objective =
-                              item.transactionWithCategory?.objective;
-                          Objective? objectiveLoan =
-                              item.transactionWithCategory?.objectiveLoan;
-                          Widget noTransactionFound = Padding(
-                            padding: EdgeInsetsDirectional.symmetric(
-                                horizontal:
-                                    getHorizontalPaddingConstrained(context) +
-                                        16,
-                                vertical: 5),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Tappable(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .secondaryContainer
-                                        .withOpacity(0.2),
-                                    borderRadius: 5,
-                                    child: Padding(
-                                      padding:
-                                          const EdgeInsetsDirectional.symmetric(
-                                              vertical: 8.0, horizontal: 10),
-                                      child: TextFont(
-                                        text: "transaction-no-longer-available"
-                                            .tr(),
-                                        textColor:
-                                            getColor(context, "textLight"),
-                                        fontSize: 15,
-                                        maxLines: 2,
+                          final item = shown[index];
+                          final transaction = item.transaction;
+                          final with_ = item.transactionWithCategory;
+                          final muted = getColor(context, "textLight");
+                          final wasDeleted = item.deleteLog != null;
+                          final when = (wasDeleted ? "ps-act-deleted" : "ps-act-changed").tr(namedArgs: {"time": clock(item.dateTime)});
+                          void restore() => restoreTransaction(context, item.deleteLog!, transaction!);
+                          return Padding(
+                            key: ValueKey((transaction?.transactionPk ?? "") + (item.deleteLog?.deleteLogPk ?? "")),
+                            padding: EdgeInsetsDirectional.symmetric(horizontal: wasDeleted || transaction == null ? getHorizontalPaddingConstrained(context) : 0),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                              if (index == 0 || shown[index - 1].dateTime.justDay() != item.dateTime.justDay()) DateDivider(date: item.dateTime),
+                              if (transaction == null)
+                                LivroRow(title: "transaction-no-longer-available".tr(), titleColour: muted, sub: when)
+                              else if (wasDeleted)
+                                InkWell(
+                                  onTap: restore,
+                                  child: Container(
+                                    margin: livroSide,
+                                    constraints: const BoxConstraints(minHeight: 60),
+                                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
+                                    child: Row(children: [
+                                      Expanded(
+                                        child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                          Text(
+                                            transaction.name.trim() != "" ? transaction.name : (with_?.category.name ?? ""),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                                fontFamily: appStateSettings["font"], fontFamilyFallback: ["Inter"], fontSize: 16, color: muted, decoration: TextDecoration.lineThrough, decorationColor: muted),
+                                          ),
+                                          TextFont(
+                                            text: "$when, ${getWordedDateShortMore(transaction.dateCreated)}, ${convertToMoney(Provider.of<AllWallets>(context), transaction.amount, currencyKey: Provider.of<AllWallets>(context).indexedByPk[transaction.walletFk]?.currency)}",
+                                            fontSize: 13,
+                                            textColor: muted,
+                                            maxLines: 2,
+                                          ),
+                                        ]),
                                       ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                          Widget transactionEntry = transaction != null
-                              ? Tappable(
-                                  color: Colors.transparent,
-                                  // Disable required for iOS so we can still use the pointer
-                                  disable: wasADeletedTransaction == false,
-                                  onTap: wasADeletedTransaction
-                                      ? () {
-                                          if (wasADeletedTransaction &&
-                                              item.deleteLog != null &&
-                                              item.transaction != null)
-                                            restoreTransaction(
-                                              context,
-                                              item.deleteLog!,
-                                              item.transaction!,
-                                            );
-                                        }
-                                      : null,
-
-                                  child: Opacity(
-                                    opacity: wasADeletedTransaction ? 0.4 : 1,
-                                    child: IgnorePointer(
-                                      ignoring: wasADeletedTransaction,
-                                      child: TransactionEntry(
-                                        containerColor: wasADeletedTransaction
-                                            ? Colors.transparent
-                                            : null,
-                                        openPage: AddTransactionPage(
-                                          transaction: transaction,
-                                          routesToPopAfterDelete:
-                                              RoutesToPopAfterDelete.One,
-                                        ),
-                                        transaction: transaction,
-                                        category: category,
-                                        subCategory: subCategory,
-                                        budget: budget,
-                                        objective: objective,
-                                        objectiveLoan: objectiveLoan,
-                                        listID: pageId,
-                                      ),
-                                    ),
+                                      SizedBox(width: 10),
+                                      LivroButton("restore".tr(), filled: false, onTap: restore),
+                                    ]),
                                   ),
                                 )
-                              : SizedBox.shrink();
-                          return Column(
-                            key: ValueKey(
-                                (item.transaction?.transactionPk ?? "") +
-                                    (item.deleteLog?.deleteLogPk ?? "")),
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              DateDivider(
-                                date: transaction?.dateCreated ?? item.dateTime,
-                                maxLines: 2,
-                                afterDate: " • " +
-                                    (wasADeletedTransaction
-                                            ? "deleted"
-                                            : "modified")
-                                        .tr()
-                                        .capitalizeFirst +
-                                    " " +
-                                    getTimeAgo(item.dateTime),
-                              ),
-                              transaction == null
-                                  ? noTransactionFound
-                                  : transactionEntry,
-                            ],
+                              else ...[
+                                Padding(
+                                  padding: EdgeInsetsDirectional.fromSTEB(getHorizontalPaddingConstrained(context) + 16, 8, 16, 0),
+                                  child: TextFont(text: when, fontSize: 13, textColor: muted),
+                                ),
+                                TransactionEntry(
+                                  openPage: AddTransactionPage(transaction: transaction, routesToPopAfterDelete: RoutesToPopAfterDelete.One),
+                                  transaction: transaction,
+                                  category: with_?.category,
+                                  subCategory: with_?.subCategory,
+                                  budget: with_?.budget,
+                                  objective: with_?.objective,
+                                  objectiveLoan: with_?.objectiveLoan,
+                                  listID: pageId,
+                                ),
+                              ],
+                            ]),
                           );
                         },
                       ),

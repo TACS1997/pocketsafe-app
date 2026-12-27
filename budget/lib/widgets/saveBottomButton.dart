@@ -34,8 +34,8 @@ class SaveBottomButton extends StatelessWidget {
         onTap: onTap,
         hasBottomExtraSafeArea: true,
         expandToFillBottomExtraSafeArea: false,
-        color: color,
-        textColor: labelColor,
+        color: color ?? Theme.of(context).colorScheme.primary,
+        textColor: labelColor ?? Theme.of(context).colorScheme.onPrimary,
       ),
     );
   }

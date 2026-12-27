@@ -33,178 +33,57 @@ class PopupFramework extends StatelessWidget {
   final Widget? outsideExtraWidget;
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Container(
-          color: getPopupBackgroundColor(context),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (title != null) SizedBox(height: 14),
-              getPlatform() == PlatformOS.isIOS
-                  ? Stack(
-                      alignment: AlignmentDirectional.topStart,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (title != null)
-                              Padding(
-                                padding: EdgeInsetsDirectional.symmetric(
-                                    horizontal: 18),
-                                child: TextFont(
-                                  text: (title ?? "").capitalizeFirstofEach,
-                                  fontSize: 23,
-                                  fontWeight: FontWeight.bold,
-                                  maxLines: 5,
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
-                            if (subtitle != null ||
-                                customSubtitleWidget != null)
-                              Padding(
-                                padding: EdgeInsetsDirectional.symmetric(
-                                    horizontal: 18),
-                                child: customSubtitleWidget ??
-                                    TextFont(
-                                      text: subtitle ?? "",
-                                      fontSize: 14,
-                                      maxLines: 5,
-                                      textAlign: TextAlign.center,
-                                    ),
-                              ),
-                            if (title != null || subtitle != null)
-                              Container(
-                                height: 1.5,
-                                color: appStateSettings["materialYou"] == true
-                                    ? Theme.of(context)
-                                        .colorScheme
-                                        .secondaryContainer
-                                    : getColor(context, "canvasContainer"),
-                                margin: EdgeInsetsDirectional.only(
-                                    top: 10, bottom: 5),
-                              )
-                            else
-                              SizedBox(height: 5),
-                          ],
-                        ),
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            start: 10,
-                          ),
-                          child: icon ?? SizedBox.shrink(),
-                        )
-                      ],
-                    )
-                  : Padding(
-                      padding: EdgeInsetsDirectional.only(
-                          start: 18, end: 18, top: 5),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (title != null)
-                                  TextFont(
-                                    text: (title ?? "").capitalizeFirstofEach,
-                                    fontSize: title!.length > 16 ? 23 : 29,
-                                    fontWeight: FontWeight.bold,
-                                    maxLines: 5,
-                                  ),
-                                if (subtitle != null ||
-                                    customSubtitleWidget != null)
-                                  Padding(
-                                    padding: EdgeInsetsDirectional.only(
-                                        start: 2, bottom: 4),
-                                    child: customSubtitleWidget ??
-                                        TextFont(
-                                          text: subtitle ?? "",
-                                          fontSize: 15,
-                                          maxLines: 5,
-                                        ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          icon ?? SizedBox.shrink()
-                        ],
-                      ),
-                    ),
-              if (title != null || underTitleSpace == true)
-                SizedBox(height: 13),
-              Padding(
-                padding: hasPadding
-                    ? EdgeInsetsDirectional.symmetric(horizontal: 18)
-                    : EdgeInsetsDirectional.zero,
-                child: child,
-              ),
-              if (bottomSafeAreaExtraPadding == true)
-                // Bottom safe area extra padding
-                Builder(
-                  builder: (context) {
-                    // At least (initialBottomPadding) bottom padding
-
-                    double initialBottomPadding = 10;
-                    double bottomSafeAreaPadding =
-                        MediaQuery.paddingOf(context).bottom;
-
-                    bottomSafeAreaPadding =
-                        bottomSafeAreaPadding - initialBottomPadding;
-
-                    if (bottomSafeAreaPadding < initialBottomPadding) {
-                      bottomSafeAreaPadding = initialBottomPadding;
-                    }
-
-                    // print(MediaQuery.paddingOf(context).bottom);
-                    // print(bottomSafeAreaPadding);
-                    return SizedBox(
-                      height: bottomSafeAreaPadding,
-                    );
-                  },
+    final header = title != null || subtitle != null || customSubtitleWidget != null || icon != null || outsideExtraWidget != null || showCloseButton || getIsFullScreen(context);
+    return Container(
+      color: getPopupBackgroundColor(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (header)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 18),
+              padding: const EdgeInsets.only(top: 8, bottom: 6),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "black")))),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    if (title != null) TextFont(text: title!.capitalizeFirst, fontSize: title!.length > 24 ? 19 : 22, fontWeight: FontWeight.bold, maxLines: 5),
+                    if (subtitle != null || customSubtitleWidget != null)
+                      customSubtitleWidget ?? TextFont(text: subtitle!, fontSize: 14, maxLines: 5, textColor: getColor(context, "textLight")),
+                  ]),
                 ),
-              SizedBox(height: 8),
-            ],
+                if (icon != null) icon!,
+                if (outsideExtraWidget != null) outsideExtraWidget!,
+                LivroClose(),
+              ]),
+            ),
+          if (title != null || underTitleSpace == true) SizedBox(height: 13),
+          Padding(
+            padding: hasPadding ? EdgeInsetsDirectional.symmetric(horizontal: 18) : EdgeInsetsDirectional.zero,
+            child: child,
           ),
-        ),
-        Align(
-          alignment: AlignmentDirectional.topEnd,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (outsideExtraWidget != null)
-                Transform.translate(
-                  offset: Offset(
-                      (getIsFullScreen(context) || showCloseButton) ? 20 : 0,
-                      0),
-                  child: outsideExtraWidget!,
-                ),
-              if (getIsFullScreen(context) || showCloseButton)
-                IconButton(
-                  iconSize: 25,
-                  padding: EdgeInsetsDirectional.all(
-                      getPlatform() == PlatformOS.isIOS ? 15 : 20),
-                  icon: Icon(
-                    appStateSettings["outlinedIcons"]
-                        ? Icons.close_outlined
-                        : Icons.close_rounded,
-                  ),
-                  onPressed: () {
-                    popRoute(context);
-                  },
-                ),
-            ],
-          ),
-        ),
-      ],
+          if (bottomSafeAreaExtraPadding == true)
+            SizedBox(height: (MediaQuery.paddingOf(context).bottom - 10).clamp(10, double.infinity).toDouble()),
+          SizedBox(height: 8),
+        ],
+      ),
     );
   }
+}
+
+/// The cross of a drawer, at the end of its title.
+class LivroClose extends StatelessWidget {
+  const LivroClose({super.key});
+  @override
+  Widget build(BuildContext context) => Transform.translate(
+        offset: Offset(12, 0).withDirectionality(context),
+        child: IconButton(
+          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+          iconSize: 25,
+          icon: Icon(appStateSettings["outlinedIcons"] ? Icons.close_outlined : Icons.close_rounded),
+          onPressed: () => popRoute(context),
+        ),
+      );
 }
 
 class OutsideExtraWidgetIconButton extends StatelessWidget {
@@ -223,7 +102,7 @@ class OutsideExtraWidgetIconButton extends StatelessWidget {
     return IconButton(
       iconSize: 25,
       padding: EdgeInsetsDirectional.all(
-          getPlatform() == PlatformOS.isIOS ? 15 : 20),
+          10),
       icon: customIconWidget ?? Icon(iconData),
       onPressed: onPressed,
     );

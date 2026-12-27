@@ -60,19 +60,42 @@ Map<String, Color?> livroColors(Brightness b, Map<String, Color?> before) {
 ThemeData livroShapes(ThemeData t) {
   const square = RoundedRectangleBorder();
   final button = ButtonStyle(shape: WidgetStatePropertyAll(square), elevation: WidgetStatePropertyAll(0));
+  final ink = t.colorScheme.onSurface, paper = t.colorScheme.background, line = ink.withValues(alpha: 0.2);
   return t.copyWith(
     filledButtonTheme: FilledButtonThemeData(style: button),
     elevatedButtonTheme: ElevatedButtonThemeData(style: button),
-    outlinedButtonTheme: OutlinedButtonThemeData(style: button),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: button.copyWith(side: WidgetStatePropertyAll(BorderSide(color: ink)), foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? ink.withValues(alpha: 0.4) : ink))),
     textButtonTheme: TextButtonThemeData(style: button),
     segmentedButtonTheme: SegmentedButtonThemeData(style: button),
-    chipTheme: t.chipTheme.copyWith(shape: square),
+    // the chosen one in ink
+    chipTheme: t.chipTheme.copyWith(
+      shape: square,
+      side: BorderSide(color: ink),
+      backgroundColor: Colors.transparent,
+      selectedColor: ink,
+      showCheckmark: false,
+      elevation: 0,
+      labelStyle: TextStyle(fontFamily: appStateSettings["font"], fontSize: 15, color: WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? paper : ink)),
+    ),
+    progressIndicatorTheme: t.progressIndicatorTheme.copyWith(linearMinHeight: 8, borderRadius: BorderRadius.zero, linearTrackColor: line),
     checkboxTheme: t.checkboxTheme.copyWith(shape: square),
     popupMenuTheme: t.popupMenuTheme.copyWith(shape: square, elevation: 2),
-    dialogTheme: t.dialogTheme.copyWith(shape: square),
-    cardTheme: t.cardTheme.copyWith(shape: square, elevation: 0),
+    // questions come up as a drawer: at the bottom, full width, under a thick rule
+    dialogTheme: t.dialogTheme.copyWith(
+      alignment: Alignment.bottomCenter,
+      insetPadding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 560, maxWidth: 560),
+      shape: Border(top: BorderSide(color: t.colorScheme.onSurface, width: 3)),
+      backgroundColor: t.colorScheme.background,
+      elevation: 0,
+      titleTextStyle: (t.textTheme.titleLarge ?? const TextStyle()).copyWith(fontSize: 21, fontWeight: FontWeight.w600, color: t.colorScheme.onSurface),
+    ),
+    cardTheme: t.cardTheme.copyWith(shape: Border(top: BorderSide(color: ink), bottom: BorderSide(color: line)), elevation: 0, color: Colors.transparent, margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6)),
   );
 }
+
+/// Calendars and clocks have their own width: they stay a window in the middle.
+DialogThemeData livroPicker(BuildContext context) => DialogThemeData(shape: const RoundedRectangleBorder(), backgroundColor: Theme.of(context).dialogTheme.backgroundColor);
 
 /// The book's own colours, until the person picks another colour in Settings.
 bool get livroPalette => appStateSettings["accentColor"] == _accent && appStateSettings["materialYou"] != true && appStateSettings["accentSystemColor"] != true;
@@ -342,7 +365,7 @@ class LivroMovements extends StatelessWidget {
     } else {
       final int days = appStateSettings["futureTransactionDaysHomePage"];
       q
-        ..where(t.paid.equals(false) & t.skipPaid.equals(false) & t.type.isInValues(_scheduled) & t.dateCreated.isSmallerThanValue(DateTime.now().justDay(dayOffset: days + 1)))
+        ..where(t.paid.equals(false) & t.skipPaid.equals(false) & t.type.isInValues(_scheduled) & t.dateCreated.isSmallerThanValue(psUntilPayday(DateTime.now().justDay(dayOffset: days + 1))))
         ..orderBy([OrderingTerm.desc(t.dateCreated)])
         ..limit(6);
     }

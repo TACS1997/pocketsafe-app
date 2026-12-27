@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:budget/database/initializeDefaultDatabase.dart';
 import 'package:budget/database/tables.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/pocketsafe/bankLink.dart';
 import 'package:budget/pocketsafe/bankPage.dart';
 import 'package:budget/pocketsafe/native.dart';
@@ -121,7 +122,7 @@ void main() {
       await t.pump();
       expect(copied, value);
     }
-    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, "Choose your bank")).onPressed, null);
+    expect(t.widget<LivroButton>(find.widgetWithText(LivroButton, "Choose your bank")).onTap, null);
     await close(t);
   });
 
@@ -161,8 +162,8 @@ void main() {
   testWidgets("another bank: link it at Enable Banking, then log in here", (t) async {
     hasKey = true;
     await start(t, BankSetupPage(more: true));
-    expect(find.byType(CircleAvatar), findsNWidgets(2));
-    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, "Choose your bank")).onPressed, isNotNull);
+    expect(find.byType(LivroStep), findsNWidgets(2));
+    expect(t.widget<LivroButton>(find.widgetWithText(LivroButton, "Choose your bank")).onTap, isNotNull);
     await shot(t, "more");
     await close(t);
   });

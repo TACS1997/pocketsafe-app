@@ -37,6 +37,8 @@ class EditRowEntry extends StatelessWidget {
     this.hasMoreOptionsIcon = false,
     this.disableActions = false,
     this.opacity,
+    this.quiet = false,
+    this.extraTooltip,
     Key? key,
   }) : super(key: key);
   final int index;
@@ -61,21 +63,20 @@ class EditRowEntry extends StatelessWidget {
   final bool hasMoreOptionsIcon;
   final bool disableActions;
   final double? opacity;
+  final bool quiet; // no delete and drag buttons: hold to move, swipe to delete
+  final String? extraTooltip;
 
   @override
   Widget build(BuildContext context) {
-    Color containerColor = getColor(context, "standardContainerColor");
+    // PocketSafe Livro: a line of the ledger on the page's own paper
+    Color containerColor = Theme.of(context).colorScheme.background;
+    final Color muted = getColor(context, "textLight");
     bool useDismissToDelete = canDelete && onDelete != null;
-    double borderRadius = getPlatform() == PlatformOS.isIOS ? 0 : 18;
-    List<BoxShadow> boxShadow = (getPlatform() == PlatformOS.isIOS
-            ? []
-            : appStateSettings["materialYou"]
-                ? []
-                : boxShadowCheck(boxShadowGeneral(context))) ??
-        [];
+    double borderRadius = 0;
+    List<BoxShadow> boxShadow = [];
     Widget container = Container(
       decoration: BoxDecoration(
-        boxShadow: boxShadow,
+        border: Border(bottom: BorderSide(color: getColor(context, "dividerColor"))),
       ),
       child: OpenContainerNavigation(
         openPage: openPage,
@@ -139,10 +140,10 @@ class EditRowEntry extends StatelessWidget {
                               child: Container(
                                 padding: padding ??
                                     EdgeInsetsDirectional.only(
-                                      start: 25 - 3,
-                                      end: 10,
-                                      top: 15,
-                                      bottom: 15,
+                                      start: 2,
+                                      end: 6,
+                                      top: 12,
+                                      bottom: 12,
                                     ),
                                 child: content,
                               ),
@@ -159,9 +160,7 @@ class EditRowEntry extends StatelessWidget {
                                       width: 40,
                                       child: ScaledAnimatedSwitcher(
                                         keyToWatch: extraIcon.toString(),
-                                        child: Icon(
-                                          extraIcon,
-                                        ),
+                                        child: Icon(extraIcon, size: 21, color: muted, semanticLabel: extraTooltip),
                                       ),
                                     ),
                                     onTap: disableActions ? null : onExtra,
@@ -171,18 +170,12 @@ class EditRowEntry extends StatelessWidget {
                                 ? HasMoreOptionsIcon()
                                 : SizedBox.shrink(),
                             extraWidget ?? SizedBox.shrink(),
-                            canDelete
+                            canDelete && !quiet
                                 ? Tappable(
                                     color: Colors.transparent,
                                     borderRadius: borderRadius,
                                     child: Container(
                                       alignment: iconAlignment,
-                                      margin: EdgeInsetsDirectional.only(
-                                        end: hideReorder == true &&
-                                                showMoreWidget == null
-                                            ? 10
-                                            : 0,
-                                      ),
                                       height: disableIntrinsicContentHeight
                                           ? extraButtonHeight
                                           : double.infinity,
@@ -190,7 +183,7 @@ class EditRowEntry extends StatelessWidget {
                                       child: Icon(
                                           appStateSettings["outlinedIcons"]
                                               ? Icons.delete_outlined
-                                              : Icons.delete_rounded),
+                                              : Icons.delete_rounded, size: 21, color: muted),
                                     ),
                                     onTap: onDelete == null
                                         ? null
@@ -201,7 +194,7 @@ class EditRowEntry extends StatelessWidget {
                                               },
                                   )
                                 : SizedBox.shrink(),
-                            hideReorder == true
+                            hideReorder == true || quiet
                                 ? SizedBox.shrink()
                                 : canReorder
                                     ? IgnorePointer(
@@ -213,12 +206,6 @@ class EditRowEntry extends StatelessWidget {
                                             borderRadius: borderRadius,
                                             child: Container(
                                               alignment: iconAlignment,
-                                              margin:
-                                                  EdgeInsetsDirectional.only(
-                                                end: showMoreWidget == null
-                                                    ? 10
-                                                    : 0,
-                                              ),
                                               width: 40,
                                               height:
                                                   disableIntrinsicContentHeight
@@ -227,7 +214,7 @@ class EditRowEntry extends StatelessWidget {
                                               child: Icon(appStateSettings[
                                                       "outlinedIcons"]
                                                   ? Icons.drag_handle_outlined
-                                                  : Icons.drag_handle_rounded),
+                                                  : Icons.drag_handle_rounded, size: 21, color: muted),
                                             ),
                                             onTap: () {},
                                           ),
@@ -237,8 +224,6 @@ class EditRowEntry extends StatelessWidget {
                                         opacity: 0.2,
                                         child: Container(
                                           alignment: iconAlignment,
-                                          margin: EdgeInsetsDirectional.only(
-                                              end: 10),
                                           width: 40,
                                           height: disableIntrinsicContentHeight
                                               ? null
@@ -267,106 +252,6 @@ class EditRowEntry extends StatelessWidget {
         },
       ),
     );
-    // alternative theme:
-    // container = OpenContainerNavigation(
-    //   openPage: openPage,
-    //   closedColor: dynamicPastel(context, accentColor, amount: 0.6),
-    //   borderRadius: 15,
-    //   button: (openContainer) {
-    //     return Tappable(
-    //       borderRadius: 15,
-    //       color: dynamicPastel(context, accentColor, amount: 0.6),
-    //       onTap: () {
-    //         FocusScopeNode currentFocus = FocusScope.of(context);
-    //         if (!currentFocus.hasPrimaryFocus) {
-    //           currentFocus.unfocus();
-    //         }
-    //         if (onTap != null)
-    //           onTap!();
-    //         else
-    //           openContainer();
-    //       },
-    //       child: Container(
-    //         decoration: BoxDecoration(
-    //           border: Border.all(
-    //             color: dynamicPastel(
-    //                 context,
-    //                 dynamicPastel(context, accentColor,
-    //                     inverse: true, amount: 0.3),
-    //                 amount: 0.3),
-    //             width: 2,
-    //           ),
-    //           borderRadius: BorderRadiusDirectional.circular(0),
-    //         ),
-    //         child: IntrinsicHeight(
-    //           child: Row(
-    //             crossAxisAlignment: CrossAxisAlignment.center,
-    //             mainAxisSize: MainAxisSize.max,
-    //             children: [
-    //               Expanded(
-    //                 child: Container(
-    //                   padding: padding ??
-    //                       EdgeInsetsDirectional.only(
-    //                         start: 25,
-    //                         end: 10,
-    //                         top: 15,
-    //                         bottom: 15,
-    //                       ),
-    //                   child: content,
-    //                 ),
-    //               ),
-    //               extraIcon != null
-    //                   ? Tappable(
-    //                       color: Colors.transparent,
-    //                       borderRadius: 18,
-    //                       child: Container(
-    //                           height: double.infinity,
-    //                           width: 40,
-    //                           child: Icon(extraIcon)),
-    //                       onTap: onExtra,
-    //                     )
-    //                   : SizedBox.shrink(),
-    //               canDelete
-    //                   ? Tappable(
-    //                       color: Colors.transparent,
-    //                       borderRadius: 18,
-    //                       child: Container(
-    //                           height: double.infinity,
-    //                           width: 40,
-    //                           child: Icon(appStateSettings["outlinedIcons"] ? Icons.delete_outlined : Icons.delete_rounded)),
-    //                       onTap: onDelete,
-    //                     )
-    //                   : SizedBox.shrink(),
-    //               canReorder
-    //                   ? ReorderableDragStartListener(
-    //                       index: index,
-    //                       child: Tappable(
-    //                         color: Colors.transparent,
-    //                         borderRadius: 18,
-    //                         child: Container(
-    //                             margin: EdgeInsetsDirectional.only(end: 10),
-    //                             width: 40,
-    //                             height: double.infinity,
-    //                             child: Icon(appStateSettings["outlinedIcons"] ? Icons.drag_handle_outlined : Icons.drag_handle_rounded)),
-    //                         onTap: () {},
-    //                       ),
-    //                     )
-    //                   : Opacity(
-    //                       opacity: 0.2,
-    //                       child: Container(
-    //                         margin: EdgeInsetsDirectional.only(end: 10),
-    //                         width: 40,
-    //                         height: double.infinity,
-    //                         child: Icon(appStateSettings["outlinedIcons"] ? Icons.drag_handle_outlined : Icons.drag_handle_rounded),
-    //                       ),
-    //                     ),
-    //             ],
-    //           ),
-    //         ),
-    //       ),
-    //     );
-    //   },
-    // );
     if (useDismissToDelete) {
       container = DismissibleEditRowEntry(
         widget: container,
@@ -381,11 +266,11 @@ class EditRowEntry extends StatelessWidget {
           : Duration(milliseconds: 200),
       opacity: currentReorder ? 0.6 : (opacity ?? 1),
       child: AddTopAndBottomBorderIfIOS(
-        enabled: getPlatform() == PlatformOS.isIOS,
+        enabled: false,
         child: Padding(
           padding: EdgeInsetsDirectional.symmetric(
-              horizontal: getPlatform() == PlatformOS.isIOS ? 0 : 10,
-              vertical: getPlatform() == PlatformOS.isIOS ? 0 : 5),
+              horizontal: 16,
+              vertical: 0),
           child: ReorderableDelayedDragStartListener(
             index: index,
             child: container,

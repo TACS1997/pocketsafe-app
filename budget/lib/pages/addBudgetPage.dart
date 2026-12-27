@@ -14,6 +14,9 @@ import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/pages/sharedBudgetSettings.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/pages/editWalletsPage.dart' show selectWalletPopup;
+import 'package:budget/pocketsafe/slip.dart';
+import 'package:budget/pocketsafe/slipForm.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/shareBudget.dart';
 import 'package:budget/widgets/button.dart';
@@ -109,7 +112,8 @@ dynamic enumRecurrence = {
   BudgetReoccurence.yearly: "Yearly",
 };
 
-class _AddBudgetPageState extends State<AddBudgetPage> {
+class _AddBudgetPageState extends State<AddBudgetPage> with SlipForm {
+  bool slipCategories = false;
   bool? canAddBudget;
   List<String>? selectedCategoryPks;
   List<String>? selectedCategoryPksExclude;
@@ -231,9 +235,34 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
 
   void setSelectedAmount(double amount, String amountStringCalculation) {
     setState(() {
-      selectedAmount = amount;
+      selectedAmount = amount.abs();
     });
+    determineBottomButton();
   }
+
+  /// A budget made bigger while editing gets a word of warning before it's saved.
+  Future<void> saveBudget() async {
+    if (widget.budget != null && !increaseBudgetWarningShown) {
+      final all = Provider.of<AllWallets>(context, listen: false);
+      if ((selectedAmount ?? 0) * amountRatioToPrimaryCurrencyGivenPk(all, selectedWalletPk) > budgetAmountToPrimaryCurrency(all, widget.budget!) + 0.004) {
+        increaseBudgetWarningShown = true;
+        final go = await openPopup(
+          context,
+          title: "increase-budget-warning".tr(),
+          description: "increase-budget-warning-description".tr(),
+          icon: appStateSettings["outlinedIcons"] ? Icons.warning_outlined : Icons.warning_rounded,
+          onSubmitLabel: "save-changes".tr(),
+          onSubmit: () => popRoute(context, true),
+          onCancelLabel: "cancel".tr(),
+          onCancel: () => popRoute(context),
+        );
+        if (go != true || !mounted) return;
+      }
+    }
+    await addBudget();
+  }
+
+  bool get countsAll => !selectedShared && !selectedAddedTransactionsOnly && widget.budget?.sharedKey == null;
 
   bool psNewRollover = false;
 
@@ -371,34 +400,9 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
   @override
   void initState() {
     super.initState();
+    slipPad = widget.budget == null;
+    slipMore = widget.budget != null;
     Future.delayed(Duration.zero, () async {
-      if (widget.budget == null) {
-        if (widget.isAddedOnlyBudget != true) {
-          dynamic result = await openBottomSheet(
-            context,
-            fullSnap: false,
-            SelectBudgetTypePopup(setBudgetType: setSelectedBudgetType),
-          );
-          // if (result == "All Transactions") {
-          //   await openBottomSheet(
-          //     context,
-          //     fullSnap: false,
-          //     ViewBudgetTransactionFilterInfo(
-          //       isIncomeBudget: selectedIncome,
-          //       selectedBudgetFilters: selectedBudgetTransactionFilters,
-          //       setSelectedBudgetFilters: setSelectedBudgetFilters,
-          //       popOnDefault: true,
-          //     ),
-          //   );
-          // }
-          dynamic result2 = await openBottomSheet(
-            context,
-            fullSnap: false,
-            SelectBudgetIncomeTypePopup(setBudgetIncome: setSelectedIncome),
-          );
-        }
-      }
-
       allMembersOfAllBudgets = await database.getAllMembersOfBudgets();
       if (widget.isAddedOnlyBudget) {
         setAddedTransactionsOnly(true);
@@ -582,14 +586,10 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
     );
   }
 
-  GlobalKey<_BudgetDetailsState> _budgetDetailsStateKey = GlobalKey();
-
   @override
   Widget build(BuildContext context) {
-    double? budgetAmount = widget.budget == null
-        ? null
-        : budgetAmountToPrimaryCurrency(
-            Provider.of<AllWallets>(context, listen: true), widget.budget!);
+    final all = Provider.of<AllWallets>(context);
+    final wallet = all.indexedByPk[selectedWalletPk];
 
     return WillPopScope(
       onWillPop: () async {
@@ -676,7 +676,13 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
         ],
         staticOverlay: Align(
           alignment: AlignmentDirectional.bottomCenter,
-          child: selectedTitle == "" || selectedTitle == null
+          child: SlipBottom(
+            pad: slipPad,
+            round: slipPadRound,
+            amount: selectedAmount ?? 0,
+            walletPk: selectedWalletPk,
+            onAmount: setSelectedAmount,
+            save: selectedTitle == "" || selectedTitle == null
               ? SaveBottomButton(
                   label: "set-name".tr(),
                   onTap: () async {
@@ -691,8 +697,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
                   ? SaveBottomButton(
                       label: "set-amount".tr(),
                       onTap: () async {
-                        _budgetDetailsStateKey.currentState
-                            ?.selectAmount(context);
+                        showSlipPad();
                       },
                       disabled: false,
                     )
@@ -701,220 +706,196 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
                           ? "add-budget".tr()
                           : "save-changes".tr(),
                       onTap: () async {
-                        await addBudget();
+                        await saveBudget();
                       },
                       disabled: !(canAddBudget ?? false),
                       onDisabled: widget.budget == null ? null : () => discardChangesPopupIfBudgetPassed(),
                     ),
+          ),
         ),
         slivers: [
           ColumnSliver(
-            centered: true,
             children: [
-              Padding(
-                padding: EdgeInsetsDirectional.symmetric(
-                    horizontal: 13 + getHorizontalPaddingConstrained(context)),
-                child: IncomeExpenseTabSelector(
-                  onTabChanged: setSelectedIncome,
-                  initialTabIsIncome: selectedIncome,
-                  syncWithInitial: true,
-                  hasBorderRadius: true,
-                  incomeLabel: "savings-budget".tr(),
-                  expenseLabel: "expense-budget".tr(),
-                ),
-              ),
-              SizedBox(height: 4),
-              Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-                child: IntrinsicWidth(
-                  child: TextInput(
-                    textAlign: TextAlign.center,
-                    autoFocus: kIsWeb && getIsFullScreen(context),
-                    focusNode: _titleFocusNode,
-                    labelText: "name-placeholder".tr(),
-                    bubbly: false,
-                    initialValue: selectedTitle,
-                    onChanged: (text) {
-                      setSelectedTitle(text);
-                    },
-                    padding: EdgeInsetsDirectional.only(start: 7, end: 7),
-                    fontSize: 30,
-                    fontWeight: FontWeight.bold,
-                    topContentPadding: 18,
-                  ),
-                ),
+              SlipKinds(
+                kinds: ["expense-budget".tr(), "savings-budget".tr()],
+                selected: selectedIncome ? 1 : 0,
+                onTap: (i) => setSelectedIncome(i == 1),
               ),
               if (widget.budget == null && psOn("budgetSuggest"))
                 BudgetSuggestion(
                   categoryPks: selectedCategoryPks,
                   onPick: (v) {
                     setSelectedAmount(v, v.toString());
-                    _budgetDetailsStateKey.currentState?.setState(() => _budgetDetailsStateKey.currentState!.selectedAmount = v);
+                    setState(() => slipPadRound++);
                   },
                 ),
+              SlipAmount(
+                convertToMoney(mask: false, all, selectedAmount ?? 0, currencyKey: wallet?.currency),
+                onTap: showSlipPad,
+              ),
+              SlipName(focusNode: _titleFocusNode, initialValue: selectedTitle, onChanged: setSelectedTitle),
               BudgetDetails(
                 showCurrentPeriod: true,
-                key: _budgetDetailsStateKey,
                 determineBottomButton: () {
                   determineBottomButton();
                 },
-                setSelectedAmount: setSelectedAmount,
-                initialSelectedAmount: selectedAmount,
-                setSelectedPeriodLength: (length) {
-                  print("LENGTh");
-                  print(selectedPeriodLength);
-                  print(length);
-                  setState(() {
-                    selectedPeriodLength = length;
-                  });
-                },
+                setSelectedPeriodLength: (length) => setState(() => selectedPeriodLength = length),
                 initialSelectedPeriodLength: selectedPeriodLength,
-                setSelectedRecurrence: (recurrence) {
-                  setState(() {
-                    selectedRecurrence = recurrence;
-                  });
-                },
+                setSelectedRecurrence: (recurrence) => setState(() => selectedRecurrence = recurrence),
                 initialSelectedRecurrence: selectedRecurrence,
-                setSelectedStartDate: (date) {
-                  setState(() {
-                    selectedStartDate = date;
-                  });
-                },
+                setSelectedStartDate: (date) => setState(() => selectedStartDate = date),
                 initialSelectedStartDate: selectedStartDate,
-                setSelectedEndDate: (date) {
-                  setState(() {
-                    selectedEndDate = date;
-                  });
-                },
+                setSelectedEndDate: (date) => setState(() => selectedEndDate = date),
                 initialSelectedEndDate: selectedEndDate,
-                afterAmountEnteredDismissed: (amountEntered) {
-                  if (widget.budget != null &&
-                      amountEntered != null &&
-                      budgetAmount != null) {
-                    amountEntered = amountRatioToPrimaryCurrencyGivenPk(
-                            Provider.of<AllWallets>(context, listen: false),
-                            selectedWalletPk) *
-                        amountEntered;
-                    if (budgetAmount < amountEntered &&
-                        increaseBudgetWarningShown == false) {
-                      increaseBudgetWarningShown = true;
-                      openPopup(
-                        context,
-                        title: "increase-budget-warning".tr(),
-                        description: "increase-budget-warning-description".tr(),
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.warning_outlined
-                            : Icons.warning_rounded,
-                        onSubmitLabel: "ok".tr(),
-                        onSubmit: () {
-                          popRoute(context);
-                        },
-                      );
-                    }
-                  }
-                },
-                setSelectedWalletPk: setSelectedWalletPk,
-                initialSelectedWalletPk: selectedWalletPk,
               ),
-              SizedBox(height: 10),
+              if (widget.budget == null)
+                SlipLine(
+                  label: "ps-slip-type".tr(),
+                  value: selectedAddedTransactionsOnly ? "added-only".tr() : "all-transactions".tr(),
+                  onTap: openBudgetTypeInfo,
+                ),
+              if (countsAll)
+                SlipLine(
+                  label: "categories".tr(),
+                  value: (selectedCategoryPksExclude ?? []).isNotEmpty
+                      ? "ps-slip-except".tr(namedArgs: {"n": selectedCategoryPksExclude!.length.toString()})
+                      : getSelectedCategoriesText(selectedCategoryPks),
+                  end: SlipArrow(slipCategories),
+                  onTap: () {
+                    hideSlipPad();
+                    setState(() => slipCategories = !slipCategories);
+                  },
+                ),
             ],
           ),
-          // SliverToBoxAdapter(
-          //   child: widget.budget == null
-          //       ? SizedBox.shrink()
-          //       : Padding(
-          //           padding: const EdgeInsetsDirectional.only(
-          //             start: 20,
-          //             end: 20,
-          //             bottom: 15,
-          //           ),
-          //           child: SettingsContainer(
-          //             isOutlined: true,
-          //             onTap: () async {
-          //               Budget budget = await createBudget();
-          //               pushRoute(
-          //                 context,
-          //                 StreamBuilder<Budget>(
-          //                   stream:
-          //                       database.getBudget(widget.budget!.budgetPk),
-          //                   builder: (context, snapshot) {
-          //                     if (snapshot.data == null)
-          //                       return SizedBox.shrink();
-          //                     return EditBudgetLimitsPage(
-          //                       budget: budget,
-          //                       currentIsAbsoluteSpendingLimit:
-          //                           snapshot.data!.isAbsoluteSpendingLimit,
-          //                     );
-          //                   },
-          //                 ),
-          //               );
-          //             },
-          //             title:  widget.budget?.income == true
-          //                ? "set-saving-goals".tr()
-          //                : "set-spending-goals".tr(),
-          //             icon: appStateSettings["outlinedIcons"]
-          //                 ? Icons.fact_check_outlined
-          //                 : Icons.fact_check_rounded,
-          //             iconScale: 1,
-          //             isWideOutlined: true,
-          //           ),
-          //         ),
-          // ),
-          SliverToBoxAdapter(
-            child: widget.budget == null
-                ? SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: 24,
-                      end: 24,
-                      bottom: 15,
-                    ),
-                    child: SettingsContainer(
-                      isOutlined: true,
-                      onTap: () async {
-                        Budget budget = await createBudget();
-                        pushRoute(
-                          context,
-                          StreamBuilder<Budget>(
-                            stream: database.getBudget(widget.budget!.budgetPk),
-                            builder: (context, snapshot) {
-                              if (snapshot.data == null)
-                                return SizedBox.shrink();
-                              return EditBudgetLimitsPage(
-                                budget: budget,
-                                currentIsAbsoluteSpendingLimit:
-                                    snapshot.data!.isAbsoluteSpendingLimit,
-                              );
-                            },
-                          ),
-                        );
+          if (slipCategories) ...[
+          SliverStickyLabelDivider(
+            info: "select-categories".tr(),
+            extraInfo: getSelectedCategoriesText(selectedCategoryPks),
+            visible:
+                !(selectedShared == true || selectedAddedTransactionsOnly) &&
+                    ((widget.budget != null &&
+                            widget.budget!.sharedKey == null &&
+                            widget.budget!.addedTransactionsOnly == false) ||
+                        widget.budget == null),
+            sliver: SliverToBoxAdapter(
+              child: AnimatedOpacity(
+                duration: Duration(milliseconds: 500),
+                opacity: (selectedCategoryPksExclude == null ||
+                        selectedCategoryPksExclude?.isEmpty == true)
+                    ? 1
+                    : 0.3,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(bottom: 5),
+                  child: AnimatedExpanded(
+                    expand: !(selectedShared == true ||
+                        selectedAddedTransactionsOnly),
+                    child: SelectCategory(
+                      horizontalList: true,
+                      selectedCategories: selectedCategoryPks,
+                      setSelectedCategories: (categories) {
+                        checkPopupBalanceCorrectionSelectedWarning(
+                            context, categories);
+                        setSelectedCategories(categories);
                       },
-                      title: selectedIncome
-                          ? "set-saving-goals".tr()
-                          : "set-spending-goals".tr(),
-                      icon: appStateSettings["outlinedIcons"]
-                          ? Icons.fact_check_outlined
-                          : Icons.fact_check_rounded,
-                      iconScale: 1,
-                      isWideOutlined: true,
+                      showSelectedAllCategoriesIfNoneSelected: true,
                     ),
                   ),
-          ),
-          SliverToBoxAdapter(
-            child: Container(
-              height: 65,
-              child: SelectColor(
-                horizontalList: true,
-                selectedColor: selectedColor,
-                setSelectedColor: setSelectedColor,
+                ),
               ),
             ),
           ),
+          SliverStickyLabelDivider(
+            info: "select-exclude-categories".tr(),
+            extraInfo: getSelectedCategoriesText(selectedCategoryPksExclude,
+                defaultText: "no-categories".tr()),
+            visible:
+                !(selectedShared == true || selectedAddedTransactionsOnly) &&
+                    ((widget.budget != null &&
+                            widget.budget!.sharedKey == null &&
+                            widget.budget!.addedTransactionsOnly == false) ||
+                        widget.budget == null),
+            sliver: SliverToBoxAdapter(
+              child: AnimatedOpacity(
+                duration: Duration(milliseconds: 500),
+                opacity: (selectedCategoryPks == null ||
+                        selectedCategoryPks?.isEmpty == true)
+                    ? 1
+                    : 0.3,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(bottom: 5),
+                  child: AnimatedExpanded(
+                    expand: !(selectedShared == true ||
+                        selectedAddedTransactionsOnly),
+                    child: SelectCategory(
+                      horizontalList: true,
+                      selectedCategories: selectedCategoryPksExclude,
+                      setSelectedCategories: (categories) {
+                        checkPopupBalanceCorrectionSelectedWarning(
+                            context, categories);
+                        setSelectedCategoriesExclude(categories);
+                      },
+                      showSelectedAllCategoriesIfNoneSelected: false,
+                      fadeOutWhenSelected: true,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          ],
+          ColumnSliver(
+            children: [
+              SlipColour(selected: selectedColor, onChanged: setSelectedColor),
+              if (all.list.map((w) => w.currency).toSet().length > 1)
+                SlipLine(
+                  label: "currency".tr(),
+                  value: wallet == null ? "" : getWalletStringName(all, wallet),
+                  onTap: () async {
+                    final result = await selectWalletPopup(context, selectedWallet: wallet, allowEditWallet: false, allowDeleteWallet: false);
+                    if (result is TransactionWallet) {
+                      setState(() {
+                        selectedWalletPk = result.walletPk;
+                        slipPadRound++;
+                      });
+                      determineBottomButton();
+                    }
+                  },
+                ),
+              slipMoreLine("ps-slip-budget-more".tr()),
+              SizedBox(height: slipMore ? 8 : 0),
+            ],
+          ),
+          if (slipMore) ...[
+          if (widget.budget != null)
+            SliverToBoxAdapter(
+              child: SettingsContainer(
+                onTap: () async {
+                  Budget budget = await createBudget();
+                  pushRoute(
+                    context,
+                    StreamBuilder<Budget>(
+                      stream: database.getBudget(widget.budget!.budgetPk),
+                      builder: (context, snapshot) {
+                        if (snapshot.data == null) return SizedBox.shrink();
+                        return EditBudgetLimitsPage(
+                          budget: budget,
+                          currentIsAbsoluteSpendingLimit: snapshot.data!.isAbsoluteSpendingLimit,
+                        );
+                      },
+                    ),
+                  );
+                },
+                title: selectedIncome ? "set-saving-goals".tr() : "set-spending-goals".tr(),
+                icon: appStateSettings["outlinedIcons"] ? Icons.fact_check_outlined : Icons.fact_check_rounded,
+                afterWidget: MoreChevron(color: getColor(context, "textLight")),
+              ),
+            ),
           // PocketSafe: own card colour
           if (widget.budget != null)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
+                padding: EdgeInsetsDirectional.zero,
                 child: CardColourSetting(storeKey: "budget:" + widget.budget!.budgetPk, onChanged: () => setState(() => canAddBudget = true)),
               ),
             ),
@@ -922,7 +903,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
           if (widget.budget != null)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
+                padding: EdgeInsetsDirectional.zero,
                 child: ShareThisSetting(
                     type: "budget",
                     pk: widget.budget!.budgetPk,
@@ -934,7 +915,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
           // PocketSafe: budget rollover (cumulative)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
+                padding: EdgeInsetsDirectional.zero,
                 child: SettingsContainerSwitch(
                   title: "ps-rollover".tr(),
                   description: "ps-rollover-desc".tr(),
@@ -948,7 +929,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
           if (widget.budget != null && !widget.budget!.income && psOn("budgetCap"))
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
+                padding: EdgeInsetsDirectional.zero,
                 child: SettingsContainerSwitch(
                   title: "ps-f-budgetCap".tr(),
                   description: "ps-cap-budget-desc".tr(),
@@ -958,12 +939,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
                 ),
               ),
             ),
-          SliverToBoxAdapter(
-              child: HorizontalBreak(
-            padding: EdgeInsetsDirectional.symmetric(vertical: 15),
-          )),
-
-          widget.budget != null
+          widget.budget != null || appStateSettings["sharedBudgets"] != true
               ? SliverToBoxAdapter(child: SizedBox.shrink())
               : SliverStickyLabelDivider(
                   info: "budget-type".tr(),
@@ -1256,80 +1232,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
               initiallySelectedWalletFks: selectedWalletFks,
             )),
           ),
-          SliverStickyLabelDivider(
-            info: "select-categories".tr(),
-            extraInfo: getSelectedCategoriesText(selectedCategoryPks),
-            visible:
-                !(selectedShared == true || selectedAddedTransactionsOnly) &&
-                    ((widget.budget != null &&
-                            widget.budget!.sharedKey == null &&
-                            widget.budget!.addedTransactionsOnly == false) ||
-                        widget.budget == null),
-            sliver: SliverToBoxAdapter(
-              child: AnimatedOpacity(
-                duration: Duration(milliseconds: 500),
-                opacity: (selectedCategoryPksExclude == null ||
-                        selectedCategoryPksExclude?.isEmpty == true)
-                    ? 1
-                    : 0.3,
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(bottom: 5),
-                  child: AnimatedExpanded(
-                    expand: !(selectedShared == true ||
-                        selectedAddedTransactionsOnly),
-                    child: SelectCategory(
-                      horizontalList: true,
-                      selectedCategories: selectedCategoryPks,
-                      setSelectedCategories: (categories) {
-                        checkPopupBalanceCorrectionSelectedWarning(
-                            context, categories);
-                        setSelectedCategories(categories);
-                      },
-                      showSelectedAllCategoriesIfNoneSelected: true,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          SliverStickyLabelDivider(
-            info: "select-exclude-categories".tr(),
-            extraInfo: getSelectedCategoriesText(selectedCategoryPksExclude,
-                defaultText: "no-categories".tr()),
-            visible:
-                !(selectedShared == true || selectedAddedTransactionsOnly) &&
-                    ((widget.budget != null &&
-                            widget.budget!.sharedKey == null &&
-                            widget.budget!.addedTransactionsOnly == false) ||
-                        widget.budget == null),
-            sliver: SliverToBoxAdapter(
-              child: AnimatedOpacity(
-                duration: Duration(milliseconds: 500),
-                opacity: (selectedCategoryPks == null ||
-                        selectedCategoryPks?.isEmpty == true)
-                    ? 1
-                    : 0.3,
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(bottom: 5),
-                  child: AnimatedExpanded(
-                    expand: !(selectedShared == true ||
-                        selectedAddedTransactionsOnly),
-                    child: SelectCategory(
-                      horizontalList: true,
-                      selectedCategories: selectedCategoryPksExclude,
-                      setSelectedCategories: (categories) {
-                        checkPopupBalanceCorrectionSelectedWarning(
-                            context, categories);
-                        setSelectedCategoriesExclude(categories);
-                      },
-                      showSelectedAllCategoriesIfNoneSelected: false,
-                      fadeOutWhenSelected: true,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          ],
         ],
         listWidgets: [
           widget.budget != null && widget.budget!.sharedKey != null
@@ -1337,8 +1240,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
                   budget: widget.budget!,
                 )
               : SizedBox.shrink(),
-          SizedBox(height: 13),
-          Container(height: 70),
+          SizedBox(height: slipPad ? 390 : 83),
         ],
       ),
     );
@@ -1499,59 +1401,44 @@ class BudgetDetails extends StatefulWidget {
   const BudgetDetails({
     super.key,
     required this.determineBottomButton,
-    required this.setSelectedAmount,
     required this.setSelectedPeriodLength,
     required this.setSelectedRecurrence,
     required this.setSelectedStartDate,
     required this.setSelectedEndDate,
-    this.setSelectedWalletPk,
-    this.initialSelectedWalletPk,
-    this.initialSelectedAmount,
     this.initialSelectedPeriodLength,
     this.initialSelectedStartDate,
     this.initialSelectedEndDate,
     this.initialSelectedRecurrence,
-    this.afterAmountEnteredDismissed,
     this.showCurrentPeriod = false,
   });
   final Function determineBottomButton;
-  final Function(double, String) setSelectedAmount;
   final Function(int) setSelectedPeriodLength;
   final Function(String) setSelectedRecurrence;
   final Function(DateTime) setSelectedStartDate;
   final Function(DateTime?) setSelectedEndDate;
-  final Function(String)? setSelectedWalletPk;
-  final String? initialSelectedWalletPk;
-  final double? initialSelectedAmount;
   final int? initialSelectedPeriodLength;
   final DateTime? initialSelectedStartDate;
   final DateTime? initialSelectedEndDate;
   final String? initialSelectedRecurrence;
-  final Function(double? amountEntered)? afterAmountEnteredDismissed;
   final bool showCurrentPeriod;
   @override
   State<BudgetDetails> createState() => _BudgetDetailsState();
 }
 
 class _BudgetDetailsState extends State<BudgetDetails> {
-  late double? selectedAmount;
   late int selectedPeriodLength;
   late DateTime selectedStartDate;
   late DateTime? selectedEndDate;
   late String selectedRecurrence;
   String selectedRecurrenceDisplay = "month";
-  late String selectedWalletPk;
 
   @override
   void initState() {
-    selectedAmount = widget.initialSelectedAmount;
     selectedPeriodLength = widget.initialSelectedPeriodLength ?? 1;
     selectedStartDate =
         widget.initialSelectedStartDate ?? DateTime.now().firstDayOfMonth();
     selectedEndDate = widget.initialSelectedEndDate;
     selectedRecurrence = widget.initialSelectedRecurrence ?? "Monthly";
-    selectedWalletPk =
-        widget.initialSelectedWalletPk ?? appStateSettings["selectedWalletPk"];
 
     if (selectedPeriodLength == 1) {
       selectedRecurrenceDisplay = nameRecurrence[selectedRecurrence];
@@ -1559,49 +1446,6 @@ class _BudgetDetailsState extends State<BudgetDetails> {
       selectedRecurrenceDisplay = namesRecurrence[selectedRecurrence];
     }
     super.initState();
-  }
-
-  Future<void> selectAmount(BuildContext context) async {
-    await openBottomSheet(
-      context,
-      fullSnap: true,
-      PopupFramework(
-        title: "enter-amount".tr(),
-        hasPadding: false,
-        underTitleSpace: false,
-        child: SelectAmount(
-          hideWalletPickerIfOneCurrency: true,
-          onlyShowCurrencyIcon: true,
-          amountPassed: selectedAmount.toString(),
-          setSelectedAmount: (amount, calculation) {
-            widget.setSelectedAmount(amount.abs(), calculation);
-            setState(() {
-              selectedAmount = amount.abs();
-            });
-            widget.determineBottomButton();
-          },
-          next: () async {
-            popRoute(context);
-          },
-          nextLabel: "set-amount".tr(),
-          enableWalletPicker: true,
-          padding: EdgeInsetsDirectional.symmetric(horizontal: 18),
-          setSelectedWalletPk: (walletPk) {
-            setState(() {
-              selectedWalletPk = walletPk;
-            });
-            if (widget.setSelectedWalletPk != null) {
-              widget.setSelectedWalletPk!(walletPk);
-            }
-          },
-          walletPkForCurrency: selectedWalletPk,
-          selectedWalletPk: selectedWalletPk,
-        ),
-      ),
-    );
-    if (widget.afterAmountEnteredDismissed != null) {
-      widget.afterAmountEnteredDismissed!(selectedAmount);
-    }
   }
 
   Future<void> selectPeriodLength(BuildContext context) async {
@@ -1724,244 +1568,81 @@ class _BudgetDetailsState extends State<BudgetDetails> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: 10, end: 10),
-          child: Wrap(
-            crossAxisAlignment: WrapCrossAlignment.end,
-            alignment: WrapAlignment.center,
-            children: [
-              IntrinsicWidth(
-                child: TappableTextEntry(
-                  title: convertToMoney(mask: false,
-                    Provider.of<AllWallets>(context),
-                    selectedAmount ?? 0,
-                    currencyKey: Provider.of<AllWallets>(context, listen: true)
-                        .indexedByPk[selectedWalletPk]
-                        ?.currency,
+    final custom = selectedRecurrence == "Custom";
+    final DateTimeRange? now = !widget.showCurrentPeriod || custom || selectedPeriodLength < 1
+        ? null
+        : getBudgetDate(
+            Budget(
+              startDate: selectedStartDate,
+              periodLength: selectedPeriodLength,
+              reoccurrence: enumRecurrence[selectedRecurrence],
+              budgetPk: "-1",
+              name: "",
+              amount: 0,
+              endDate: DateTime.now(),
+              addedTransactionsOnly: false,
+              dateCreated: DateTime.now(),
+              pinned: false,
+              order: -1,
+              walletFk: "",
+              isAbsoluteSpendingLimit: false,
+              income: false,
+              archived: false,
+            ),
+            DateTime.now(),
+          );
+    return Column(children: [
+      SlipLine(
+        label: "ps-slip-repeats".tr(),
+        value: custom ? "custom".tr() : selectedRecurrenceDisplay.toString().toLowerCase().tr().capitalizeFirst,
+        onTap: () => selectRecurrence(context),
+        // how many days, weeks, months…
+        end: custom
+            ? null
+            : InkWell(
+                onTap: () => selectPeriodLength(context),
+                child: Semantics(
+                  button: true,
+                  label: "enter-period-length".tr(),
+                  child: Container(
+                    constraints: const BoxConstraints(minWidth: 48, minHeight: 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(border: Border.all(color: getColor(context, "black"))),
+                    child: TextFont(text: "\u00d7 " + selectedPeriodLength.toString(), fontSize: 16, fontWeight: FontWeight.bold),
                   ),
-                  placeholder: convertToMoney(mask: false,
-                    Provider.of<AllWallets>(context),
-                    0,
-                    currencyKey: Provider.of<AllWallets>(context, listen: true)
-                        .indexedByPk[selectedWalletPk]
-                        ?.currency,
-                  ),
-                  showPlaceHolderWhenTextEquals: convertToMoney(mask: false,
-                    Provider.of<AllWallets>(context),
-                    0,
-                    currencyKey: Provider.of<AllWallets>(context, listen: true)
-                        .indexedByPk[selectedWalletPk]
-                        ?.currency,
-                  ),
-                  onTap: () {
-                    selectAmount(context);
-                  },
-                  fontSize: 35,
-                  fontWeight: FontWeight.bold,
-                  internalPadding: EdgeInsetsDirectional.symmetric(
-                      vertical: 2, horizontal: 4),
-                  padding: EdgeInsetsDirectional.symmetric(
-                      vertical: 10, horizontal: 3),
                 ),
               ),
-              IntrinsicWidth(
-                child: Row(
-                  children: [
-                    selectedRecurrence != "Custom"
-                        ? TappableTextEntry(
-                            title: "/ " + selectedPeriodLength.toString(),
-                            placeholder: "/ 0",
-                            showPlaceHolderWhenTextEquals: "/ 0",
-                            onTap: () {
-                              selectPeriodLength(context);
-                            },
-                            fontSize: 25,
-                            fontWeight: FontWeight.bold,
-                            internalPadding: EdgeInsetsDirectional.symmetric(
-                                vertical: 4, horizontal: 4),
-                            padding: EdgeInsetsDirectional.symmetric(
-                                vertical: 10, horizontal: 3),
-                          )
-                        : TextFont(
-                            text: " /",
-                            fontSize: 25,
-                            fontWeight: FontWeight.bold,
-                          ),
-                    TappableTextEntry(
-                      title: selectedRecurrenceDisplay
-                          .toString()
-                          .toLowerCase()
-                          .tr()
-                          .toLowerCase(),
-                      placeholder: "",
-                      onTap: () {
-                        selectRecurrence(context);
-                      },
-                      fontSize: 25,
-                      fontWeight: FontWeight.bold,
-                      internalPadding: EdgeInsetsDirectional.symmetric(
-                          vertical: 4, horizontal: 4),
-                      padding: EdgeInsetsDirectional.symmetric(
-                          vertical: 10, horizontal: 3),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        Transform.translate(
-          offset: Offset(
-              0,
-              selectedEndDate == null && selectedRecurrence == "Custom"
-                  ? 0
-                  : -5),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
-            child: selectedRecurrence != "Custom"
-                ? Tappable(
-                    onTap: () {
-                      selectStartDate(context);
-                    },
-                    color: Colors.transparent,
-                    borderRadius: 15,
-                    child: Container(
-                      padding: EdgeInsetsDirectional.symmetric(
-                          horizontal: 5, vertical: 8),
-                      child: Center(
-                        child: Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.end,
-                          runAlignment: WrapAlignment.center,
-                          alignment: WrapAlignment.center,
-                          children: [
-                            Padding(
-                              padding:
-                                  const EdgeInsetsDirectional.only(bottom: 5.8),
-                              child: TextFont(
-                                text: "beginning".tr() + " ",
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            IgnorePointer(
-                              child: TappableTextEntry(
-                                title:
-                                    getWordedDateShortMore(selectedStartDate),
-                                placeholder: "",
-                                onTap: () {},
-                                fontSize: 25,
-                                fontWeight: FontWeight.bold,
-                                internalPadding:
-                                    EdgeInsetsDirectional.symmetric(
-                                        vertical: 2, horizontal: 4),
-                                padding: EdgeInsetsDirectional.symmetric(
-                                    vertical: 0, horizontal: 5),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  )
-                : Tappable(
-                    onTap: () {
-                      selectDateRange(context);
-                    },
-                    color: Colors.transparent,
-                    borderRadius: 15,
-                    child: Container(
-                      padding: EdgeInsetsDirectional.symmetric(
-                          horizontal: 5, vertical: 8),
-                      child: Center(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            IgnorePointer(
-                              child: TappableTextEntry(
-                                title: selectedEndDate == null
-                                    ? null
-                                    : getWordedDateShort(selectedStartDate) +
-                                        " – " +
-                                        getWordedDateShort(selectedEndDate!),
-                                placeholder: "select-custom-period".tr(),
-                                onTap: () {},
-                                fontSize: 25,
-                                fontWeight: FontWeight.bold,
-                                internalPadding:
-                                    EdgeInsetsDirectional.symmetric(
-                                        vertical: 2, horizontal: 4),
-                                padding: EdgeInsetsDirectional.symmetric(
-                                    vertical: 0, horizontal: 5),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+      ),
+      if (custom)
+        SlipLine(
+          label: "ps-slip-period".tr(),
+          value: selectedEndDate == null
+              ? "select-custom-period".tr()
+              : getWordedDateShort(selectedStartDate) + " – " + getWordedDateShort(selectedEndDate!),
+          empty: selectedEndDate == null,
+          onTap: () => selectDateRange(context),
+        )
+      else
+        SlipLine(
+          label: "ps-slip-starts".tr(),
+          value: getWordedDateShortMore(selectedStartDate),
+          onTap: () => selectStartDate(context),
+          end: now == null
+              ? null
+              : Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 8),
+                  child: Tooltip(
+                    message: "current-period".tr(),
+                    child: TextFont(
+                      text: getWordedDateShort(now.start) + " – " + getWordedDateShort(now.end),
+                      fontSize: 14,
+                      textColor: getColor(context, "textLight"),
                     ),
                   ),
-          ),
-        ),
-        if (widget.showCurrentPeriod)
-          AnimatedExpanded(
-            expand:
-                enumRecurrence[selectedRecurrence] != BudgetReoccurence.custom,
-            child: Builder(builder: (context) {
-              DateTimeRange budgetRange = getBudgetDate(
-                Budget(
-                  startDate: selectedStartDate,
-                  periodLength: selectedPeriodLength,
-                  reoccurrence: enumRecurrence[selectedRecurrence],
-                  budgetPk: "-1",
-                  name: "",
-                  amount: 0,
-                  endDate: DateTime.now(),
-                  addedTransactionsOnly: false,
-                  dateCreated: DateTime.now(),
-                  pinned: false,
-                  order: -1,
-                  walletFk: "",
-                  isAbsoluteSpendingLimit: false,
-                  income: false,
-                  archived: false,
                 ),
-                DateTime.now(),
-              );
-              String text = "current-period".tr() +
-                  "\n" +
-                  getWordedDateShortMore(budgetRange.start) +
-                  " – " +
-                  getWordedDateShortMore(budgetRange.end);
-              return Row(
-                mainAxisSize: MainAxisSize.max,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Flexible(
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        bottom: 10,
-                        top: 5,
-                      ),
-                      child: AnimatedSizeSwitcher(
-                        child: TextFont(
-                          key: ValueKey(text),
-                          text: text,
-                          fontSize: 14.5,
-                          maxLines: 4,
-                          textColor: getColor(context, "textLight"),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            }),
-          ),
-      ],
-    );
+        ),
+    ]);
   }
 }
 

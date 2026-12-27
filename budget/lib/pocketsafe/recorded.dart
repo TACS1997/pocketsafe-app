@@ -12,6 +12,7 @@ import 'package:budget/widgets/openPopup.dart' show RoutesToPopAfterDelete;
 import 'package:budget/widgets/openSnackbar.dart';
 import 'package:drift/drift.dart' show BooleanExpressionOperators, ComparableExpr;
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:flutter/material.dart';
 
 /// add: nothing like it, or the user said it's another one · used: it was already there, now updated · closed: no answer
@@ -50,8 +51,7 @@ Future<Recorded> checkRecorded(BuildContext context,
             "what": [title, if (cents != 0) caughtMoney(context, cents), day.format(date)].join(", "),
           })),
           for (final e in found)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
+            LivroListTile(
               title: Text(e.title.trim().isEmpty ? "ps-recorded-untitled".tr() : e.title),
               subtitle: Text([
                 caughtMoney(context, -e.cents),

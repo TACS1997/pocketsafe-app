@@ -102,6 +102,8 @@ void main() {
     await t.pumpAndSettle();
     final row = find.text("Warn when a scheduled payment isn't covered");
     await t.scrollUntilVisible(row, 200, scrollable: find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(t.element(row), alignment: 0.3); // clear of the Save button
+    await t.pumpAndSettle();
     await t.tap(row);
     await t.pumpAndSettle();
     expect(coverOn(wallet.walletPk), false);

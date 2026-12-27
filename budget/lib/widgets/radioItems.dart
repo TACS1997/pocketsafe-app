@@ -1,6 +1,7 @@
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
-import 'package:budget/widgets/tappable.dart';
+import 'package:budget/colors.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:flutter/material.dart';
 
@@ -58,104 +59,35 @@ class _RadioItemsState<T> extends State<RadioItems<T>> {
       if (item == null && widget.ifNullSelectNone == true) selected = false;
       bool noDescription =
           widget.getDescription == null || widget.getDescription!(item) == "";
+      final colour = widget.colorFilter?.call(item);
       children.add(
-        AnimatedSwitcher(
-          duration: Duration(milliseconds: 150),
-          child: Tappable(
-            key: ValueKey((currentValue == item).toString()),
-            onLongPress: widget.onLongPress != null
-                ? () => widget.onLongPress!(item)
-                : null,
-            borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 15,
-            color: selected
-                ? Theme.of(context).colorScheme.secondaryContainer
-                : Colors.transparent,
-            onTap: () {
-              setState(() {
-                currentValue = item;
-              });
-              widget.onChanged(item);
-            },
-            child: ListTile(
-              contentPadding: EdgeInsetsDirectional.only(
-                  start: 16, end: widget.getEndInfo == null ? 16 : 7),
-              title: Transform.translate(
-                offset: Offset(-12, 0).withDirectionality(context),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (widget.itemsAreFonts == true &&
-                              (item != "Avenir" ||
-                                  appStateSettings["font"] != "Avenir"))
-                            Text(
-                              widget.displayFilter == null
-                                  ? item.toString()
-                                  : widget.displayFilter!(item),
-                              style: TextStyle(
-                                fontSize: noDescription ? 18 : 16,
-                                fontFamily: item.toString(),
-                              ),
-                            ),
-                          if (widget.itemsAreFonts == false ||
-                              (item == "Avenir" &&
-                                  appStateSettings["font"] == "Avenir"))
-                            TextFont(
-                              fontSize: noDescription ? 18 : 16,
-                              text: widget.displayFilter == null
-                                  ? item.toString()
-                                  : widget.displayFilter!(item),
-                              maxLines: 3,
-                            ),
-                          noDescription
-                              ? SizedBox.shrink()
-                              : TextFont(
-                                  fontSize: 14,
-                                  text: widget.getDescription == null
-                                      ? ""
-                                      : widget.getDescription!(item),
-                                  maxLines: 3,
-                                ),
-                        ],
-                      ),
-                    ),
-                    if (widget.getEndInfo != null)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(start: 3),
-                        child: TextFont(
-                          fontSize: noDescription ? 18 : 16,
-                          text: widget.getEndInfo == null
-                              ? ""
-                              : widget.getEndInfo!(item),
-                          maxLines: 3,
-                          textAlign: TextAlign.end,
-                        ),
-                      ),
-                  ],
+        LivroOption(
+          mark: LivroTick(selected, colour: colour, icon: null),
+          onLongPress: widget.onLongPress != null ? () => widget.onLongPress!(item) : null,
+          onTap: () {
+            setState(() {
+              currentValue = item;
+            });
+            widget.onChanged(item);
+          },
+          end: widget.getEndInfo == null ? null : TextFont(fontSize: 15, text: widget.getEndInfo!(item), maxLines: 3, textAlign: TextAlign.end),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (widget.itemsAreFonts == true && (item != "Avenir" || appStateSettings["font"] != "Avenir"))
+                Text(
+                  widget.displayFilter == null ? item.toString() : widget.displayFilter!(item),
+                  style: TextStyle(fontSize: 17, fontFamily: item.toString()),
+                )
+              else
+                TextFont(
+                  fontSize: 17,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                  text: widget.displayFilter == null ? item.toString() : widget.displayFilter!(item),
+                  maxLines: 3,
                 ),
-              ),
-              dense: true,
-              leading: Radio<String>(
-                visualDensity: VisualDensity.compact,
-                value: selected ? "true" : "false",
-                groupValue: "true",
-                onChanged: (_) {
-                  setState(() {
-                    currentValue = item;
-                  });
-                  widget.onChanged(item);
-                },
-                fillColor: widget.colorFilter != null &&
-                        widget.colorFilter!(item) != null
-                    ? MaterialStateColor.resolveWith(
-                        (states) => widget.colorFilter!(item)!)
-                    : null,
-                activeColor: Theme.of(context).colorScheme.primary,
-              ),
-            ),
+              if (!noDescription) TextFont(fontSize: 14, text: widget.getDescription!(item), maxLines: 3, textColor: getColor(context, "textLight")),
+            ],
           ),
         ),
       );
@@ -246,86 +178,30 @@ class _CheckItemsState<T> extends State<CheckItems<T>> {
   @override
   Widget build(BuildContext context) {
     List<Widget> children = [];
-    double borderRadius = getPlatform() == PlatformOS.isIOS ? 10 : 15;
     for (int itemIndex = 0; itemIndex < widget.items.length; itemIndex++) {
       T item = widget.items[itemIndex];
       bool selected = false;
       if (currentValues.contains(item) || widget.allSelected) selected = true;
-      bool isAfterSelected =
-          widget.allSelected && itemIndex != widget.items.length - 1 ||
-              nullIfIndexOutOfRange(widget.items, itemIndex + 1) != null &&
-                  currentValues.contains(widget.items[itemIndex + 1]);
-      bool isBeforeSelected = widget.allSelected && itemIndex != 0 ||
-          nullIfIndexOutOfRange(widget.items, itemIndex - 1) != null &&
-              currentValues.contains(widget.items[itemIndex - 1]);
       children.add(
-        AnimatedSwitcher(
-          duration: Duration(milliseconds: 150),
-          child: Tappable(
-            customBorderRadius: BorderRadius.vertical(
-              top: Radius.circular(0),
-              bottom: Radius.circular(0),
-            ),
-            key: ValueKey(selected.toString()),
-            onLongPress: widget.onLongPress != null
-                ? () => widget.onLongPress!(item)
-                : null,
-            borderRadius: borderRadius,
-            color: selected
-                ? Theme.of(context).colorScheme.secondaryContainer
-                : Colors.transparent,
-            onTap: () {
-              setState(() {
-                int index = currentValues.indexOf(item);
-                if (index != -1) {
-                  currentValues.removeAt(index);
-                } else {
-                  currentValues.add(item);
-                }
-              });
-              widget.onChanged(currentValues);
-            },
-            child: ListTile(
-              minVerticalPadding: widget.minVerticalPadding,
-              title: Transform.translate(
-                offset: Offset(-12, 0).withDirectionality(context),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextFont(
-                        fontSize: 18,
-                        text: widget.displayFilter == null
-                            ? item.toString()
-                            : widget.displayFilter!(item, itemIndex),
-                        maxLines: 3,
-                      ),
-                    ),
-                    widget.buildSuffix != null
-                        ? widget.buildSuffix!(currentValues, item, selected,
-                            addEntry, removeEntry)
-                        : SizedBox.shrink()
-                  ],
-                ),
-              ),
-              dense: true,
-              contentPadding: EdgeInsetsDirectional.only(end: 0, start: 16),
-              leading: Padding(
-                padding: const EdgeInsetsDirectional.only(end: 5),
-                child: selected
-                    ? Icon(
-                        widget.selectedIcon ?? Icons.check_box,
-                        color: widget.colorFilter != null
-                            ? widget.colorFilter!(item)
-                            : null,
-                      )
-                    : Icon(
-                        widget.unSelectedIcon ?? Icons.check_box_outline_blank,
-                        color: widget.colorFilter != null
-                            ? widget.colorFilter!(item)
-                            : null,
-                      ),
-              ),
-            ),
+        LivroOption(
+          mark: LivroTick(selected, colour: widget.colorFilter?.call(item), icon: selected ? widget.selectedIcon : widget.unSelectedIcon),
+          onLongPress: widget.onLongPress != null ? () => widget.onLongPress!(item) : null,
+          onTap: () {
+            setState(() {
+              int index = currentValues.indexOf(item);
+              if (index != -1) {
+                currentValues.removeAt(index);
+              } else {
+                currentValues.add(item);
+              }
+            });
+            widget.onChanged(currentValues);
+          },
+          end: widget.buildSuffix?.call(currentValues, item, selected, addEntry, removeEntry),
+          child: TextFont(
+            fontSize: 17,
+            text: widget.displayFilter == null ? item.toString() : widget.displayFilter!(item, itemIndex),
+            maxLines: 3,
           ),
         ),
       );
@@ -334,4 +210,23 @@ class _CheckItemsState<T> extends State<CheckItems<T>> {
       children: children,
     );
   }
+}
+
+/// One choice of a drawer: a square mark, the words, and a rule below.
+class LivroOption extends StatelessWidget {
+  const LivroOption({super.key, required this.mark, required this.child, this.end, this.onTap, this.onLongPress});
+  final Widget mark, child;
+  final Widget? end;
+  final VoidCallback? onTap, onLongPress;
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
+          child: Row(children: [mark, SizedBox(width: 14), Expanded(child: child), if (end != null) ...[SizedBox(width: 8), end!]]),
+        ),
+      );
 }

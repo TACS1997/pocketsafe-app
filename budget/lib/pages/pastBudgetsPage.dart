@@ -9,6 +9,7 @@ import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/budgetHistoryLineGraph.dart';
 import 'package:budget/pages/budgetPage.dart';
+import 'package:budget/pocketsafe/budgetPages.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/widgets/animatedCircularProgress.dart';
 import 'package:budget/widgets/budgetContainer.dart';
@@ -274,22 +275,8 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
 
     return PageFramework(
       backgroundColor: pageBackgroundColor,
-      appBarBackgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-      appBarBackgroundColorStart: pageBackgroundColor,
       key: budgetHistoryKey,
-      title: "history".tr(),
-      subtitle: TextFont(
-        text: widget.budget.name,
-        fontSize: getCenteredTitle(context: context, backButtonEnabled: true) ==
-                    true &&
-                getCenteredTitleSmall(
-                        context: context, backButtonEnabled: true) ==
-                    false
-            ? 30
-            : 22,
-        maxLines: 5,
-        fontWeight: FontWeight.bold,
-      ),
+      title: "${"history".tr()}: ${widget.budget.name}",
       actions: [
         IconButton(
           tooltip: "watch-categories".tr(),
@@ -324,8 +311,6 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
           ),
         ),
       ],
-      subtitleSize: 10,
-      subtitleAlignment: AlignmentDirectional.bottomStart,
       textColor: getColor(context, "black"),
       dragDownToDismiss: true,
       slivers: [
@@ -342,7 +327,7 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
                           vertical: 7, horizontal: 0),
                       color: pageBackgroundColor,
                       child: Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 5),
+                        padding: EdgeInsetsDirectional.only(end: selectedCategoryFks.isEmpty ? 0 : 5),
                         child: StreamBuilder<Map<String, TransactionCategory>>(
                             stream: database.watchAllCategoriesMapped(),
                             builder: (context, snapshotCategoriesMapped) {
@@ -351,6 +336,14 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
                                   stream: mergedStreamsBudgetTotal,
                                   builder: (context, snapshot) {
                                     if (snapshot.hasData) {
+                                      if (selectedCategoryFks.isEmpty)
+                                        return BudgetColumns(
+                                          budget: widget.budget,
+                                          ranges: dateTimeRanges,
+                                          spent: [for (final v in snapshot.data!) (v ?? 0) * determineBudgetPolarity(widget.budget)],
+                                          limit: budgetAmount,
+                                          onPick: (i) => _pastBudgetContainerListStateStateKey.currentState?.setTouchedBudgetIndex(i == null ? null : amountLoaded - 1 - i),
+                                        );
                                       double maxY = 0.1;
                                       double minY = -0.00000000000001;
                                       List<FlSpot> spots = [];
@@ -518,7 +511,7 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
                             }),
                       ),
                     ),
-                    Transform.translate(
+                    if (selectedCategoryFks.isNotEmpty) Transform.translate(
                       offset: Offset(0, -1),
                       child: Container(
                         height: 12,
@@ -535,7 +528,7 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
                         ),
                       ),
                     ),
-                    LoadMorePeriodsButton(
+                    if (selectedCategoryFks.isNotEmpty) LoadMorePeriodsButton(
                       onPressed: () {
                         if (amountLoadedPressedOnce == false) {
                           setState(() {
@@ -793,8 +786,6 @@ class _PastBudgetContainerListState extends State<PastBudgetContainerList> {
             ? SliverPadding(
                 padding: EdgeInsetsDirectional.only(
                   bottom: 15,
-                  start: getPlatform() == PlatformOS.isIOS ? 0 : 13,
-                  end: getPlatform() == PlatformOS.isIOS ? 0 : 13,
                 ),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
@@ -809,22 +800,11 @@ class _PastBudgetContainerListState extends State<PastBudgetContainerList> {
                             boxShadow: getPlatform() == PlatformOS.isIOS ||
                                     appStateSettings["materialYou"]
                                 ? []
-                                : touchedBudgetIndex == null ||
-                                        widget.amountLoaded -
-                                                touchedBudgetIndex! -
-                                                1 ==
-                                            index
-                                    ? boxShadowCheck(boxShadowGeneral(context))
-                                    : [BoxShadow(color: Colors.transparent)],
+                                : [],
                           ),
                           padding: getPlatform() == PlatformOS.isIOS
                               ? EdgeInsetsDirectional.zero
-                              : EdgeInsetsDirectional.only(
-                                  bottom: touchedBudgetIndex != null ||
-                                          index == widget.amountLoaded - 1
-                                      ? 0
-                                      : 10,
-                                ),
+                              : EdgeInsetsDirectional.zero,
                           child: AnimatedExpanded(
                             expand: touchedBudgetIndex == null ||
                                 widget.amountLoaded - touchedBudgetIndex! - 1 ==
@@ -852,12 +832,11 @@ class _PastBudgetContainerListState extends State<PastBudgetContainerList> {
             : SliverPadding(
                 padding: getPlatform() == PlatformOS.isIOS
                     ? EdgeInsetsDirectional.zero
-                    : EdgeInsetsDirectional.only(
-                        bottom: 15, start: 13, end: 13),
+                    : EdgeInsetsDirectional.only(bottom: 15),
                 sliver: SliverGrid(
                   gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 600,
-                    mainAxisExtent: 95,
+                    mainAxisExtent: 70,
                     crossAxisSpacing:
                         getPlatform() == PlatformOS.isIOS ? 0 : 10,
                   ),
@@ -881,7 +860,7 @@ class _PastBudgetContainerListState extends State<PastBudgetContainerList> {
                               boxShadow: getPlatform() == PlatformOS.isIOS ||
                                       appStateSettings["materialYou"]
                                   ? []
-                                  : boxShadowCheck(boxShadowGeneral(context)),
+                                  : [],
                             ),
                             child: AddTopAndBottomBorderIfIOS(
                               enabled: getPlatform() == PlatformOS.isIOS,
@@ -889,7 +868,7 @@ class _PastBudgetContainerListState extends State<PastBudgetContainerList> {
                                 padding: getPlatform() == PlatformOS.isIOS
                                     ? EdgeInsetsDirectional.symmetric(
                                         vertical: 13.0 / 2)
-                                    : EdgeInsetsDirectional.only(bottom: 13.0),
+                                    : EdgeInsetsDirectional.zero,
                                 child: PastBudgetContainer(
                                   budget: widget.budget,
                                   smallBudgetContainer: true,
@@ -957,12 +936,6 @@ class PastBudgetContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color progressForegroundColor = dynamicPastel(
-        context, Theme.of(context).colorScheme.primary,
-        amountLight: 0.4, amountDark: 0.2);
-    Color progressBackgroundColor =
-        Theme.of(context).colorScheme.secondaryContainer;
-    Color progressOverageColor = Theme.of(context).colorScheme.tertiary;
     double fullAmount = budgetAmountToPrimaryCurrency(
         Provider.of<AllWallets>(context, listen: true), budget, at: dateForRange);
     DateTime dateForRangeLocal =
@@ -994,251 +967,27 @@ class PastBudgetContainer extends StatelessWidget {
           final double budgetAmount = cappedBudget(
               budget, fullAmount, totalSpent, budgetRange, context: context); // PocketSafe
 
-          return Padding(
-            padding:
-                EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 10),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.max,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Flexible(
-                              child: TextFont(
-                                text: getPercentBetweenDates(
-                                            budgetRange, DateTime.now()) <=
-                                        100
-                                    ? "current-period".tr()
-                                    : getWordedDateShortMore(budgetRange.start),
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(
-                                bottom: 2,
-                                start: 5,
-                              ),
-                              child: TextFont(
-                                text: budgetRange.start.year !=
-                                        DateTime.now().year
-                                    ? budgetRange.start.year.toString()
-                                    : "",
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 2),
-                        budgetAmount - totalSpent >= 0
-                            ? Row(
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      Container(
-                                        child: CountNumber(
-                                          count: appStateSettings[
-                                                  "showTotalSpentForBudget"]
-                                              ? totalSpent
-                                              : budgetAmount - totalSpent,
-                                          duration: Duration(milliseconds: 700),
-                                          initialCount: (0),
-                                          textBuilder: (number) {
-                                            return TextFont(
-                                              text: convertToMoney(
-                                                  Provider.of<AllWallets>(
-                                                      context),
-                                                  number,
-                                                  finalNumber: appStateSettings[
-                                                          "showTotalSpentForBudget"]
-                                                      ? totalSpent
-                                                      : budgetAmount -
-                                                          totalSpent),
-                                              fontSize: 16,
-                                              textAlign: TextAlign.start,
-                                              fontWeight: FontWeight.bold,
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                      Padding(
-                                        padding:
-                                            const EdgeInsetsDirectional.only(
-                                                bottom: 0.5),
-                                        child: Container(
-                                          child: TextFont(
-                                            text: getBudgetSpentText(
-                                                    budget.income) +
-                                                convertToMoney(
-                                                    Provider.of<AllWallets>(
-                                                        context),
-                                                    budgetAmount),
-                                            fontSize: 12,
-                                            textAlign: TextAlign.start,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              )
-                            : Row(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Container(
-                                    child: CountNumber(
-                                      count: appStateSettings[
-                                              "showTotalSpentForBudget"]
-                                          ? totalSpent
-                                          : totalSpent - budgetAmount,
-                                      duration: Duration(milliseconds: 700),
-                                      initialCount: (0),
-                                      textBuilder: (number) {
-                                        return TextFont(
-                                          text: convertToMoney(
-                                              Provider.of<AllWallets>(context),
-                                              number,
-                                              finalNumber: appStateSettings[
-                                                      "showTotalSpentForBudget"]
-                                                  ? totalSpent
-                                                  : totalSpent - budgetAmount),
-                                          fontSize: 16,
-                                          textAlign: TextAlign.start,
-                                          fontWeight: FontWeight.bold,
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                  Flexible(
-                                    child: Container(
-                                      padding: const EdgeInsetsDirectional.only(
-                                          bottom: 0),
-                                      child: TextFont(
-                                        text: getBudgetOverSpentText(
-                                                budget.income) +
-                                            convertToMoney(
-                                                Provider.of<AllWallets>(
-                                                    context),
-                                                budgetAmount),
-                                        fontSize: 12,
-                                        textAlign: TextAlign.start,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                      ],
-                    ),
-                  ),
-                ),
-                SizedBox(width: 20),
-                Stack(
-                  alignment: AlignmentDirectional.center,
-                  children: [
-                    Padding(
-                      padding: EdgeInsetsDirectional.all(5 / 2),
-                      child: Container(
-                        width: 50,
-                        child: CountNumber(
-                          count: budgetAmount == 0
-                              ? 0
-                              : (totalSpent / budgetAmount * 100),
-                          duration: Duration(milliseconds: 1000),
-                          initialCount: (0),
-                          textBuilder: (value) {
-                            return TextFont(
-                              autoSizeText: true,
-                              text: convertToPercent(value,
-                                  numberDecimals: 0, useLessThanZero: true),
-                              fontSize: 16,
-                              textAlign: TextAlign.center,
-                              fontWeight: FontWeight.bold,
-                              overflow: TextOverflow.fade,
-                              softWrap: false,
-                              maxLines: 1,
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                    Container(
-                      height: 60,
-                      width: 60,
-                      child: AnimatedCircularProgress(
-                        percent: (totalSpent / budgetAmount).abs(),
-                        backgroundColor: progressBackgroundColor,
-                        foregroundColor: progressForegroundColor,
-                        overageColor: progressOverageColor,
-                        overageShadowColor: getColor(context, "white"),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+          return BudgetPeriodRow(
+            budget: budget,
+            range: budgetRange,
+            spent: totalSpent,
+            amount: budgetAmount,
+            onTap: () => pushRoute(
+              context,
+              BudgetPage(
+                budgetPk: budget.budgetPk,
+                dateForRange: dateForRangeLocal,
+                dateForRangeIndex: dateForRangeIndex,
+                openedFromHistory: true,
+              ),
             ),
           );
         } else {
-          return Container(height: 80, width: double.infinity);
+          return Container(height: 58, width: double.infinity);
         }
       },
     );
-    return Container(
-      child: OpenContainerNavigation(
-        borderRadius: getPlatform() == PlatformOS.isIOS ? 0 : 18,
-        closedColor: getPlatform() == PlatformOS.isIOS
-            ? backgroundColor
-            : appStateSettings["materialYou"]
-                ? dynamicPastel(
-                    context,
-                    Theme.of(context).colorScheme.secondaryContainer,
-                    amount: 0.5,
-                  )
-                : getColor(context, "lightDarkAccentHeavyLight"),
-        button: (openContainer) {
-          return Tappable(
-            onTap: () {
-              openContainer();
-            },
-            onLongPress: () {
-              pushRoute(
-                context,
-                AddBudgetPage(
-                  budget: budget,
-                  routesToPopAfterDelete: RoutesToPopAfterDelete.All,
-                ),
-              );
-            },
-            borderRadius: getPlatform() == PlatformOS.isIOS ? 0 : 15,
-            child: widget,
-            color: getPlatform() == PlatformOS.isIOS
-                ? backgroundColor
-                : appStateSettings["materialYou"]
-                    ? dynamicPastel(
-                        context,
-                        Theme.of(context).colorScheme.secondaryContainer,
-                        amount: 0.3,
-                      )
-                    : getColor(context, "lightDarkAccentHeavyLight"),
-          );
-        },
-        openPage: BudgetPage(
-          budgetPk: budget.budgetPk,
-          dateForRange: dateForRangeLocal,
-          dateForRangeIndex: dateForRangeIndex,
-          openedFromHistory: true,
-        ),
-      ),
-    );
+    return widget;
   }
 }
 

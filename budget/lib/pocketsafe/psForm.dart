@@ -5,10 +5,14 @@ import 'package:budget/pocketsafe/splitPage.dart' show askAmount;
 import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/functions.dart' show pushRoute;
 import 'package:budget/widgets/selectAmount.dart' show removeTrailingZeroes;
-import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/widgets/textInput.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/colors.dart';
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:budget/pocketsafe/slip.dart';
+import 'package:budget/widgets/saveBottomButton.dart';
 import 'package:flutter/material.dart';
 
 enum _Kind { header, text, money, number, date, pick, choice, color }
@@ -108,7 +112,11 @@ class _PsFormPageState extends State<_PsFormPage> {
         if (a != null) setState(() => values[f.key] = a);
       case _Kind.date:
         final d = await showDatePicker(
-            context: context, initialDate: (values[f.key] as DateTime?) ?? DateTime.now(), firstDate: f.first!, lastDate: f.last!);
+            context: context,
+            initialDate: (values[f.key] as DateTime?) ?? DateTime.now(),
+            firstDate: f.first!,
+            lastDate: f.last!,
+            builder: (c, child) => Theme(data: Theme.of(c).copyWith(dialogTheme: livroPicker(c)), child: child!));
         if (d != null) setState(() => values[f.key] = d);
       case _Kind.pick:
         final p = await f.pick!(context);
@@ -125,68 +133,66 @@ class _PsFormPageState extends State<_PsFormPage> {
   Widget field(PsField f) {
     switch (f.kind) {
       case _Kind.header:
-        return SettingsHeader(title: f.label);
+        return LivroHeading(f.label);
       case _Kind.text:
-        return Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 6),
-          child: TextInput(
-            labelText: f.label,
-            icon: f.icon,
+        return SlipLine(
+          label: f.label,
+          labelWidth: 128,
+          field: TextInput(
+            labelText: f.required ? "ps-form-write".tr() : "ps-form-optional".tr(),
+            backgroundColor: Colors.transparent,
+            fontSize: 16,
+            topContentPadding: 11,
             padding: EdgeInsetsDirectional.zero,
             initialValue: f.initial,
             onChanged: (t) => setState(() => values[f.key] = t),
           ),
         );
       case _Kind.color:
-        return Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 8),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            TextFont(text: f.label, fontSize: 16, fontWeight: FontWeight.bold, maxLines: 2),
-            SizedBox(height: 8),
-            Wrap(spacing: 10, runSpacing: 10, children: [
+        return SlipLine(
+          label: f.label,
+          labelWidth: 128,
+          field: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
               for (final c in f.colors!)
                 Semantics(
                   button: true,
                   selected: values[f.key] == c.value,
                   child: InkWell(
-                    customBorder: CircleBorder(),
                     onTap: () => setState(() => values[f.key] = c.value),
                     child: Container(
-                      width: 40,
-                      height: 40,
+                      width: 34,
+                      height: 34,
                       decoration: BoxDecoration(
                         color: c,
-                        shape: BoxShape.circle,
                         border: values[f.key] == c.value ? Border.all(color: Theme.of(context).colorScheme.onSurface, width: 3) : null,
                       ),
-                      child: values[f.key] == c.value ? Icon(Icons.check_rounded, size: 20, color: Colors.white) : null,
+                      child: values[f.key] == c.value ? Icon(Icons.check_rounded, size: 18, color: Colors.white) : null,
                     ),
                   ),
                 ),
             ]),
-          ]),
+          ),
         );
       case _Kind.choice:
-        return Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 8),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            TextFont(text: f.label, fontSize: 16, fontWeight: FontWeight.bold, maxLines: 2),
-            SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final (v, l) in f.options!)
-                ChoiceChip(label: Text(l), selected: values[f.key] == v, onSelected: (_) => setState(() => values[f.key] = v)),
-            ]),
-          ]),
-        );
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 0),
+            child: TextFont(text: f.label, fontSize: 14, maxLines: 3, textColor: getColor(context, "textLight")),
+          ),
+          LivroTags(
+            [for (final (_, l) in f.options!) l],
+            selected: {f.options!.indexWhere((o) => o.$1 == values[f.key])},
+            onTap: (i) => setState(() => values[f.key] = f.options![i].$1),
+            top: 8,
+            bottom: 12,
+          ),
+          Padding(padding: livroSide, child: LivroRule()),
+        ]);
       default:
         final t = valueText(f);
-        return SettingsContainer(
-          title: f.label,
-          description: t ?? "ps-form-choose".tr(),
-          icon: f.icon ?? Icons.edit_rounded,
-          onTap: () => tap(f),
-          afterWidget: Icon(Icons.chevron_right_rounded),
-        );
+        return SlipLine(label: f.label, labelWidth: 128, value: t ?? "ps-form-choose".tr(), empty: t == null, onTap: () => tap(f));
     }
   }
 
@@ -207,17 +213,20 @@ class _PsFormPageState extends State<_PsFormPage> {
             },
           ),
       ],
+      resizeToAvoidBottomInset: true,
+      staticOverlay: Align(
+        alignment: AlignmentDirectional.bottomCenter,
+        child: SaveBottomButton(
+          label: widget.saveLabel ?? "ps-form-save".tr(),
+          disabled: !ready,
+          onTap: () => Navigator.pop(context, Map<String, dynamic>.from(values)),
+        ),
+      ),
       listWidgets: [
         SizedBox(height: 8),
         for (final f in widget.fields)
           if (shown(f)) field(f),
-        Padding(
-          padding: const EdgeInsetsDirectional.all(18),
-          child: FilledButton(
-            onPressed: ready ? () => Navigator.pop(context, Map<String, dynamic>.from(values)) : null,
-            child: Padding(padding: const EdgeInsets.all(12), child: Text(widget.saveLabel ?? "ps-form-save".tr())),
-          ),
-        ),
+        SizedBox(height: 90),
       ],
     );
   }

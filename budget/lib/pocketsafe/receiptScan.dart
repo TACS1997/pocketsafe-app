@@ -3,6 +3,10 @@
 import 'package:budget/pocketsafe/features.dart' show psOn;
 import 'package:budget/functions.dart' hide DateUtils;
 import 'package:budget/pocketsafe/catchingPage.dart' show caughtMoney;
+import 'package:budget/colors.dart' show getColor;
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:budget/widgets/saveBottomButton.dart';
 import 'package:budget/pocketsafe/receiptParse.dart';
 import 'package:budget/pocketsafe/splitPage.dart' show askText, askAmount;
 import 'package:budget/widgets/framework/pageFramework.dart';
@@ -31,6 +35,7 @@ Future<ScannedReceipt?> scanReceipt(BuildContext context) async {
   await openBottomSheet(
     context,
     PopupFramework(
+      hasPadding: false,
       title: "ps-scan-receipt".tr(),
       child: Column(children: [
         for (final s in [ImageSource.camera, ImageSource.gallery])
@@ -130,65 +135,61 @@ class _ReceiptReviewPageState extends State<ReceiptReviewPage> {
     return PageFramework(
       title: "ps-scan-review".tr(),
       dragDownToDismiss: true,
-      listWidgets: [
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 6),
-          child: TextFont(
-              text: (items.isEmpty ? "ps-scan-none" : "ps-scan-hint").tr(), fontSize: 15, maxLines: 5),
+      staticOverlay: Align(
+        alignment: AlignmentDirectional.bottomCenter,
+        child: SaveBottomButton(
+          label: "ps-scan-use".tr(),
+          disabled: total <= 0,
+          onTap: () => Navigator.pop(
+              context,
+              ScannedReceipt(
+                shop,
+                total,
+                date,
+                [for (final i in items.where((i) => i.ticked)) "${i.name}  ${money(i.price)}"].join("\n"),
+              )),
         ),
-        SettingsContainer(
+      ),
+      listWidgets: [
+        LivroRow(
           title: shop ?? "ps-scan-shop".tr(),
-          description: [
+          sub: [
             if (date != null) DateFormat.yMMMd(context.locale.toString()).format(date),
             if (widget.qr != null) "ps-scan-qr".tr(),
-          ].join(" · "),
-          icon: Icons.storefront_rounded,
+          ].join(", "),
           onTap: () async {
             final String? s = await askText(context, "ps-scan-shop".tr(), initial: shop ?? "");
             if (s != null && s.isNotEmpty) setState(() => shop = s);
           },
         ),
+        LivroNote((items.isEmpty ? "ps-scan-none" : "ps-scan-hint").tr()),
+        Padding(padding: livroSide, child: LivroRule(ink: true)),
         for (final i in items)
-          SettingsContainer(
-            title: i.name,
-            icon: i.ticked ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
-            afterWidget: TextFont(text: money(i.price), fontSize: 16),
+          InkWell(
             onTap: () => setState(() {
               i.ticked = !i.ticked;
               totalOverride = null;
             }),
             onLongPress: () => editItem(i),
+            child: Container(
+              margin: livroSide,
+              constraints: const BoxConstraints(minHeight: 48),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
+              child: Row(children: [
+                LivroTick(i.ticked),
+                SizedBox(width: 14),
+                Expanded(child: TextFont(text: i.name, fontSize: 16, maxLines: 2, textColor: i.ticked ? null : getColor(context, "textLight"))),
+                SizedBox(width: 12),
+                TextFont(text: money(i.price), fontSize: 15, textColor: i.ticked ? null : getColor(context, "textLight")),
+              ]),
+            ),
           ),
-        SettingsContainer(
-          title: "ps-scan-add-line".tr(),
-          icon: Icons.add_rounded,
-          onTap: () => editItem(null),
-        ),
-        SettingsContainer(
-          title: "ps-scan-total".tr(),
-          icon: Icons.functions_rounded,
-          afterWidget: TextFont(text: money(total), fontSize: 18, fontWeight: FontWeight.bold),
-          onTap: () async {
-            final double? v = await askAmount(context, "ps-scan-total".tr(), initial: total);
-            if (v != null) setState(() => totalOverride = v.abs());
-          },
-        ),
-        Padding(
-          padding: const EdgeInsetsDirectional.all(18),
-          child: FilledButton(
-            onPressed: total <= 0
-                ? null
-                : () => Navigator.pop(
-                    context,
-                    ScannedReceipt(
-                      shop,
-                      total,
-                      date,
-                      [for (final i in items.where((i) => i.ticked)) "${i.name}  ${money(i.price)}"].join("\n"),
-                    )),
-            child: Text("ps-scan-use".tr()),
-          ),
-        ),
+        LivroRow(title: "ps-scan-add-line".tr(), titleColour: Theme.of(context).colorScheme.primary, onTap: () => editItem(null)),
+        LivroTotal("ps-scan-total".tr(), money(total), onTap: () async {
+          final double? v = await askAmount(context, "ps-scan-total".tr(), initial: total);
+          if (v != null) setState(() => totalOverride = v.abs());
+        }),
+        SizedBox(height: 60),
         SizedBox(height: 40),
       ],
     );

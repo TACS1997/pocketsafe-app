@@ -61,7 +61,7 @@ Color getPopupBackgroundColor(BuildContext context) {
   return appStateSettings["materialYou"]
       ? dynamicPastel(context, Theme.of(context).colorScheme.secondaryContainer,
           amountDark: 0.3, amountLight: 0.6)
-      : getColor(context, "lightDarkAccent");
+      : Theme.of(context).colorScheme.background;
 }
 
 SheetController? bottomSheetControllerGlobalCustomAssigned;
@@ -142,7 +142,8 @@ Future openBottomSheet(
         // Add a header builder so that we get proper extension when full screen sliding sheets
         // extend properly past that notification bar
         headerBuilder: (context, state) {
-          return SizedBox(height: 0);
+          // PocketSafe: a drawer starts at a thick rule
+          return Container(height: 3, color: getColor(themeContext ?? context, "black"));
         },
         // headerBuilder: (context, _) {
         //   if (handle) {

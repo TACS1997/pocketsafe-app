@@ -1,4 +1,7 @@
+import 'package:budget/functions.dart' show CapExtension;
+import 'package:budget/pages/transactionFilters.dart';
 // PocketSafe Livro: Home as an account book, by day and by night, on a throwaway in-memory database with made-up data.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -12,6 +15,52 @@ import 'package:budget/pages/creditDebtTransactionsPage.dart';
 import 'package:budget/pages/homePage/homePage.dart';
 import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/pages/transactionsListPage.dart';
+import 'package:budget/pages/walletDetailsPage.dart';
+import 'package:budget/pages/objectivesListPage.dart';
+import 'package:budget/pages/objectivePage.dart';
+import 'package:budget/pages/subscriptionsPage.dart';
+import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
+import 'package:budget/pages/editCategoriesPage.dart';
+import 'package:budget/pages/addCategoryPage.dart';
+import 'package:budget/pages/addBudgetPage.dart';
+import 'package:budget/pages/addObjectivePage.dart';
+import 'package:budget/pages/addWalletPage.dart';
+import 'package:budget/pages/accountsPage.dart';
+import 'package:budget/pages/activityPage.dart';
+import 'package:budget/pages/billSplitter.dart' hide PeoplePage;
+import 'package:budget/pages/budgetsListPage.dart';
+import 'package:budget/pages/pastBudgetsPage.dart';
+import 'package:budget/pages/editBudgetPage.dart';
+import 'package:budget/pages/editBudgetLimitsPage.dart';
+import 'package:budget/pages/editHomePage.dart';
+import 'package:budget/pages/editWalletsPage.dart';
+import 'package:budget/pages/editAssociatedTitlesPage.dart';
+import 'package:budget/pages/editObjectivesPage.dart';
+import 'package:budget/pages/exchangeRatesPage.dart';
+import 'package:budget/pages/notificationsPage.dart';
+import 'package:budget/pages/onBoardingPage.dart';
+import 'package:budget/pages/transactionsSearchPage.dart';
+import 'package:budget/pocketsafe/analysisPages.dart';
+import 'package:budget/pocketsafe/autoSettings.dart';
+import 'package:budget/pocketsafe/bankPage.dart';
+import 'package:budget/pocketsafe/bankLink.dart' show accountPeriod, accountRows, bankLinks;
+import 'package:budget/pocketsafe/native.dart';
+import 'package:budget/pocketsafe/statementPage.dart' show StatementCheckPage;
+import 'package:budget/pocketsafe/bankGuide.dart';
+import 'package:budget/pocketsafe/catchingPage.dart';
+import 'package:budget/pocketsafe/currencyChoice.dart';
+import 'package:budget/pocketsafe/features.dart';
+import 'package:budget/pocketsafe/irs.dart';
+import 'package:budget/pocketsafe/people.dart' as people;
+import 'package:budget/pocketsafe/settle.dart';
+import 'package:budget/pocketsafe/sharingPage.dart';
+import 'package:budget/pocketsafe/splitPage.dart';
+import 'package:budget/pocketsafe/repeatSplits.dart';
+import 'package:budget/pocketsafe/receiptParse.dart';
+import 'package:budget/pocketsafe/receiptScan.dart';
+import 'package:budget/pocketsafe/splitSync.dart' show addSplitLine;
+import 'package:budget/pocketsafe/wishlist.dart';
+import 'package:budget/pocketsafe/insights.dart';
 import 'package:budget/pocketsafe/budgetPace.dart';
 import 'package:budget/widgets/selectAmount.dart';
 import 'package:budget/pocketsafe/livro.dart';
@@ -31,6 +80,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -38,8 +88,39 @@ Transaction movement(String pk, double amount, DateTime when, {String wallet = "
       transactionPk: pk, name: pk, amount: amount, note: "", categoryFk: category, walletFk: wallet, dateCreated: when,
       income: amount > 0, paid: paid, skipPaid: false, type: type, originalDateDue: when);
 
+/// The phone's side, with a made-up bank, notifications and people.
+void mockPhone() {
+  final now = DateTime.now(), today = DateTime(now.year, now.month, now.day);
+  int dayOf(DateTime d) => DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(1970)).inDays;
+  Map row(int back, String title, int cents, int balance) =>
+      {"day": dayOf(today.subtract(Duration(days: back))), "description": "COMPRA $title 1234", "title": title, "cents": cents, "balance": balance};
+  sharedPreferences.setString("psBank", jsonEncode({
+    "app": "made-up", "tried": now.millisecondsSinceEpoch,
+    "links": [
+      {"session": "s", "bank": "Banco Azul", "country": "PT", "until": now.add(Duration(days: 90)).toIso8601String(), "accounts": [
+        {"hash": "h", "uid": "u", "name": "Conta 1", "walletPk": "0", "from": today.subtract(Duration(days: 60)).toIso8601String(), "checked": now.millisecondsSinceEpoch,
+          "rows": [row(1, "MERCEARIA CENTRAL", -2280, 93420), row(1, "BOMBA SUL", -4000, 95700), row(2, "Jantar da Ana", -2510, 99700)]},
+      ]},
+    ],
+  }));
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(MethodChannel("pocketsafe/native"), (call) async => switch (call.method) {
+        "bankKeyHas" || "catchEnabled" => true,
+        "catchHealth" => {"heard": now.millisecondsSinceEpoch, "notifs": true, "xiaomi": true, "autostart": true, "battery": false},
+        "caught" => jsonEncode([
+            {"id": 1, "pkg": "a", "text": "Compra de 3,20 € em CAFE DA PRACA", "cents": 320, "merchant": "CAFE DA PRACA", "time": now.millisecondsSinceEpoch, "state": "new"},
+            {"id": 2, "pkg": "a", "text": "Oferta: 20 € para si", "cents": 2000, "merchant": "", "time": now.millisecondsSinceEpoch, "state": "unknown"},
+          ]),
+        "apps" => jsonEncode([
+            {"pkg": "a", "label": "Banco Azul", "known": true, "on": true, "heard": now.millisecondsSinceEpoch},
+            {"pkg": "b", "label": "Banco Verde", "known": false, "on": false},
+            {"pkg": "c", "label": "Gmail", "known": true, "on": true, "mail": true},
+          ]),
+        _ => null,
+      });
+}
+
 void main() {
-  final shots = Platform.environment["PS_SHOTS"];
+  final shots = Platform.environment["PS_SHOTS"], only = Platform.environment["PS_ONLY"]?.split(",");
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -103,6 +184,7 @@ void main() {
       appStateSettings["futureTransactionDaysHomePage"] = 60;
       appStateSettings["numberCountUpAnimation"] = false;
       livroLook(appStateSettings);
+      if (Platform.environment["PS_ACCENT"] != null) appStateSettings["accentColor"] = Platform.environment["PS_ACCENT"];
       database = FinanceDatabase(NativeDatabase.memory());
       await database.createOrUpdateWallet(defaultWallet().copyWith(name: "Conta à ordem"));
       await database.createOrUpdateWallet(defaultWallet().copyWith(walletPk: "1", name: "Poupança", order: 1));
@@ -134,7 +216,7 @@ void main() {
               supportedLocales: context.supportedLocales,
               locale: lang,
               theme: brightness == Brightness.light ? getLightTheme() : getDarkTheme(),
-              builder: (_, child) => WatchSelectedWalletPk(child: WatchAllWallets(child: child!)),
+              builder: (_, child) => StreamProvider<SelectedWalletPk>.value(initialData: SelectedWalletPk(selectedWalletPk: "0"), value: Stream.empty(), child: WatchAllWallets(child: child!)) /* the app's own stream can only be listened to once, and this runs twice */,
               home: Scaffold(body: HomePage(), bottomNavigationBar: BottomNavBar(currentNavigationStackedIndex: 0, onChanged: (_) {})),
             ),
           ),
@@ -171,10 +253,56 @@ void main() {
         movement("Bilhetes do Rui", 18, first.add(Duration(minutes: 4)), type: TransactionSpecialType.debt),
         movement("Almoço pago", -9, first.add(Duration(minutes: 5)), type: TransactionSpecialType.credit, paid: false),
       ]) await database.createOrUpdateTransaction(m, insert: false);
+      // a made-up restaurant bill
+      const bill = [("Bifes", 24.0, ["Eu", "Rui"]), ("Massa", 9.5, ["Ana"]), ("Vinho", 7.5, ["Eu", "Rui", "Ana"]), ("Sobremesa", 4.0, ["Rui", "Ana"])];
+      final billItems = [for (final (n, c, who) in bill) BillSplitterItem(n, c, [for (final w in who) SplitPerson(w)])];
+      for (final n in ["Eu", "Rui", "Ana"]) await billSplitterAddPerson(SplitPerson(n));
+      for (final i in billItems) await billSplitterAddItem(i);
       await database.createOrUpdateObjective(Objective(
           objectivePk: "loan", type: ObjectiveType.loan, name: "Carro", amount: 5000, order: 0, dateCreated: first, endDate: DateTime(now.year + 2), income: false, pinned: false, archived: false, walletFk: "0"));
       await database.createOrUpdateTransaction(movement("Prestação", -1500, first.subtract(Duration(days: 3))).copyWith(objectiveLoanFk: Value("loan")), insert: false);
+      await database.createOrUpdateObjective(Objective(
+          objectivePk: "goal", type: ObjectiveType.goal, name: "Férias", amount: 1000, order: 1, dateCreated: first, endDate: DateTime(now.year + 1), income: true, pinned: false, archived: false, walletFk: "0"));
+      await database.createOrUpdateTransaction(movement("Poupar para férias", 350, first.subtract(Duration(days: 3))).copyWith(objectiveFk: Value("goal")), insert: false);
+      final account = (await database.getAllWallets()).first, goal = await database.getObjectiveInstance("goal"), loan = await database.getObjectiveInstance("loan");
       final budget = await database.getBudgetInstance("b");
+      mockPhone();
+      int back(int d) => now.subtract(Duration(days: d)).millisecondsSinceEpoch;
+      appStateSettings.addAll({
+        "psPeople": [
+          {"id": "rui", "name": "Rui", "email": "rui@example.com", "emoji": "", "colour": "0xff2e7d6b"},
+          {"id": "ana", "name": "Ana", "notes": "Paga ao fim do mês"},
+          {"id": "bank", "name": "Banco Azul", "entity": true, "colour": "0xff3454a4"},
+        ],
+        "psLoanPerson": {"loan": "bank"},
+        "psSplitLines": {},
+        "psSettleMbway": "",
+        "psSplitGroups": {"Casa": ["Rui", "Ana"]},
+        "psRepeatSplits": [{"id": "r", "title": "Internet de casa", "total": 5000, "shares": {"me": 2500, "Rui": 2500}, "paidBy": "me", "walletPk": "0", "categoryPk": "1", "day": 5, "last": "${now.year}-${now.month}"}],
+        "psWishlist": [
+          {"id": "w1", "name": "Auscultadores", "price": 89.0, "added": back(8), "days": 7},
+          {"id": "w2", "name": "Bicicleta", "price": 320.0, "added": back(18), "days": 30},
+          {"id": "w3", "name": "Relógio", "price": 240.0, "added": back(60), "days": 7, "done": "skipped"},
+          {"id": "w4", "name": "Candeeiro", "price": 35.0, "added": back(70), "days": 7, "done": "bought"},
+        ],
+        "psRules": [
+          {"contains": "mercearia", "categoryPk": "1", "walletPk": "0"},
+          {"contains": "bomba", "categoryPk": "3"},
+        ],
+        "psRoundUps": {"toWalletPk": "1", "goals": {"goal": 70.0}},
+        "psSalary": {"walletPk": "0", "toWalletPk": "1", "min": 1120, "splits": [{"goalPk": "goal", "pct": 20}]},
+        "psIrsCat": {"1": "gerais", "2": "ivaRestauracao"},
+        "psWarranties": [
+          {"id": "g1", "name": "Telemóvel", "bought": back(1050), "months": 36},
+          {"id": "g2", "name": "Máquina de lavar", "bought": back(400), "months": 36},
+          {"id": "g3", "name": "Torradeira", "bought": back(900), "months": 24},
+        ],
+      });
+      await database.createOrUpdateObjective(Objective(
+          objectivePk: "rui", type: ObjectiveType.loan, name: "Rui", amount: 65, order: 2, dateCreated: first, income: true, pinned: false, archived: false, walletFk: "0"));
+      await addSplitLine("rui", "Jantar", 4500);
+      await addSplitLine("rui", "Bilhetes", 2000);
+      final bankAccount = bankLinks().first["accounts"].first;
       for (final (page, height, widget) in <(String, double, Widget)>[
         ("transactions", 2340, TransactionsListPage()),
         ("loans", 2340, CreditDebtTransactions(isCredit: null)),
@@ -184,7 +312,65 @@ void main() {
         ("settings", 3600, SettingsPageFramework()),
         ("about", 3600, AboutPage()),
         ("credits", 3600, CreditsPage()),
+        ("account", 4200, WalletDetailsPage(wallet: account)),
+        ("spending", 4200, WalletDetailsPage(wallet: null)),
+        ("insights", 4200, InsightsPage()),
+        ("goals", 2340, ObjectivesListPage(backButton: true)),
+        ("goal", 3000, ObjectivePage(objectivePk: goal.objectivePk)),
+        ("loan", 3000, ObjectivePage(objectivePk: loan.objectivePk)),
+        ("subscriptions", 2340, SubscriptionsPage()),
+        ("scheduled", 2340, UpcomingOverdueTransactions(overdueTransactions: null)),
+        ("categories", 3000, EditCategoriesPage()),
+        ("addcategory", 3600, AddCategoryPage(routesToPopAfterDelete: RoutesToPopAfterDelete.None)),
+        ("addbudget", 3600, AddBudgetPage(routesToPopAfterDelete: RoutesToPopAfterDelete.None)),
+        ("addgoal", 3600, AddObjectivePage(routesToPopAfterDelete: RoutesToPopAfterDelete.None)),
+        ("budgets", 2340, BudgetsListPage(enableBackButton: true)),
+        ("history", 2700, PastBudgetsPage(budgetPk: budget.budgetPk)),
+        ("editbudgets", 2340, EditBudgetPage()),
+        ("limits", 2700, EditBudgetLimitsPage(budget: budget)),
+        ("search", 2340, TransactionsSearchPage()),
+        ("accounts", 2340, EditWalletsPage()),
+        ("titles", 2340, EditAssociatedTitlesPage()),
+        ("editgoals", 2340, EditObjectivesPage(objectiveType: ObjectiveType.goal)),
+        ("activity", 2340, ActivityPage()),
+        ("rates", 2340, ExchangeRates()),
+        ("currencies", 2340, CurrencyChoicePage()),
+        ("notifications", 2700, NotificationsPage()),
+        ("backup", 2340, AccountsPage()),
+        ("edithome", 3600, EditHomePage()),
+        ("bill", 2340, BillSplitter()),
+        ("billitem", 2340, AddBillItemPage(splitPersons: [for (final n in ["Eu", "Rui", "Ana"]) SplitPerson(n)], billSplitterItem: billItems.first, billSplitterItemIndex: 0, addBillSplitterItem: (_) {}, updateBillSplitterItem: (_, __) {}, addPerson: (_) => true, deletePerson: (_) {}, setMultiplierAmount: (_) {}, multiplierAmount: 1)),
+        ("billsum", 2340, SummaryPage(billSplitterItems: billItems, resetBill: () async => null, multiplierAmount: 1)),
+        ("filters", 2700, Scaffold(body: SingleChildScrollView(child: TransactionFiltersSelection(searchFilters: SearchFilters(), setSearchFilters: (_) {}, clearSearchFilters: () {}, onPickDates: () async {})))),
+        ("reports", 3000, ReportsPage()),
+        ("flow", 3000, MoneyFlowPage()),
+        ("shops", 2340, PerShopPage()),
+        ("calendar", 2700, BillCalendarPage()),
+        ("debts", 2700, DebtPlannerPage()),
+        ("rules", 2340, RulesPage()),
+        ("roundups", 2340, RoundUpsPage()),
+        ("salary", 2340, SalarySortPage()),
+        ("bank", 2340, BankPage()),
+        ("bankcheck", 2700, StatementCheckPage(rows: accountRows(bankAccount), addsUp: true, live: true, walletPk: "0", period: accountPeriod(bankAccount))),
+        ("statement", 2700, StatementCheckPage(rows: accountRows(bankAccount), addsUp: true, walletPk: "0", period: accountPeriod(bankAccount))),
+        ("bankguide", 2700, BankGuidePage(app: CatchApp("pt.novobanco.nbsmarter", "Banco Azul", true, true, false, DateTime.now().millisecondsSinceEpoch))),
+        ("banksetup", 3000, BankSetupPage()),
+        ("catching", 3000, PurchaseCatchingPage()),
+        ("features", 5400, FeaturesPage()),
+        ("irs", 3000, IrsPage()),
+        ("people", 2340, people.PeoplePage()),
+        ("person", 2700, PersonPage(person: people.personById("rui")!)),
+        ("editperson", 2340, people.EditPersonPage(person: people.personById("ana"))),
+        ("receipt", 2340, ReceiptReviewPage(read: ReceiptRead(items: [ReceiptItem("Leite 6 un.", 5.34), ReceiptItem("Pão", 1.2), ReceiptItem("Flores", 6)..ticked = false], shop: "Mercearia Central"))),
+        ("sharing", 2340, SharingPage()),
+        ("split", 2700, SplitEntryPage(title: "Jantar", amount: 45)),
+        ("repeats", 2340, RepeatSplitsPage()),
+        ("wishes", 2340, WishlistPage()),
+        ("warranties", 2340, WarrantyPage()),
+        ("welcome", 2340, OnBoardingPage()),
+        ("addaccount", 3600, AddWalletPage(routesToPopAfterDelete: RoutesToPopAfterDelete.None)),
       ]) {
+        if (only != null && !only.contains(page)) continue;
         t.view.physicalSize = Size(1080, height);
         navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => widget));
         for (var i = 0; i < 6; i++) {
@@ -192,7 +378,7 @@ void main() {
           await t.pump(Duration(milliseconds: 300));
         }
         expect(t.takeException(), null, reason: page);
-        if (page == "budget") for (var i = 0; i < 6; i++) await t.pump(Duration(milliseconds: 600)); // the chart grows
+        if (page == "budget" || page == "account" || page == "spending") for (var i = 0; i < 6; i++) await t.pump(Duration(milliseconds: 600)); // the chart grows
         await shoot(t, page);
         if (page == "new") {
           for (final k in ["1", "2", getDecimalSeparator(), "5"]) await t.tap(find.descendant(of: find.byType(NumberPadAmount), matching: find.text(k)));
@@ -207,6 +393,43 @@ void main() {
         }
         navigatorKey.currentState!.pop();
         for (var i = 0; i < 3; i++) await t.pump(Duration(milliseconds: 300));
+      }
+      // drawers, questions and pickers, each from the button that opens it
+      for (final (name, widget, tap) in <(String, Widget, List<Finder>)>[
+        ("d-kind", NotificationsPage(), [find.text("notifications-reminder-type".tr())]),
+        ("d-time", NotificationsPage(), [find.text("alert-time".tr())]),
+        ("d-status", Scaffold(body: SingleChildScrollView(child: TransactionFiltersSelection(searchFilters: SearchFilters(), setSearchFilters: (_) {}, clearSearchFilters: () {}))), [find.text("ps-filter-paid".tr())]),
+        ("d-dates", TransactionsSearchPage(initialFilters: SearchFilters()), [find.text("ps-se-when".tr())]),
+        ("d-categories", TransactionsSearchPage(initialFilters: SearchFilters()), [find.text("category".tr().capitalizeFirst)]),
+        ("d-accounts", TransactionsSearchPage(initialFilters: SearchFilters()), [find.text("account".tr())]),
+        ("d-filters", TransactionsSearchPage(initialFilters: SearchFilters()), [find.text("ps-se-more".tr())]),
+        ("d-amount", SalarySortPage(), [find.text("ps-salary-min".tr())]),
+        ("d-wallet", SalarySortPage(), [find.text("ps-salary-from".tr())]),
+        ("d-rule", RulesPage(), [find.text("ps-rule-add".tr())]),
+        ("d-person", BillSplitter(), [find.text("names".tr()), find.text("ps-bill-person".tr())]),
+        ("d-ask", BillSplitter(), [find.text("clear-bill".tr())]),
+        ("d-rate", ExchangeRates(), [find.text("Aave")]),
+      ]) {
+        if (only != null && !only.contains(name)) continue;
+        t.view.physicalSize = Size(1080, 2340);
+        navigatorKey.currentState!.push(MaterialPageRoute(builder: (_) => widget));
+        Future settle() async {
+          for (var i = 0; i < 6; i++) {
+            await t.runAsync(() => Future.delayed(Duration(milliseconds: 100)));
+            await t.pump(Duration(milliseconds: 300));
+          }
+        }
+
+        await settle();
+        for (final f in tap) {
+          expect(f, findsWidgets, reason: name);
+          await t.tap(f.first, warnIfMissed: false);
+          await settle();
+        }
+        expect(t.takeException(), null, reason: name);
+        await shoot(t, name);
+        navigatorKey.currentState!.popUntil((r) => r.isFirst);
+        for (var i = 0; i < 4; i++) await t.pump(Duration(milliseconds: 300));
       }
       await t.pumpWidget(SizedBox());
       await t.pump(Duration(seconds: 5));

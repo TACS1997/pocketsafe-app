@@ -1,6 +1,11 @@
 // PocketSafe: settings pages for rules, round-ups and salary sorting.
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart' show pushRoute;
+import 'package:budget/colors.dart' show getColor;
+import 'package:budget/struct/settings.dart' show appStateSettings;
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:budget/pocketsafe/slip.dart';
 import 'package:budget/pocketsafe/autoFeatures.dart';
 import 'package:budget/pocketsafe/features.dart';
 import 'package:budget/pocketsafe/splitPage.dart' show askAmount, askText;
@@ -29,14 +34,15 @@ Future<String?> pickWallet(BuildContext context, {String? anyLabel, String? titl
     context,
     PopupFramework(
       title: title ?? "account".tr(),
+      hasPadding: false,
       child: Column(children: [
         if (anyLabel != null)
-          SettingsContainer(title: anyLabel, icon: Icons.all_inclusive_rounded, onTap: () {
+          LivroRow(title: anyLabel, onTap: () {
             picked = "";
             Navigator.pop(context);
           }),
         for (final w in wallets)
-          SettingsContainer(title: w.name, icon: Icons.account_balance_wallet_rounded, onTap: () {
+          LivroRow(title: w.name, onTap: () {
             picked = w.walletPk;
             Navigator.pop(context);
           }),
@@ -47,36 +53,29 @@ Future<String?> pickWallet(BuildContext context, {String? anyLabel, String? titl
 }
 
 /// Tick any number of accounts; none ticked = all of them. Null when closed without Done.
-Future<List<String>?> pickWallets(BuildContext context, List<TransactionWallet> wallets, List<String> initial) async {
+Future<List<String>?> pickWallets(BuildContext context, List<TransactionWallet> wallets, List<String> initial, {String? title}) async {
   final chosen = {...initial};
   bool done = false;
   await openBottomSheet(
     context,
     PopupFramework(
-      title: "ps-roundups-from".tr(),
+      title: title ?? "ps-roundups-from".tr(),
+      hasPadding: false,
       child: StatefulBuilder(
         builder: (context, setState) => Column(children: [
           for (final w in wallets)
-            CheckboxListTile(
-              value: chosen.contains(w.walletPk),
-              title: Text(w.name),
-              onChanged: (v) => setState(() => v == true ? chosen.add(w.walletPk) : chosen.remove(w.walletPk)),
+            LivroRow(
+              title: w.name,
+              end: LivroTick(chosen.contains(w.walletPk)),
+              onTap: () => setState(() => chosen.contains(w.walletPk) ? chosen.remove(w.walletPk) : chosen.add(w.walletPk)),
             ),
-          Padding(
-            padding: const EdgeInsetsDirectional.only(top: 8),
-            child: Text("ps-roundups-from-hint".tr()),
-          ),
-          SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: () {
-                done = true;
-                Navigator.pop(context);
-              },
-              child: Text("ps-form-set".tr()),
-            ),
-          ),
+          if (title == null) LivroNote("ps-roundups-from-hint".tr()),
+          LivroButtons([
+            LivroButton("ps-form-set".tr(), onTap: () {
+              done = true;
+              Navigator.pop(context);
+            }),
+          ]),
         ]),
       ),
     ),
@@ -91,13 +90,14 @@ Future<Objective?> pickGoal(BuildContext context) async {
     context,
     PopupFramework(
       title: "goals".tr(),
+      hasPadding: false,
       child: Column(children: [
         for (final o in goals)
-          SettingsContainer(title: o.name, icon: Icons.savings_rounded, onTap: () {
+          LivroRow(title: o.name, onTap: () {
             picked = o;
             Navigator.pop(context);
           }),
-        if (goals.isEmpty) Padding(padding: const EdgeInsets.all(12), child: TextFont(text: "ps-no-goals".tr(), maxLines: 3)),
+        if (goals.isEmpty) LivroNote("ps-no-goals".tr()),
       ]),
     ),
   );
@@ -188,39 +188,48 @@ class _RulesPageState extends State<RulesPage> {
   @override
   Widget build(BuildContext context) {
     final rules = psRules();
+    TextSpan word(String t) => TextSpan(
+        text: t,
+        style: TextStyle(
+            color: getColor(context, "black"), decoration: TextDecoration.underline, decorationThickness: 2, decorationColor: Theme.of(context).colorScheme.primary));
     return PageFramework(
       title: "ps-f-rules".tr(),
       dragDownToDismiss: true,
       horizontalPaddingConstrained: true,
-      actions: [IconButton(icon: Icon(Icons.add_rounded), tooltip: "ps-rule-add".tr(), onPressed: () => _edit())],
       listWidgets: [
-        Padding(
-          padding: const EdgeInsetsDirectional.all(18),
-          child: TextFont(text: "ps-rules-intro".tr(), fontSize: 15, maxLines: 6),
-        ),
+        LivroNote("ps-rules-intro".tr()),
+        Padding(padding: livroSide, child: LivroRule(ink: true)),
         for (int i = 0; i < rules.length; i++)
-          SettingsContainer(
-            title: "ps-rule-summary".tr(namedArgs: {"word": rules[i]["contains"]}),
+          InkWell(
             onTap: () => _edit(i),
-            description: "ps-rule-then".tr() +
-                ": " +
-                [
-                  if (rules[i]["categoryPk"] != null) names["c" + rules[i]["categoryPk"]] ?? "",
-                  if (rules[i]["walletPk"] != null) names["w" + rules[i]["walletPk"]] ?? "",
-                ].join(" · "),
-            icon: Icons.rule_rounded,
-            afterWidget: IconButton(
-              icon: Icon(Icons.delete_outline_rounded),
-              onPressed: () async {
-                await savePsRules([...rules]..removeAt(i));
-                setState(() {});
-              },
+            child: Container(
+              margin: livroSide,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "black")))),
+              child: Row(children: [
+                Expanded(
+                  child: Text.rich(TextSpan(
+                    style: TextStyle(fontFamily: appStateSettings["font"], fontFamilyFallback: ["Inter"], fontSize: 18, height: 1.5, color: getColor(context, "textLight")),
+                    children: [
+                      TextSpan(text: "ps-rule-say".tr() + " "),
+                      word(rules[i]["contains"]),
+                      if (rules[i]["categoryPk"] != null) ...[TextSpan(text: ", " + "ps-rule-is".tr() + " "), word(names["c" + rules[i]["categoryPk"]] ?? "")],
+                      if (rules[i]["walletPk"] != null) ...[TextSpan(text: ", " + "ps-rule-goes".tr() + " "), word(names["w" + rules[i]["walletPk"]] ?? "")],
+                    ],
+                  )),
+                ),
+                IconButton(
+                  icon: Icon(Icons.delete_outline_rounded, size: 20),
+                  tooltip: "delete".tr(),
+                  onPressed: () async {
+                    await savePsRules([...rules]..removeAt(i));
+                    setState(() {});
+                  },
+                ),
+              ]),
             ),
           ),
-        Padding(
-          padding: const EdgeInsetsDirectional.all(18),
-          child: FilledButton.icon(onPressed: () => _edit(), icon: Icon(Icons.add_rounded), label: Text("ps-rule-add".tr())),
-        ),
+        LivroButtons([LivroButton("ps-rule-add".tr(), onTap: () => _edit())]),
       ],
     );
   }
@@ -291,35 +300,21 @@ class _RoundUpsPageState extends State<RoundUpsPage> {
       dragDownToDismiss: true,
       horizontalPaddingConstrained: true,
       listWidgets: [
-        Padding(padding: const EdgeInsetsDirectional.all(18), child: TextFont(text: "ps-roundups-intro".tr(), fontSize: 15, maxLines: 6)),
-        SettingsContainer(
-          title: "ps-pick-savings".tr(),
-          description: m["toWalletPk"] == null ? "ps-form-choose".tr() : walletName,
-          icon: Icons.account_balance_wallet_rounded,
-          afterWidget: Icon(Icons.chevron_right_rounded),
-          onTap: () async {
-            final w = await pickWallet(context, title: "ps-pick-savings".tr());
-            if (w == null || w.isEmpty) return;
-            await savePsRoundUps({...psRoundUps(), "toWalletPk": w});
-            _load();
-          },
-        ),
-        SettingsContainer(
-          title: "ps-roundups-from".tr(),
-          description: psRoundUpWallets().isEmpty
-              ? "ps-roundups-from-all".tr()
-              : wallets.where((w) => psRoundUpWallets().contains(w.walletPk)).map((w) => w.name).join(", "),
-          icon: Icons.credit_card_rounded,
-          afterWidget: Icon(Icons.chevron_right_rounded),
-          onTap: () async {
-            final picked = await pickWallets(context, wallets.where((w) => w.walletPk != m["toWalletPk"]).toList(), psRoundUpWallets());
-            if (picked == null) return;
-            await savePsRoundUps({...psRoundUps(), "fromWallets": picked});
-            setState(() {});
-          },
-        ),
-        SettingsHeader(title: "goals".tr()),
-        if (allGoals.isEmpty) Padding(padding: const EdgeInsets.all(18), child: TextFont(text: "ps-no-goals".tr(), maxLines: 3)),
+        if (goals.isNotEmpty) ...[
+          LivroBig(psMoney(context, psRoundUpsWaiting(Provider.of<AllWallets>(context, listen: false))), sub: "ps-ru-waiting".tr()),
+          LivroButtons([
+            LivroButton("ps-roundups-move".tr(),
+                onTap: pending > 0 && m["toWalletPk"] != null
+                    ? () async {
+                        await psSaveRoundUps(context);
+                        setState(() {});
+                      }
+                    : null),
+          ]),
+        ],
+        LivroNote("ps-roundups-intro".tr()),
+        LivroHeading("ps-ru-where".tr(), top: 8),
+        if (allGoals.isEmpty) LivroNote("ps-no-goals".tr()),
         for (final o in allGoals)
           RoundUpGoalRow(
             objectivePk: o.objectivePk,
@@ -333,42 +328,42 @@ class _RoundUpsPageState extends State<RoundUpsPage> {
             },
           ),
         if (goals.isNotEmpty && roundUpRest(goals) > 0 && goals.values.every((v) => v != null))
-          Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 6),
-            child: TextFont(
-                text: "ps-roundups-unassigned".tr(namedArgs: {"pct": removeTrailingZeroes(roundUpRest(goals).toStringAsFixed(1))}),
-                fontSize: 13,
-                maxLines: 3),
+          LivroNote("ps-roundups-unassigned".tr(namedArgs: {"pct": removeTrailingZeroes(roundUpRest(goals).toStringAsFixed(1))})),
+        LivroHeading("accounts".tr()),
+        SlipLine(
+          label: "ps-pick-savings".tr(),
+          labelWidth: 128,
+          value: m["toWalletPk"] == null ? "ps-form-choose".tr() : walletName,
+          empty: m["toWalletPk"] == null,
+          onTap: () async {
+            final w = await pickWallet(context, title: "ps-pick-savings".tr());
+            if (w == null || w.isEmpty) return;
+            await savePsRoundUps({...psRoundUps(), "toWalletPk": w});
+            _load();
+          },
+        ),
+        SlipLine(
+          label: "ps-roundups-from".tr(),
+          labelWidth: 128,
+          value: psRoundUpWallets().isEmpty
+              ? "ps-roundups-from-all".tr()
+              : wallets.where((w) => psRoundUpWallets().contains(w.walletPk)).map((w) => w.name).join(", "),
+          onTap: () async {
+            final picked = await pickWallets(context, wallets.where((w) => w.walletPk != m["toWalletPk"]).toList(), psRoundUpWallets());
+            if (picked == null) return;
+            await savePsRoundUps({...psRoundUps(), "fromWallets": picked});
+            setState(() {});
+          },
+        ),
+        if (goals.isNotEmpty)
+          LivroRow(
+            title: "ps-turn-off".tr(),
+            titleColour: getColor(context, "expenseAmount"),
+            onTap: () async {
+              await savePsRoundUps({});
+              _load();
+            },
           ),
-        if (goals.isNotEmpty) ...[
-          SettingsHeader(title: "ps-roundups-waiting".tr(namedArgs: {"amount": psMoney(context, psRoundUpsWaiting(Provider.of<AllWallets>(context, listen: false)))})),
-          Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 6),
-            child: Row(children: [
-              Expanded(
-                child: FilledButton(
-                  onPressed: pending > 0 && m["toWalletPk"] != null
-                      ? () async {
-                          await psSaveRoundUps(context);
-                          setState(() {});
-                        }
-                      : null,
-                  child: Text("ps-roundups-move".tr()),
-                ),
-              ),
-              SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () async {
-                    await savePsRoundUps({});
-                    _load();
-                  },
-                  child: Text("ps-turn-off".tr()),
-                ),
-              ),
-            ]),
-          ),
-        ],
         SizedBox(height: 40),
       ],
     );
@@ -388,34 +383,28 @@ class RoundUpGoalRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rest = roundUpRest(others, except: objectivePk);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SettingsContainerSwitch(
-        key: ValueKey("ru$objectivePk$use"),
+    void turn() => onChanged(!use, use ? null : (others.isEmpty ? 100 : null));
+    final onSwitch = Padding(padding: const EdgeInsetsDirectional.only(start: 12), child: LivroSwitch(value: use, onTap: turn));
+    if (!use) return LivroRow(title: name, end: onSwitch, onTap: turn);
+    Future ask() async {
+      final a = await askAmount(context, "ps-roundups-pct".tr(namedArgs: {"goal": name}), initial: pct ?? rest, money: false, suffix: "%");
+      if (a != null) onChanged(true, a.clamp(0, 100).toDouble());
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      LivroBarRow(
         title: name,
-        description: use ? (pct == null ? "ps-roundups-no-pct".tr() : removeTrailingZeroes(pct!.toStringAsFixed(1)) + "%") : null,
-        initialValue: use,
-        icon: Icons.savings_rounded,
-        onSwitched: (v) => onChanged(v, v ? (others.isEmpty ? 100 : null) : null),
+        value: pct == null ? "" : removeTrailingZeroes(pct!.toStringAsFixed(1)) + "%",
+        part: (pct ?? 0) / 100,
+        sub: (pct == null ? "ps-roundups-no-pct" : "ps-roundups-set-pct").tr(),
+        end: onSwitch,
+        onTap: ask,
       ),
-      if (use)
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: 58, end: 18, bottom: 6),
-          child: Wrap(spacing: 8, runSpacing: 6, children: [
-            OutlinedButton.icon(
-              icon: Icon(Icons.percent_rounded, size: 18),
-              label: Text("ps-roundups-set-pct".tr()),
-              onPressed: () async {
-                final a = await askAmount(context, "ps-roundups-pct".tr(namedArgs: {"goal": name}), initial: pct ?? rest, money: false, suffix: "%");
-                if (a != null) onChanged(true, a.clamp(0, 100).toDouble());
-              },
-            ),
-            if (pct == null && rest > 0)
-              FilledButton.tonal(
-                onPressed: () => onChanged(true, rest),
-                child: Text("ps-roundups-rest".tr(namedArgs: {"pct": removeTrailingZeroes(rest.toStringAsFixed(1))})),
-              ),
-          ]),
-        ),
+      if (pct == null)
+        LivroButtons([
+          LivroButton("ps-roundups-set-pct".tr(), filled: false, onTap: ask),
+          if (rest > 0) LivroButton("ps-roundups-rest".tr(namedArgs: {"pct": removeTrailingZeroes(rest.toStringAsFixed(1))}), onTap: () => onChanged(true, rest)),
+        ]),
     ]);
   }
 }
@@ -525,60 +514,66 @@ class _SalarySortPageState extends State<SalarySortPage> {
   Widget build(BuildContext context) {
     final s = psSalary();
     final List splits = s["splits"] ?? [];
+    final double min = ((s["min"] ?? 500) as num).toDouble();
+    final double stays = 100 - splits.fold(0.0, (a, x) => a + (x["pct"] as num));
     return PageFramework(
       title: "ps-f-salarySort".tr(),
       dragDownToDismiss: true,
       horizontalPaddingConstrained: true,
       listWidgets: [
-        Padding(padding: const EdgeInsetsDirectional.all(18), child: TextFont(text: "ps-salary-intro".tr(), fontSize: 15, maxLines: 6)),
-        SettingsContainer(
-          title: "ps-salary-from".tr(),
-          description: s["walletPk"] == null ? "-" : names["from"],
-          icon: Icons.account_balance_wallet_rounded,
+        LivroNote("ps-salary-intro".tr()),
+        Padding(padding: livroSide, child: LivroRule(ink: true)),
+        SlipLine(
+          label: "ps-salary-from".tr(),
+          labelWidth: 150,
+          value: s["walletPk"] == null ? "ps-form-choose".tr() : names["from"],
+          empty: s["walletPk"] == null,
           onTap: () async {
             final w = await pickWallet(context);
             if (w != null) _save({...s, "walletPk": w});
           },
         ),
-        SettingsContainer(
-          title: "ps-salary-min".tr(),
-          description: psMoney(context, ((s["min"] ?? 500) as num).toDouble()),
-          icon: Icons.euro_rounded,
+        SlipLine(
+          label: "ps-salary-min".tr(),
+          labelWidth: 150,
+          value: psMoney(context, min),
           onTap: () async {
-            final a = await askAmount(context, "ps-salary-min".tr(), initial: ((s["min"] ?? 500) as num).toDouble());
+            final a = await askAmount(context, "ps-salary-min".tr(), initial: min);
             if (a != null) _save({...s, "min": a});
           },
         ),
-        SettingsContainer(
-          title: "ps-salary-to".tr(),
-          description: s["toWalletPk"] == null ? "-" : names["to"],
-          icon: Icons.savings_rounded,
+        SlipLine(
+          label: "ps-salary-to".tr(),
+          labelWidth: 150,
+          value: s["toWalletPk"] == null ? "ps-form-choose".tr() : names["to"],
+          empty: s["toWalletPk"] == null,
           onTap: () async {
             final w = await pickWallet(context);
             if (w != null) _save({...s, "toWalletPk": w});
           },
         ),
-        SettingsHeader(title: "goals".tr()),
+        LivroHeading("ps-sal-of".tr(namedArgs: {"amount": psMoney(context, min)})),
+        LivroRow(
+          title: "ps-sal-stays".tr(),
+          sub: "${removeTrailingZeroes(stays.toStringAsFixed(1))}%",
+          value: psMoney(context, min * stays / 100),
+        ),
         for (int i = 0; i < splits.length; i++)
-          SettingsContainer(
+          LivroBarRow(
             title: names[splits[i]["goalPk"]] ?? "?",
-            description: "${removeTrailingZeroes("${splits[i]["pct"]}")}%",
-            icon: Icons.savings_rounded,
+            sub: "${removeTrailingZeroes("${splits[i]["pct"]}")}%",
+            value: psMoney(context, min * (splits[i]["pct"] as num) / 100),
+            valueColour: Theme.of(context).colorScheme.primary,
+            part: ((splits[i]["pct"] as num) / 100).clamp(0, 1).toDouble(),
             onTap: () => _editSplit(i),
-            afterWidget: IconButton(
-              icon: Icon(Icons.delete_outline_rounded),
+            end: IconButton(
+              icon: Icon(Icons.delete_outline_rounded, size: 20),
+              tooltip: "delete".tr(),
               // the last goal removed turns salary sorting off completely
               onPressed: () => _save(splits.length == 1 ? {} : {...s, "splits": [...splits]..removeAt(i)}),
             ),
           ),
-        Padding(
-          padding: const EdgeInsetsDirectional.all(18),
-          child: FilledButton.icon(
-            icon: Icon(Icons.add_rounded),
-            label: Text("ps-salary-add".tr()),
-            onPressed: () => _editSplit(),
-          ),
-        ),
+        LivroButtons([LivroButton("ps-salary-add".tr(), onTap: () => _editSplit())]),
       ],
     );
   }

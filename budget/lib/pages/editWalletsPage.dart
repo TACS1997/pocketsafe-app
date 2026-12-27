@@ -4,6 +4,9 @@ import 'package:budget/functions.dart';
 import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/pages/editAssociatedTitlesPage.dart';
 import 'package:budget/pages/editBudgetPage.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:budget/pocketsafe/negativeRed.dart';
+import 'package:budget/pocketsafe/scheduledPages.dart' show WatchMoneyNow;
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
@@ -92,21 +95,6 @@ class _EditWalletsPageState extends State<EditWalletsPage> {
             keepOutFirst: true,
             items: [
               DropdownItemMenu(
-                id: "add-account",
-                label: "add-account".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.add_outlined
-                    : Icons.add_rounded,
-                action: () {
-                  pushRoute(
-                    context,
-                    AddWalletPage(
-                      routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-                    ),
-                  );
-                },
-              ),
-              DropdownItemMenu(
                 id: "settings",
                 label: "settings".tr(),
                 icon: appStateSettings["outlinedIcons"]
@@ -154,52 +142,6 @@ class _EditWalletsPageState extends State<EditWalletsPage> {
               ),
             ),
           ),
-          // SliverToBoxAdapter(
-          //   child: AnimatedExpanded(
-          //     expand: hideIfSearching(searchValue, isFocused, context) == false,
-          //     child: ShowAccountLabelSettingToggle(),
-          //   ),
-          // ),
-          // SliverToBoxAdapter(
-          //   child: AnimatedExpanded(
-          //     expand: hideIfSearching(searchValue, isFocused, context) == false,
-          //     child: SettingsContainerOpenPage(
-          //       onOpen: () {
-          //         checkIfExchangeRateChangeBefore();
-          //       },
-          //       onClosed: () {
-          //         checkIfExchangeRateChangeAfter();
-          //       },
-          //       openPage: ExchangeRates(),
-          //       title: "exchange-rates".tr(),
-          //       icon: appStateSettings["outlinedIcons"]
-          //           ? Icons.account_balance_wallet_outlined
-          //           : Icons.account_balance_wallet_rounded,
-          //     ),
-          //   ),
-          // ),
-          // SliverToBoxAdapter(
-          //   child: AnimatedExpanded(
-          //     expand: hideIfSearching(searchValue, isFocused, context) == false,
-          //     child: SettingsContainer(
-          //       onTap: () {
-          //         openBottomSheet(
-          //           context,
-          //           fullSnap: true,
-          //           TransferBalancePopup(
-          //             allowEditWallet: true,
-          //             wallet: Provider.of<AllWallets>(context, listen: false)
-          //                 .indexedByPk[appStateSettings["selectedWalletPk"]]!,
-          //           ),
-          //         );
-          //       },
-          //       title: "transfer-balance".tr(),
-          //       icon: appStateSettings["outlinedIcons"]
-          //           ? Icons.compare_arrows_outlined
-          //           : Icons.compare_arrows_rounded,
-          //     ),
-          //   ),
-          // ),
           StreamBuilder<List<WalletWithDetails>>(
             stream: database.watchAllWalletsWithDetails(
                 searchFor: searchValue == "" ? null : searchValue),
@@ -237,6 +179,9 @@ class _EditWalletsPageState extends State<EditWalletsPage> {
                         amountLight: 0.55,
                         amountDark: 0.35);
                     return EditRowEntry(
+                      quiet: true,
+                      extraTooltip: "primary-default".tr(),
+                      padding: const EdgeInsetsDirectional.symmetric(vertical: 9, horizontal: 10),
                       extraIcon: Provider.of<SelectedWalletPk>(context)
                                   .selectedWalletPk ==
                               wallet.walletPk
@@ -263,66 +208,28 @@ class _EditWalletsPageState extends State<EditWalletsPage> {
                           currentReorder != -1 && currentReorder != index,
                       index: index,
                       accentColor: accentColor,
-                      content: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          TextFont(
-                            text: wallet.name,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 21,
-                          ),
-                          Container(height: 2),
-                          TextFont(
-                            textAlign: TextAlign.start,
-                            text: convertToMoney(
-                              Provider.of<AllWallets>(context),
-                              walletWithDetails.totalSpent ?? 0,
-                              currencyKey: wallet.currency,
-                              decimals: wallet.decimals,
-                              addCurrencyName: true,
-                            ).toString(),
-                            fontSize: 15,
-                          ),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              AnimatedSizeSwitcher(
-                                child: Provider.of<SelectedWalletPk>(context)
-                                            .selectedWalletPk ==
-                                        wallet.walletPk
-                                    ? Padding(
-                                        padding:
-                                            const EdgeInsetsDirectional.only(
-                                                top: 1, end: 5),
-                                        child: TransactionTag(
-                                          padding: const EdgeInsetsDirectional
-                                              .symmetric(
-                                              horizontal: 7, vertical: 1.1),
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                          name: "primary-default".tr(),
-                                          margin: EdgeInsetsDirectional.zero,
-                                        ),
-                                      )
-                                    : Container(),
-                              ),
-                              TextFont(
-                                textAlign: TextAlign.start,
-                                text: walletWithDetails.numberTransactions
-                                        .toString() +
-                                    " " +
-                                    (walletWithDetails.numberTransactions == 1
-                                        ? "transaction".tr().toLowerCase()
-                                        : "transactions".tr().toLowerCase()),
-                                fontSize: 14,
-                                textColor: getColor(context, "black")
-                                    .withOpacity(0.65),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                      content: Row(children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            TextFont(text: wallet.name, fontSize: 18, maxLines: 2),
+                            TextFont(
+                              text: [
+                                if (Provider.of<SelectedWalletPk>(context).selectedWalletPk == wallet.walletPk) "primary-default".tr().toLowerCase(),
+                                if (wallet.currency != Provider.of<AllWallets>(context).indexedByPk[appStateSettings["selectedWalletPk"]]?.currency) (wallet.currency ?? "").toUpperCase(),
+                                "${walletWithDetails.numberTransactions} ${(walletWithDetails.numberTransactions == 1 ? "transaction" : "transactions").tr().toLowerCase()}",
+                              ].join(", "),
+                              fontSize: 13,
+                              maxLines: 2,
+                              textColor: getColor(context, "textLight"),
+                            ),
+                          ]),
+                        ),
+                        TextFont(
+                          text: convertToMoney(Provider.of<AllWallets>(context), walletWithDetails.totalSpent ?? 0, currencyKey: wallet.currency, decimals: wallet.decimals),
+                          fontSize: 17,
+                          textColor: psAmountColour(context, walletWithDetails.totalSpent ?? 0, getColor(context, "black")),
+                        ),
+                      ]),
                       onDelete: () async {
                         return (await deleteWalletPopup(
                               context,
@@ -360,8 +267,24 @@ class _EditWalletsPageState extends State<EditWalletsPage> {
               );
             },
           ),
+          if (searchValue == "")
+            SliverToBoxAdapter(
+              child: Column(children: [
+                WatchMoneyNow(builder: (context, now) => LivroTotal("total".tr().capitalizeFirst, convertToMoney(Provider.of<AllWallets>(context), now))),
+                LivroRow(
+                  title: "transfer-balance".tr(),
+                  onTap: () => openBottomSheet(
+                    context,
+                    fullSnap: true,
+                    TransferBalancePopup(allowEditWallet: true, wallet: Provider.of<AllWallets>(context, listen: false).indexedByPk[appStateSettings["selectedWalletPk"]]!),
+                  ),
+                ),
+                LivroRow(title: "exchange-rates".tr(), onTap: () => pushRoute(context, ExchangeRates())),
+                LivroNote("ps-list-hold".tr()),
+              ]),
+            ),
           SliverToBoxAdapter(
-            child: SizedBox(height: 85),
+            child: SizedBox(height: 90),
           ),
         ],
       ),

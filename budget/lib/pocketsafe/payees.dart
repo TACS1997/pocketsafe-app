@@ -6,6 +6,7 @@ import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/textInput.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:flutter/material.dart';
 
 /// Pure: (names used in [categoryPk], other names), each most used first; same name in any case = one entry.
@@ -60,7 +61,7 @@ class _PayeePickerState extends State<PayeePicker> {
     bool match(String n) => q.isEmpty || n.toLowerCase().contains(q);
     final a = inCat.where(match).take(25).toList();
     final b = other.where(match).take(q.isEmpty ? 10 : 25).toList();
-    Widget row(String n) => ListTile(dense: true, title: Text(n), onTap: () => done(n));
+    Widget row(String n) => LivroListTile( title: Text(n), onTap: () => done(n));
     Widget header(String key) => Padding(
           padding: const EdgeInsetsDirectional.only(start: 4, top: 10, bottom: 2),
           child: TextFont(text: key.tr(), fontSize: 13, fontWeight: FontWeight.bold),

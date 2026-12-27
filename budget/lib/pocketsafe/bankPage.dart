@@ -2,19 +2,23 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:budget/colors.dart' show getColor;
 import 'package:budget/database/tables.dart' show AllWallets;
 import 'package:budget/functions.dart' show copyToClipboard, openUrl, pushRoute, readClipboard;
 import 'package:budget/pocketsafe/bankGuide.dart' show guideStep;
 import 'package:budget/pocketsafe/bankLink.dart';
 import 'package:budget/pocketsafe/bankLogic.dart';
+import 'package:budget/pocketsafe/catchingPage.dart' show caughtMoney;
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/pocketsafe/native.dart';
+import 'package:budget/pocketsafe/statementMatch.dart' show StatementRow;
 import 'package:budget/pocketsafe/settingsSearch.dart' show psSearchNorm;
-import 'package:budget/pocketsafe/statementPage.dart' show pickStatementWallet;
+import 'package:budget/pocketsafe/statementPage.dart' show addStatementRow, ignoreStatementRow, linkStatementRows, pickStatementWallet, statementParams, statementTitle;
+import 'package:budget/struct/databaseGlobal.dart' show database;
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/openPopup.dart';
-import 'package:budget/widgets/settingsContainers.dart';
-import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textInput.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -47,10 +51,7 @@ Future<bool> _try(Future Function() action) async {
   }
 }
 
-Widget _text(String text) => Padding(
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 8),
-      child: TextFont(text: text, fontSize: 15, maxLines: 20),
-    );
+Widget _text(String text) => LivroNote(text);
 
 class BankPage extends StatefulWidget {
   const BankPage({super.key});
@@ -60,7 +61,10 @@ class BankPage extends StatefulWidget {
 
 class _BankPageState extends State<BankPage> {
   bool? hasKey;
-  Map<String, int> news = {}; // account's hash → lines to check
+  Map<String, List<({StatementRow row, bool sure})>> news = {}; // account's hash → lines to check
+  Map<StatementRow, String> likely = {}; // the category's name a new line would get
+  bool all = false; // every new line, not only the first ones
+  bool busy = false;
 
   @override
   void initState() {
@@ -77,8 +81,66 @@ class _BankPageState extends State<BankPage> {
 
   Future load() async {
     final key = await pocketSafeChannel.invokeMethod<bool>("bankKeyHas") == true;
-    final n = {for (final l in bankLinks()) for (final a in l["accounts"]) a["hash"] as String: (await accountNews(a)).length};
-    if (mounted) setState(() { hasKey = key; news = n; });
+    final n = {for (final l in bankLinks()) for (final a in l["accounts"]) a["hash"] as String: await accountNewLines(a)};
+    if (!mounted) return;
+    setState(() { hasKey = key; news = n; });
+    final names = {for (final c in await database.select(database.categories).get()) c.categoryPk: c.name};
+    final found = <StatementRow, String>{};
+    for (final l in bankLinks())
+      for (final a in l["accounts"])
+        for (final x in n[a["hash"]] ?? const <({StatementRow row, bool sure})>[]) {
+          if (!mounted) return;
+          if (!x.sure) continue;
+          final p = await statementParams(context, a["walletPk"], x.row);
+          final name = names[p["subcategoryPk"] ?? p["categoryPk"]];
+          if (name != null) found[x.row] = name;
+        }
+    if (mounted) setState(() => likely = found);
+  }
+
+  /// One tap at a time, and the list is read again after it.
+  Future act(Future Function() action) async {
+    if (busy) return;
+    busy = true;
+    try {
+      await action();
+      await load();
+    } finally {
+      busy = false;
+    }
+  }
+
+  Future add(Map a, StatementRow r) => act(() async {
+        final saved = await addStatementRow(context, a["walletPk"], r);
+        if (saved != null && saved.walletFk == a["walletPk"]) await linkStatementRows("psBankLinks", {saved.transactionPk: r});
+      });
+
+  Widget newLine(Map link, Map a, ({StatementRow row, bool sure}) x) {
+    final r = x.row;
+    final about = !x.sure ? "ps-bank-like".tr() : likely[r] == null ? null : "ps-bank-looks".tr(namedArgs: {"category": likely[r]!});
+    return Column(key: ObjectKey(r), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: TextFont(text: statementTitle(context, r), fontSize: 17, maxLines: 2)),
+            SizedBox(width: 10),
+            TextFont(text: caughtMoney(context, r.cents), fontSize: 16, textColor: r.cents > 0 ? getColor(context, "incomeAmount") : null),
+          ]),
+          TextFont(
+            text: [DateFormat.MMMd(context.locale.toString()).format(r.date), link["bank"], if (about != null) about].join(", "),
+            fontSize: 13,
+            maxLines: 3,
+            textColor: getColor(context, "textLight"),
+          ),
+        ]),
+      ),
+      LivroButtons(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), [
+        if (x.sure) LivroButton("add".tr(), onTap: () => add(a, r)) else LivroButton("ps-bank-compare".tr(), onTap: () => act(() => openBankCheck(context, a))),
+        LivroButton("ps-ignore".tr(), filled: false, onTap: () => act(() => ignoreStatementRow(a["walletPk"], r))),
+      ]),
+      Padding(padding: livroSide, child: LivroRule()),
+    ]);
   }
 
   Future check() async {
@@ -123,12 +185,14 @@ class _BankPageState extends State<BankPage> {
           if (a["checked"] == null)
             "ps-bank-never".tr()
           else ...[
-            (news[a["hash"]] ?? 0) > 0 ? "ps-bank-to-check".tr(namedArgs: {"n": "${news[a["hash"]]}"}) : "ps-bank-nothing".tr(),
+            news[a["hash"]]?.isNotEmpty == true ? "ps-bank-to-check".tr(namedArgs: {"n": "${news[a["hash"]]!.length}"}) : "ps-bank-nothing".tr(),
             "ps-bank-last".tr(namedArgs: {
               "when": DateFormat.MMMd(context.locale.toString()).add_Hm().format(DateTime.fromMillisecondsSinceEpoch(a["checked"]))
             }),
           ],
         ].join("\n");
+    final fresh = [for (final l in links) for (final a in l["accounts"]) for (final x in news[a["hash"]] ?? const <({StatementRow row, bool sure})>[]) (l, a, x)]
+      ..sort((a, b) => b.$3.row.date.compareTo(a.$3.row.date));
     return PageFramework(
       title: "ps-bank-title".tr(),
       dragDownToDismiss: true,
@@ -137,72 +201,65 @@ class _BankPageState extends State<BankPage> {
         if (hasKey == false) ...[
           _text("ps-bank-intro".tr()),
           _text("ps-bank-own".tr()),
-          SettingsContainer(
-            title: "ps-bank-setup".tr(),
-            description: "ps-bank-setup-desc".tr(),
-            icon: _icon(Icons.checklist_rounded, Icons.checklist_outlined),
-            onTap: () => pushRoute(context, BankSetupPage()),
-          ),
+          LivroButtons([LivroButton("ps-bank-setup".tr(), onTap: () => pushRoute(context, BankSetupPage()))]),
+          LivroNote("ps-bank-setup-desc".tr()),
         ],
         if (hasKey == true) ...[
           if (links.isEmpty) _text("ps-bank-none-yet".tr()),
+          if (links.any((l) => l["accounts"].any((a) => a["checked"] != null)))
+            LivroSay(("ps-bank-say" + (fresh.length > 1 ? "" : "-${fresh.length}")).tr(namedArgs: {"n": "${fresh.length}"})),
+          if (fresh.isNotEmpty) LivroHeading("ps-bank-new-head".tr(), top: 8, end: TextFont(text: "${fresh.length}", fontSize: 16)),
+          for (final (l, a, x) in all ? fresh : fresh.take(5)) newLine(l, a, x),
+          if (!all && fresh.length > 5)
+            LivroRow(title: "ps-bank-see-all".tr(namedArgs: {"n": "${fresh.length}"}), titleColour: Theme.of(context).colorScheme.primary, onTap: () => setState(() => all = true)),
+          if (bankData()["pending"] != null) BankPaste(),
           for (final l in links) ...[
-            SettingsHeader(title: l["bank"]),
+            LivroHeading(l["bank"]),
             for (final a in l["accounts"])
-              SettingsContainer(
+              LivroRow(
                 title: a["name"] == "" ? l["bank"] : a["name"],
-                description: accountText(a),
-                icon: _icon(Icons.fact_check_rounded, Icons.fact_check_outlined),
-                onTap: a["checked"] == null ? null : () => openBankCheck(context, a),
-                afterWidget: IconButton(
+                sub: accountText(a),
+                onTap: a["checked"] == null ? null : () => act(() => openBankCheck(context, a)),
+                end: IconButton(
                   tooltip: "ps-bank-change-account".tr(),
-                  icon: Icon(_icon(Icons.edit_rounded, Icons.edit_outlined)),
+                  icon: Icon(_icon(Icons.edit_rounded, Icons.edit_outlined), size: 20),
                   onPressed: () => changeWallet(l, a),
                 ),
               ),
-            SettingsContainer(
+            LivroRow(
               title: (bankExpired(l, now) ? "ps-bank-ended" : "ps-bank-again").tr(namedArgs: {"bank": l["bank"]}),
-              description: bankExpired(l, now) || l["until"] == null
+              titleColour: bankExpired(l, now) ? getColor(context, "expenseAmount") : null,
+              sub: bankExpired(l, now) || l["until"] == null
                   ? "ps-bank-again-tap".tr()
                   : "ps-bank-until".tr(namedArgs: {"day": day.format(DateTime.parse(l["until"]).toLocal())}),
-              icon: _icon(Icons.login_rounded, Icons.login_outlined),
               onTap: () => _try(() => startBankLogin(l["bank"], l["country"], l["max"])),
             ),
-            SettingsContainer(
+            LivroRow(
               title: "ps-bank-disconnect".tr(namedArgs: {"bank": l["bank"]}),
-              icon: _icon(Icons.link_off_rounded, Icons.link_off_outlined),
               onTap: () => ask("ps-bank-disconnect".tr(namedArgs: {"bank": l["bank"]}), "ps-bank-disconnect-desc".tr(),
                   "ps-bank-disconnect-yes".tr(), () => removeBankLink(l)),
             ),
           ],
-          if (bankData()["pending"] != null) BankPaste(),
-          SettingsHeader(title: "ps-bank-more".tr()),
+          LivroHeading("ps-bank-more".tr()),
           if (links.isNotEmpty)
             ValueListenableBuilder<bool>(
               valueListenable: bankBusy,
-              builder: (_, busy, __) => SettingsContainer(
+              builder: (_, busy, __) => LivroRow(
                 title: (busy ? "ps-bank-checking" : "ps-bank-check-now").tr(),
-                description: "ps-bank-check-desc".tr(),
-                icon: _icon(Icons.sync_rounded, Icons.sync_outlined),
+                titleColour: Theme.of(context).colorScheme.primary,
+                sub: "ps-bank-check-desc".tr(),
                 onTap: busy ? null : check,
               ),
             ),
-          SettingsContainer(
+          LivroRow(
             title: (links.isEmpty ? "ps-bank-add-first" : "ps-bank-add").tr(),
-            description: "ps-bank-add-desc".tr(),
-            icon: _icon(Icons.add_circle_rounded, Icons.add_circle_outline),
+            sub: "ps-bank-add-desc".tr(),
             onTap: () => pushRoute(context, BankSetupPage(more: true)),
           ),
-          SettingsContainer(
-            title: "ps-bank-setup".tr(),
-            description: "ps-bank-setup-again".tr(),
-            icon: _icon(Icons.checklist_rounded, Icons.checklist_outlined),
-            onTap: () => pushRoute(context, BankSetupPage()),
-          ),
-          SettingsContainer(
+          LivroRow(title: "ps-bank-setup".tr(), sub: "ps-bank-setup-again".tr(), onTap: () => pushRoute(context, BankSetupPage())),
+          LivroRow(
             title: "ps-bank-remove-key".tr(),
-            description: "ps-bank-remove-key-desc".tr(),
-            icon: _icon(Icons.key_off_rounded, Icons.key_off_outlined),
+            sub: "ps-bank-remove-key-desc".tr(),
             onTap: () => ask("ps-bank-remove-key".tr(), "ps-bank-remove-key-ask".tr(), "ps-bank-remove-yes".tr(), () async {
               for (final l in bankLinks()) await removeBankLink(l);
               await removeBankKey();
@@ -219,10 +276,9 @@ class _BankPageState extends State<BankPage> {
 class BankPaste extends StatelessWidget {
   const BankPaste({super.key});
   @override
-  Widget build(BuildContext context) => SettingsContainer(
+  Widget build(BuildContext context) => LivroRow(
         title: "ps-bank-paste".tr(),
-        description: "ps-bank-paste-desc".tr(),
-        icon: _icon(Icons.content_paste_go_rounded, Icons.content_paste_go_outlined),
+        sub: "ps-bank-paste-desc".tr(),
         onTap: () async {
           final text = await readClipboard(showSnackbar: false);
           if (context.mounted) await finishBankLogin(context, text ?? "", pasted: true);
@@ -308,34 +364,27 @@ class _BankSetupPageState extends State<BankSetupPage> {
     return id;
   }
 
-  Widget copyRow(String label, String value) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(top: 8),
-      child: Tappable(
-        color: scheme.secondaryContainer,
-        borderRadius: 12,
+  Widget copyRow(String label, String value) => InkWell(
         onTap: () => copyToClipboard(value),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.only(start: 14, end: 12, top: 10, bottom: 10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                TextFont(text: label, fontSize: 13, textColor: scheme.onSecondaryContainer),
-                TextFont(text: value, fontSize: 15, fontWeight: FontWeight.bold, maxLines: 5, textColor: scheme.onSecondaryContainer),
+                TextFont(text: label, fontSize: 13, textColor: getColor(context, "textLight")),
+                TextFont(text: value, fontSize: 15, maxLines: 5),
               ]),
             ),
             SizedBox(width: 10),
-            Icon(_icon(Icons.copy_rounded, Icons.copy_outlined), size: 20, color: scheme.onSecondaryContainer, semanticLabel: "ps-bank-copy".tr()),
+            TextFont(text: "ps-bank-copy".tr(), fontSize: 15, fontWeight: FontWeight.bold, textColor: Theme.of(context).colorScheme.primary),
           ]),
         ),
-      ),
-    );
-  }
+      );
 
   Widget small(String text) => Padding(
         padding: const EdgeInsetsDirectional.only(top: 8),
-        child: TextFont(text: text, fontSize: 13, maxLines: 12),
+        child: TextFont(text: text, fontSize: 14, maxLines: 20, textColor: getColor(context, "textLight")),
       );
 
   @override
@@ -354,16 +403,17 @@ class _BankSetupPageState extends State<BankSetupPage> {
       (n) => guideStep(n, (widget.more ? "ps-bank-s-link-more" : "ps-bank-s-link").tr(),
           button: "ps-bank-open-apps".tr(), onTap: () => openUrl(_site), children: [small("ps-bank-own".tr())]),
       if (!widget.more)
-        (n) => guideStep(n, "ps-bank-s-key".tr(),
+        (n) => guideStep(n, "ps-bank-s-key".tr(), done: hasKey,
             button: hasKey ? null : "ps-bank-pick-key".tr(), onTap: busy ? null : importKey, children: [
               small((hasKey ? "ps-bank-key-here" : "ps-bank-s-key-safe").tr()),
               if (hasKey)
-                TextButton(
-                  onPressed: busy ? null : () => run(() async {
-                        final a = await bankApp();
-                        if (mounted) setState(() => app = a);
-                      }),
-                  child: Text("ps-bank-test".tr()),
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: LivroButton("ps-bank-test".tr(),
+                      onTap: busy ? null : () => run(() async {
+                            final a = await bankApp();
+                            if (mounted) setState(() => app = a);
+                          })),
                 ),
               if (app != null) ...[
                 small((app!["active"] == true ? "ps-bank-active" : "ps-bank-inactive").tr()),
@@ -385,11 +435,10 @@ class _BankSetupPageState extends State<BankSetupPage> {
         for (final (i, s) in steps.indexed) s(i + 1),
         if (hasKey && bankData()["pending"] != null) BankPaste(),
         if (!widget.more) ...[
-          SettingsHeader(title: "ps-bank-know".tr()),
+          LivroHeading("ps-bank-know".tr()),
           _text("ps-bank-know-text".tr()),
-          SettingsContainer(
+          LivroRow(
             title: "ps-bank-terms".tr(),
-            icon: _icon(Icons.open_in_new_rounded, Icons.open_in_new_outlined),
             onTap: () => openUrl("https://enablebanking.com/terms/"),
           ),
         ],
@@ -443,7 +492,7 @@ class _BankPickPageState extends State<BankPickPage> {
       listWidgets: [
         _text("ps-bank-pick-desc".tr()),
         Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 6),
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 6),
           child: Row(children: [
             Expanded(
               child: TextInput(
@@ -469,10 +518,9 @@ class _BankPickPageState extends State<BankPickPage> {
         if (banks == null) Padding(padding: const EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
         if (banks != null && shown.isEmpty) _text("ps-bank-not-listed".tr()),
         for (final b in shown)
-          SettingsContainer(
+          LivroRow(
             key: ValueKey(b["name"]),
             title: b["name"],
-            icon: _icon(Icons.account_balance_rounded, Icons.account_balance_outlined),
             onTap: () => choose(b),
           ),
         SizedBox(height: 50),

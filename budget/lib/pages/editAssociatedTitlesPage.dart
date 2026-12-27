@@ -21,6 +21,7 @@ import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/widgets/textInput.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/colors.dart';
 import 'package:flutter/material.dart' hide SliverReorderableList;
 import 'package:flutter/services.dart' hide TextInput;
 import 'package:budget/widgets/editRowEntry.dart';
@@ -191,10 +192,7 @@ class _EditAssociatedTitlesPageState extends State<EditAssociatedTitlesPage> {
                       canReorder: searchValue == "" &&
                           (snapshot.data ?? []).length != 1,
                       onTap: onTap,
-                      padding: EdgeInsetsDirectional.symmetric(
-                          vertical: 7,
-                          horizontal:
-                              getPlatform() == PlatformOS.isIOS ? 17 : 7),
+                      padding: const EdgeInsetsDirectional.symmetric(vertical: 7),
                       currentReorder:
                           currentReorder != -1 && currentReorder != index,
                       index: index,
@@ -205,16 +203,15 @@ class _EditAssociatedTitlesPageState extends State<EditAssociatedTitlesPage> {
                           SizedBox(width: 3),
                           CategoryIcon(
                             categoryPk: associatedTitle.categoryFk,
-                            size: 25,
+                            size: 20,
                             margin: EdgeInsetsDirectional.zero,
-                            sizePadding: 20,
-                            borderRadius: 1000,
+                            sizePadding: 14,
                             category: titles[index].category,
                             onTap: onTap,
                           ),
                           SizedBox(width: 15),
                           Expanded(
-                            child: TextFont(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [TextFont(
                               text: associatedTitle.title
                               // +
                               //     " - " +
@@ -223,6 +220,8 @@ class _EditAssociatedTitlesPageState extends State<EditAssociatedTitlesPage> {
                               fontSize: 16,
                               maxLines: 3,
                             ),
+                            TextFont(text: titles[index].category.name, fontSize: 13, textColor: getColor(context, "textLight")),
+                            ]),
                           ),
                         ],
                       ),

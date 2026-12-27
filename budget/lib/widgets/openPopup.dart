@@ -1,6 +1,7 @@
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/button.dart';
+import 'package:budget/widgets/framework/popupFramework.dart' show LivroClose;
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -44,232 +45,95 @@ Future<T?> openPopup<T extends Object?>(
     barrierDismissible: barrierDismissible,
     barrierColor: Colors.black.withOpacity(0.4),
     barrierLabel: '',
-    transitionBuilder: (_, anim, __, child) {
-      Tween<double> tween;
-      if (anim.status == AnimationStatus.reverse) {
-        tween = Tween(begin: 0.9, end: 1);
-      } else {
-        tween = Tween(begin: 0.95, end: 1);
-      }
-      return ScaleTransition(
-        scale: tween.animate(
-            new CurvedAnimation(parent: anim, curve: Curves.easeInOutQuart)),
-        child: FadeTransition(
-          opacity: anim,
-          child: child,
-        ),
-      );
-    },
+    transitionBuilder: (_, anim, __, child) => SlideTransition(
+      position: Tween(begin: Offset(0, 0.12), end: Offset.zero).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+      child: FadeTransition(opacity: anim, child: child),
+    ),
     transitionDuration: Duration(milliseconds: 200),
     pageBuilder: (_, __, ___) {
-      double borderRadius = getPlatform() == PlatformOS.isIOS ? 10 : 25;
-      // PocketSafe Livro: full colours, so the words on them can be read
       final scheme = Theme.of(context).colorScheme;
-      final tertiaryButtonColor = scheme.outlineVariant, onTertiaryButtonColor = scheme.onSurface;
-      final primaryButtonColor = scheme.primary, onPrimaryButtonColor = scheme.onPrimary;
+      Widget button(String label, VoidCallback onTap, {bool main = true}) => Button(
+            expandedLayout: true,
+            color: main ? scheme.primary : scheme.outlineVariant,
+            textColor: main ? scheme.onPrimary : scheme.onSurface,
+            label: label,
+            onTap: onTap,
+          );
       return WillPopScope(
         //Stop back button
         onWillPop: () async => barrierDismissible,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: getWidthBottomSheet(context)),
-            child: Container(
-              margin: EdgeInsets.only(
-                left: MediaQuery.paddingOf(context).left + 20,
-                right: MediaQuery.paddingOf(context).right + 20,
-                top: MediaQuery.paddingOf(context).top + 20,
-                bottom: MediaQuery.paddingOf(context).bottom + 20,
-              ),
-              decoration: BoxDecoration(
-                color: appStateSettings["materialYou"]
-                    ? dynamicPastel(context,
-                        Theme.of(context).colorScheme.secondaryContainer,
-                        amount: 0.5)
-                    : getColor(context, "lightDarkAccent"),
-                borderRadius: BorderRadiusDirectional.circular(0),
-                boxShadow: boxShadowGeneral(context),
-              ),
-              child: SingleChildScrollView(
-                child: Builder(builder: (context) {
-                  Widget content = Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Padding(
-                        padding:
-                            EdgeInsetsDirectional.symmetric(horizontal: 25),
-                        child: Column(
-                          children: [
-                            SizedBox(height: 17),
-                            if (icon != null)
-                              Padding(
-                                padding: const EdgeInsetsDirectional.symmetric(
-                                    vertical: 8.0, horizontal: 10),
-                                child: Transform.scale(
-                                  scale: iconScale ?? 1,
-                                  child: Icon(
-                                    icon,
-                                    size: 65,
-                                    color:
-                                        Theme.of(context).colorScheme.primary,
-                                  ),
-                                ),
-                              ),
-                            if (title != null)
-                              Padding(
-                                padding: const EdgeInsetsDirectional.symmetric(
-                                    vertical: 8.0, horizontal: 10),
-                                child: TextFont(
-                                  textAlign: TextAlign.center,
-                                  text: title,
-                                  fontSize: 23,
-                                  fontWeight: FontWeight.bold,
-                                  maxLines: 5,
-                                  textColor: Theme.of(context)
-                                      .colorScheme
-                                      .onPrimaryContainer,
-                                ),
-                              ),
-                            if (subtitle != null)
-                              Padding(
-                                padding: const EdgeInsetsDirectional.symmetric(
-                                    vertical: 8.0, horizontal: 10),
-                                child: TextFont(
-                                  textAlign: TextAlign.center,
-                                  text: subtitle,
-                                  fontSize: 21,
-                                  fontWeight: FontWeight.bold,
-                                  maxLines: 5,
-                                  textColor: Theme.of(context)
-                                      .colorScheme
-                                      .onTertiaryContainer,
-                                ),
-                              ),
-                            if (beforeDescriptionWidget != null)
-                              beforeDescriptionWidget,
-                            if (description != null)
-                              Padding(
-                                padding: const EdgeInsetsDirectional.symmetric(
-                                    vertical: 8.0, horizontal: 10),
-                                child: TextFont(
-                                  textAlign: TextAlign.center,
-                                  text: description,
-                                  fontSize: 16.5,
-                                  maxLines: 100,
-                                ),
-                              ),
-                            if (descriptionWidget != null) descriptionWidget,
-                            if (onSubmitLabel != null || onCancelLabel != null)
-                              Padding(
-                                padding: const EdgeInsetsDirectional.symmetric(
-                                    vertical: 16.0),
-                                child: Wrap(
-                                  alignment: WrapAlignment.center,
-                                  runSpacing: 10,
-                                  children: [
-                                    onCancelLabel != null
-                                        ? IntrinsicWidth(
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsetsDirectional
-                                                      .symmetric(
-                                                      horizontal: 8.0),
-                                              child: Builder(
-                                                  builder: (boxContext) {
-                                                return Button(
-                                                  color: tertiaryButtonColor,
-                                                  textColor:
-                                                      onTertiaryButtonColor,
-                                                  label: onCancelLabel,
-                                                  onTap: () {
-                                                    if (onCancel != null) {
-                                                      onCancel();
-                                                    }
-                                                    if (onCancelWithBoxContext !=
-                                                        null) {
-                                                      onCancelWithBoxContext(
-                                                          boxContext);
-                                                    }
-                                                  },
-                                                );
-                                              }),
-                                            ),
-                                          )
-                                        : SizedBox.shrink(),
-                                    onExtraLabel != null
-                                        ? IntrinsicWidth(
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsetsDirectional
-                                                      .symmetric(
-                                                      horizontal: 8.0),
-                                              child: Button(
-                                                expandedLayout: true,
-                                                color: primaryButtonColor,
-                                                textColor: onPrimaryButtonColor,
-                                                label: onExtraLabel,
-                                                onTap: onExtra ?? () {},
-                                              ),
-                                            ),
-                                          )
-                                        : SizedBox.shrink(),
-                                    onSubmitLabel != null
-                                        ? IntrinsicWidth(
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsetsDirectional
-                                                      .symmetric(
-                                                      horizontal: 8.0),
-                                              child: Button(
-                                                color: primaryButtonColor,
-                                                textColor: onPrimaryButtonColor,
-                                                label: onSubmitLabel,
-                                                onTap: onSubmit ?? () {},
-                                              ),
-                                            ),
-                                          )
-                                        : SizedBox.shrink(),
-                                  ],
-                                ),
-                              ),
-                            onExtraLabel2 == null
-                                ? SizedBox(height: 17)
-                                : SizedBox(height: 5),
-                          ],
-                        ),
-                      ),
-                      if (onExtraLabel2 != null)
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            start: 10,
-                            end: 10,
-                            bottom: 12,
-                          ),
-                          child: Button(
-                            borderRadius: borderRadius,
-                            expandedLayout: true,
-                            color: tertiaryButtonColor,
-                            textColor: onTertiaryButtonColor,
-                            label: onExtraLabel2,
-                            onTap: onExtra2 ?? () {},
-                          ),
-                        ),
-                      // SizedBox(height: 16),
-                    ],
-                  );
-                  // Only use intrinsic width if the content is controlled
-                  if (onExtraLabel2 != null &&
-                      descriptionWidget == null &&
-                      beforeDescriptionWidget == null)
-                    return IntrinsicWidth(child: content);
-                  return content;
-                }),
-              ),
-            ),
+        child: LivroDrawer(
+          title: title,
+          icon: icon,
+          closable: barrierDismissible,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              if (subtitle != null)
+                Padding(padding: const EdgeInsets.only(top: 14), child: TextFont(text: subtitle, fontSize: 18, fontWeight: FontWeight.bold, maxLines: 5)),
+              if (beforeDescriptionWidget != null) Padding(padding: const EdgeInsets.only(top: 14), child: beforeDescriptionWidget),
+              if (description != null) Padding(padding: const EdgeInsets.only(top: 14), child: TextFont(text: description, fontSize: 16, maxLines: 100)),
+              if (descriptionWidget != null) Padding(padding: const EdgeInsets.only(top: 14), child: descriptionWidget),
+              if (onSubmitLabel != null) Padding(padding: const EdgeInsets.only(top: 18), child: button(onSubmitLabel, onSubmit ?? () {})),
+              if (onExtraLabel != null) Padding(padding: const EdgeInsets.only(top: 8), child: button(onExtraLabel, onExtra ?? () {})),
+              if (onExtraLabel2 != null) Padding(padding: const EdgeInsets.only(top: 8), child: button(onExtraLabel2, onExtra2 ?? () {}, main: false)),
+              if (onCancelLabel != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Builder(
+                    builder: (boxContext) => button(onCancelLabel, () {
+                      if (onCancel != null) onCancel();
+                      if (onCancelWithBoxContext != null) onCancelWithBoxContext(boxContext);
+                    }, main: false),
+                  ),
+                ),
+            ]),
           ),
         ),
       );
     },
   );
+}
+
+/// A drawer at the bottom: thick rule, title with a cross, and what it asks.
+class LivroDrawer extends StatelessWidget {
+  const LivroDrawer({super.key, this.title, this.icon, this.closable = true, required this.child});
+  final String? title;
+  final IconData? icon;
+  final bool closable;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final ink = getColor(context, "black"), screen = MediaQuery.of(context);
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: getWidthBottomSheet(context), maxHeight: screen.size.height - screen.padding.top - 20),
+        child: Container(
+          width: double.infinity,
+          padding: EdgeInsets.only(bottom: screen.viewInsets.bottom > 0 ? screen.viewInsets.bottom : screen.padding.bottom),
+          decoration: BoxDecoration(color: getPopupBackgroundColor(context), border: Border(top: BorderSide(color: ink, width: 3))),
+          child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              if (title != null || icon != null)
+                Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 18),
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  constraints: const BoxConstraints(minHeight: 60),
+                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: ink))),
+                  child: Row(children: [
+                    if (icon != null) ...[Icon(icon, size: 25, color: Theme.of(context).colorScheme.primary), SizedBox(width: 12)],
+                    Expanded(child: TextFont(text: title ?? "", fontSize: (title ?? "").length > 24 ? 19 : 22, fontWeight: FontWeight.bold, maxLines: 5)),
+                    if (closable) LivroClose(),
+                  ]),
+                ),
+              child,
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 enum DeletePopupAction {
@@ -332,69 +196,16 @@ Future<T?> openPopupCustom<T extends Object?>(
     barrierDismissible: barrierDismissible,
     barrierColor: Colors.black.withOpacity(0.4),
     barrierLabel: '',
-    transitionBuilder: (_, anim, __, child) {
-      Tween<double> tween;
-      if (anim.status == AnimationStatus.reverse) {
-        tween = Tween(begin: 0.9, end: 1);
-      } else {
-        tween = Tween(begin: 0.95, end: 1);
-      }
-      return ScaleTransition(
-        scale: tween.animate(
-            new CurvedAnimation(parent: anim, curve: Curves.easeInOutQuart)),
-        child: FadeTransition(
-          opacity: anim,
-          child: child,
-        ),
-      );
-    },
+    transitionBuilder: (_, anim, __, child) => SlideTransition(
+      position: Tween(begin: Offset(0, 0.12), end: Offset.zero).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+      child: FadeTransition(opacity: anim, child: child),
+    ),
     transitionDuration: Duration(milliseconds: 200),
     pageBuilder: (_, __, ___) {
       return WillPopScope(
         //Stop back button
         onWillPop: () async => barrierDismissible,
-        child: Center(
-          child: Container(
-            margin: EdgeInsetsDirectional.only(
-              start: 20,
-              end: 20,
-              top: MediaQuery.paddingOf(context).top,
-              bottom: MediaQuery.paddingOf(context).bottom,
-            ),
-            decoration: BoxDecoration(
-              color: appStateSettings["materialYou"]
-                  ? dynamicPastel(
-                      context, Theme.of(context).colorScheme.secondaryContainer,
-                      amount: 0.5)
-                  : getColor(context, "lightDarkAccent"),
-              borderRadius: borderRadius ??
-                  BorderRadiusDirectional.circular(0),
-              boxShadow: boxShadowGeneral(context),
-            ),
-            child: SingleChildScrollView(
-              padding: padding,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  title == null
-                      ? SizedBox.shrink()
-                      : Padding(
-                          padding: const EdgeInsetsDirectional.only(bottom: 15),
-                          child: TextFont(
-                            text: title,
-                            fontSize: 25,
-                            fontWeight: FontWeight.bold,
-                            maxLines: 5,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                  child,
-                ],
-              ),
-            ),
-          ),
-        ),
+        child: LivroDrawer(title: title, closable: barrierDismissible, child: Padding(padding: padding, child: child)),
       );
     },
   );

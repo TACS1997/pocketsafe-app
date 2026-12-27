@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/pocketsafe/statementCsv.dart';
 import 'package:budget/pocketsafe/catching.dart' show addViaPage, guessedCategory, psLearned;
 import 'package:budget/pocketsafe/autoFeatures.dart' show psRuleFor;
@@ -112,6 +114,7 @@ Future<bool?> askContinue(BuildContext context, Map<String, dynamic> saved) asyn
     final bool? resume = await openBottomSheet(
       context,
       PopupFramework(
+        hasPadding: false,
         title: "ps-statement-unfinished".tr(),
         subtitle: "ps-statement-unfinished-desc".tr(namedArgs: {
           "account": saved["account"],
@@ -164,6 +167,7 @@ Future<String?> pickStatementWallet(BuildContext context, String key, String? ba
   final String? picked = await openBottomSheet(
     context,
     PopupFramework(
+      hasPadding: false,
       title: title ?? "ps-statement-which-account".tr(),
       child: Column(children: [
         for (final w in ordered)
@@ -210,6 +214,104 @@ Map<AppEntry<Transaction>, RowCheck<Transaction>> askedRepeats(StatementCheck<Tr
 
 AppEntry<Transaction> entryOf(Transaction t, Map links) => AppEntry(t, t.dateCreated, (t.amount * 100).round(), t.name,
     note: t.note, paid: t.paid, link: links[t.transactionPk]);
+
+/// The name you gave this line before, else the bank's text without its codes, tidied.
+String statementTitle(BuildContext context, StatementRow r) =>
+    psLearned("psCatchNames")[caughtKey(r.title)] ?? bankLineName(r.title, pt: context.locale.languageCode == "pt");
+
+/// The normal Add page's fields from the statement: name, amount, day, account, the category you used for this
+/// name before (with its subcategory) and the bank's full description as the note.
+Future<Map<String, String?>> statementParams(BuildContext context, String walletPk, StatementRow r) async {
+  final title = statementTitle(context, r);
+  final similar = await database.getSimilarAssociatedTitles(title: title, limit: 1, tryToCompleteSearch: true);
+  final rule = psRuleFor(title) ?? psRuleFor(r.description); // its category only: the account is the one you chose
+  final TransactionCategory? cat = rule?["categoryPk"] != null
+      ? await database.getCategoryInstanceOrNull(rule!["categoryPk"])
+      : similar.firstOrNull?.category;
+  // Never suggest Balance Correction ("0"): the app treats it as a transfer and pairs it with another account.
+  return {
+    "title": title,
+    "amount": (r.cents / 100).toString(),
+    "date": r.date.add(Duration(hours: 12)).toIso8601String(),
+    "walletPk": walletPk,
+    if (r.description != title) "notes": r.description, // the bank's own text, now that the name is cleaned
+    if (cat != null && cat.categoryPk != "0") "categoryPk": cat.mainCategoryPk ?? cat.categoryPk,
+    if (cat?.mainCategoryPk != null) "subcategoryPk": cat!.categoryPk,
+    if (cat == null) ...?(await guessedCategory(title, r.title, r.cents > 0)),
+  };
+}
+
+/// The Add page filled with [r]; what was saved, or null.
+Future<Transaction?> addStatementRow(BuildContext context, String walletPk, StatementRow r) async {
+  final p = await statementParams(context, walletPk, r);
+  if (!context.mounted) return null;
+  final saved = await addViaPage(context, p);
+  // A name you changed on the Add page is used for this bank text from then on (here and in caught notifications).
+  if (saved != null && saved.name.trim().isNotEmpty && saved.name != p["title"])
+    await updateSettings("psCatchNames", psLearned("psCatchNames")..[caughtKey(r.title)] = saved.name, updateGlobalState: false);
+  return saved;
+}
+
+/// Remembers which app lines were checked against which statement rows (the newest 800).
+Future linkStatementRows(String linksKey, Map<String, StatementRow> checked) async {
+  if (checked.isEmpty) return;
+  final links = psLearned(linksKey);
+  for (final e in checked.entries) {
+    links.remove(e.key); // back in at the end: the oldest go first
+    links[e.key] = e.value.link;
+  }
+  for (final k in links.keys.take(links.length > 800 ? links.length - 800 : 0).toList()) links.remove(k);
+  await updateSettings(linksKey, links, updateGlobalState: false);
+}
+
+Future ignoreStatementRow(String walletPk, StatementRow row) async {
+  final keys = [...?appStateSettings["psIgnoredRows"], row.ignoreKey(walletPk)];
+  await updateSettings("psIgnoredRows", keys.sublist(keys.length > 800 ? keys.length - 800 : 0), updateGlobalState: false);
+}
+
+/// What says which two lines were asked about: the bank's text, and the app's line when there is one.
+List<String> transferKeys(String walletPk, StatementRow row, AppEntry<Transaction>? mine, OtherSide<Transaction> o) => [
+      for (final a in [row.ignoreKey(walletPk), if (mine != null) mine.item.transactionPk])
+        for (final b in [if (o.row != null) o.row!.ignoreKey(o.walletPk), if (o.entry != null) o.entry!.item.transactionPk])
+          (([a, b]..sort()).join("~"))
+    ];
+
+/// The rows, new or already in the app, whose other end is in another of your accounts with the same currency.
+Future<({Map<String, String> wallets, Map<StatementRow, OtherSide<Transaction>> transfers})> findStatementTransfers(String walletPk, StatementCheck<Transaction> c,
+    {required bool live, Set<StatementRow> skip = const {}}) async {
+  final transfers = <StatementRow, OtherSide<Transaction>>{};
+  final all = await database.getAllWallets();
+  final currency = all.where((w) => w.walletPk == walletPk).firstOrNull?.currency;
+  final wallets = {for (final w in all) if (w.currency == currency) w.walletPk: w.name};
+  if (wallets.length < 2 || c.rows.isEmpty) return (wallets: wallets, transfers: transfers);
+  final days = [for (final r in c.rows) r.row.date]..sort();
+  final lines = await (database.select(database.transactions)
+        ..where((t) => t.dateCreated.isBetweenValues(days.first.subtract(Duration(days: 4)), days.last.add(Duration(days: 5)))))
+      .get();
+  // done transfers: both ends are left alone
+  final paired = {for (final t in lines) if (t.pairedTransactionFk != null) ...[t.transactionPk, t.pairedTransactionFk!]};
+  bool plainLine(Transaction t) =>
+      t.paid && t.type == null && t.objectiveLoanFk == null && !paired.contains(t.transactionPk) &&
+      !(t.categoryFk == "0" && t.name.trim() == ""); // a corrected balance, not a movement
+  final others = [
+    for (final t in lines)
+      if (t.walletFk != walletPk && wallets.containsKey(t.walletFk) && plainLine(t)) OtherSide(t.walletFk, entry: entryOf(t, const {})),
+    if (live) ...await bankOtherSides(walletPk, wallets.keys.toSet()),
+  ];
+  final Set no = {...?appStateSettings["psNotTransfers"]};
+  for (final r in c.rows) {
+    final mine = r.state == RowState.ok && r.parts.isEmpty ? r.entry : null;
+    if (skip.contains(r.row) || (r.state != RowState.missing && (mine == null || !plainLine(mine.item)))) continue;
+    final o = otherSide(r.row, others.where((o) =>
+        !transferKeys(walletPk, r.row, mine, o).any(no.contains) &&
+        // both already out of your spending
+        !(mine?.item.categoryFk == "0" && o.entry?.item.categoryFk == "0")));
+    if (o == null) continue;
+    others.remove(o);
+    transfers[r.row] = o;
+  }
+  return (wallets: wallets, transfers: transfers);
+}
 
 class StatementCheckPage extends StatefulWidget {
   const StatementCheckPage({required this.rows, required this.addsUp, required this.walletPk, this.period, this.live = false, super.key})
@@ -391,17 +493,7 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
     if (mounted && likely.isNotEmpty) setState(() => likely.forEach((r, c) => suggested.putIfAbsent(r, () => c)));
   }
 
-  /// Remembers which app lines were checked against which statement rows (the newest 800).
-  Future link(Map<String, StatementRow> checked) async {
-    if (checked.isEmpty) return;
-    final links = psLearned(linksKey);
-    for (final e in checked.entries) {
-      links.remove(e.key); // back in at the end: the oldest go first
-      links[e.key] = e.value.link;
-    }
-    for (final k in links.keys.take(links.length > 800 ? links.length - 800 : 0).toList()) links.remove(k);
-    await updateSettings(linksKey, links, updateGlobalState: false);
-  }
+  Future link(Map<String, StatementRow> checked) => linkStatementRows(linksKey, checked);
 
   /// The account's balance in the app at the end of the statement: its lines up to then, plus the ones matched to it
   /// that you dated a little later, minus the ones already found on the next statement. Shown at the next setState.
@@ -470,8 +562,7 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
 
   /// Never added nor asked about again. It stays under Right, where a tap brings it back.
   Future ignore(StatementRow row) async {
-    final keys = [...?appStateSettings["psIgnoredRows"], row.ignoreKey(walletPk)];
-    await updateSettings("psIgnoredRows", keys.sublist(keys.length > 800 ? keys.length - 800 : 0), updateGlobalState: false);
+    await ignoreStatementRow(walletPk, row);
     done[row] = "ps-statement-ignored";
     mounted ? setState(() {}) : save();
   }
@@ -485,45 +576,12 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
         [for (final r in check!.rows) r.row == row && r.state == RowState.ok ? RowCheck(row, RowState.missing) : r], check!.appOnly));
   }
 
-  /// What says which two lines were asked about: the bank's text, and the app's line when there is one.
-  List<String> pairKeys(StatementRow row, AppEntry<Transaction>? mine, OtherSide<Transaction> o) => [
-        for (final a in [row.ignoreKey(walletPk), if (mine != null) mine.item.transactionPk])
-          for (final b in [if (o.row != null) o.row!.ignoreKey(o.walletPk), if (o.entry != null) o.entry!.item.transactionPk])
-            (([a, b]..sort()).join("~"))
-      ];
+  List<String> pairKeys(StatementRow row, AppEntry<Transaction>? mine, OtherSide<Transaction> o) => transferKeys(walletPk, row, mine, o);
 
-  /// The rows, new or already in the app, whose other end is in another of your accounts with the same currency.
   Future findTransfers(StatementCheck<Transaction> c) async {
-    final all = await database.getAllWallets();
-    final currency = all.where((w) => w.walletPk == walletPk).firstOrNull?.currency;
-    wallets = {for (final w in all) if (w.currency == currency) w.walletPk: w.name};
-    if (wallets.length < 2 || c.rows.isEmpty) return;
-    final days = [for (final r in c.rows) r.row.date]..sort();
-    final lines = await (database.select(database.transactions)
-          ..where((t) => t.dateCreated.isBetweenValues(days.first.subtract(Duration(days: 4)), days.last.add(Duration(days: 5)))))
-        .get();
-    // done transfers: both ends are left alone
-    final paired = {for (final t in lines) if (t.pairedTransactionFk != null) ...[t.transactionPk, t.pairedTransactionFk!]};
-    bool plainLine(Transaction t) =>
-        t.paid && t.type == null && t.objectiveLoanFk == null && !paired.contains(t.transactionPk) &&
-        !(t.categoryFk == "0" && t.name.trim() == ""); // a corrected balance, not a movement
-    final others = [
-      for (final t in lines)
-        if (t.walletFk != walletPk && wallets.containsKey(t.walletFk) && plainLine(t)) OtherSide(t.walletFk, entry: entryOf(t, const {})),
-      if (widget.live) ...await bankOtherSides(walletPk, wallets.keys.toSet()),
-    ];
-    final Set no = {...?appStateSettings["psNotTransfers"]};
-    for (final r in c.rows) {
-      final mine = r.state == RowState.ok && r.parts.isEmpty ? r.entry : null;
-      if (done.containsKey(r.row) || (r.state != RowState.missing && (mine == null || !plainLine(mine.item)))) continue;
-      final o = otherSide(r.row, others.where((o) =>
-          !pairKeys(r.row, mine, o).any(no.contains) &&
-          // both already out of your spending
-          !(mine?.item.categoryFk == "0" && o.entry?.item.categoryFk == "0")));
-      if (o == null) continue;
-      others.remove(o);
-      transfers[r.row] = o;
-    }
+    final f = await findStatementTransfers(walletPk, c, live: widget.live, skip: done.keys.toSet());
+    wallets = f.wallets;
+    transfers.addAll(f.transfers);
   }
 
   /// "It's a transfer": the two lines become one, as when you make it in the app, and stop counting as spent or received.
@@ -594,6 +652,7 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
     final AppEntry<Transaction>? e = await openBottomSheet(
       context,
       PopupFramework(
+        hasPadding: false,
         title: "ps-statement-which".tr(),
         subtitle: shownTitle(r.row) + " · " + caughtMoney(context, r.row.cents) + " · " + day(r.row.date),
         child: Column(children: [
@@ -622,41 +681,15 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
     }
   }
 
-  /// The normal Add page's fields from the statement: name, amount, day, account, the category you used for this
-  /// name before (with its subcategory) and the bank's full description as the note.
-  Future<Map<String, String?>> params(StatementRow r) async {
-    final title = shownTitle(r);
-    final similar = await database.getSimilarAssociatedTitles(title: title, limit: 1, tryToCompleteSearch: true);
-    final rule = psRuleFor(title) ?? psRuleFor(r.description); // its category only: the account is the one you chose
-    final TransactionCategory? cat = rule?["categoryPk"] != null
-        ? await database.getCategoryInstanceOrNull(rule!["categoryPk"])
-        : similar.firstOrNull?.category;
-    // Never suggest Balance Correction ("0"): the app treats it as a transfer and pairs it with another account.
-    return {
-      "title": title,
-      "amount": (r.cents / 100).toString(),
-      "date": r.date.add(Duration(hours: 12)).toIso8601String(),
-      "walletPk": walletPk,
-      if (r.description != title) "notes": r.description, // the bank's own text, now that the name is cleaned
-      if (cat != null && cat.categoryPk != "0") "categoryPk": cat.mainCategoryPk ?? cat.categoryPk,
-      if (cat?.mainCategoryPk != null) "subcategoryPk": cat!.categoryPk,
-      if (cat == null) ...?(await guessedCategory(title, r.title, r.cents > 0)),
-    };
-  }
+  Future<Map<String, String?>> params(StatementRow r) => statementParams(context, walletPk, r);
 
   /// The name you gave this line before, else the bank's text without its codes, tidied.
-  String shownTitle(StatementRow r) => titles[r] ??=
-      psLearned("psCatchNames")[caughtKey(r.title)] ?? bankLineName(r.title, pt: context.locale.languageCode == "pt");
+  String shownTitle(StatementRow r) => titles[r] ??= statementTitle(context, r);
 
   Future<bool> add(StatementRow r) async {
-    final p = await params(r);
-    final saved = await addViaPage(context, p);
+    final saved = await addStatementRow(context, walletPk, r);
     if (saved == null) return false;
-    // A name you changed on the Add page is used for this bank text from then on (here and in caught notifications).
-    if (saved.name.trim().isNotEmpty && saved.name != p["title"]) {
-      await updateSettings("psCatchNames", psLearned("psCatchNames")..[caughtKey(r.title)] = saved.name, updateGlobalState: false);
-      titles.clear();
-    }
+    titles.clear();
     await added(r, saved);
     return true;
   }
@@ -758,48 +791,90 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
           child: Icon(Icons.question_mark_rounded, size: 20, color: Theme.of(context).colorScheme.onSecondaryContainer),
         );
 
-  /// A line with nothing to compare: new, checked, or only in the app.
-  Widget line(Object key,
-      {required String title, required String text, required int cents, String? categoryPk, bool ok = false, IconData? action, VoidCallback? onTap, VoidCallback? onIgnore}) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
+  /// A line of a question: one side's name, day and amount.
+  Widget line(Object key, {required String title, required String text, required int cents, String? categoryPk}) => Container(
+        key: ObjectKey(key),
+        margin: livroSide,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
+        child: Row(children: [
+          icon(categoryPk),
+          SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              TextFont(text: title, fontSize: 16, marquee: true),
+              if (text != "") TextFont(text: text, fontSize: 13, textColor: getColor(context, "textLight"), marquee: true),
+            ]),
+          ),
+          SizedBox(width: 10),
+          TextFont(text: caughtMoney(context, cents), fontSize: 16, textColor: cents > 0 ? getColor(context, "incomeAmount") : null),
+        ]),
+      );
+
+  /// The bank on the left, the app on the right (null = not there), and under them what that means.
+  Widget pair(Object key,
+      {required (String, int)? bank, required (String, int)? app, required String says, Color? colour, String? text, String? categoryPk, VoidCallback? onAdd, VoidCallback? onTap, VoidCallback? onIgnore}) {
+    final muted = getColor(context, "textLight"), accent = Theme.of(context).colorScheme.primary;
+    Widget side((String, int)? v, {VoidCallback? add}) => Expanded(
+          child: v == null
+              ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  TextFont(text: "ps-st-none".tr(), fontSize: 15, textColor: muted),
+                  if (add != null) TextFont(text: "add".tr(), fontSize: 15, fontWeight: FontWeight.bold, textColor: accent),
+                ])
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  TextFont(text: v.$1, fontSize: 15, marquee: true),
+                  TextFont(text: caughtMoney(context, v.$2), fontSize: 15, maxLines: 1, textColor: v.$2 > 0 ? getColor(context, "incomeAmount") : null),
+                ]),
+        );
+    return InkWell(
       key: ObjectKey(key),
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
-      child: Tappable(
-        borderRadius: 16,
-        color: Colors.transparent,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 8, vertical: 8),
-          child: Row(children: [
-            icon(categoryPk),
-            SizedBox(width: 12),
+      onTap: onAdd ?? onTap,
+      child: Container(
+        margin: livroSide,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [side(bank), Container(width: 1, height: 40, margin: const EdgeInsets.symmetric(horizontal: 10), color: getColor(context, "dividerColor")), side(app, add: onAdd)]),
+          SizedBox(height: 3),
+          Row(children: [
+            if (categoryPk != null) ...[
+              CategoryIcon(categoryPk: categoryPk, category: categories[categoryPk], size: 14, sizePadding: 8, borderRadius: 0, margin: EdgeInsetsDirectional.zero, canEditByLongPress: false),
+              SizedBox(width: 8),
+            ],
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                TextFont(text: title, fontSize: 16, fontWeight: FontWeight.bold, marquee: true),
-                if (text != "") TextFont(text: text, fontSize: 13, textColor: getColor(context, "textLight"), marquee: true),
-              ]),
-            ),
-            SizedBox(width: 10),
-            TextFont(
-              text: caughtMoney(context, cents),
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              textColor: cents > 0 ? getColor(context, "incomeAmount") : getColor(context, "black"),
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: says, style: TextStyle(color: colour ?? muted, fontWeight: FontWeight.w600)),
+                  if (text != null && text != "") TextSpan(text: ". " + text),
+                ]),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontFamily: appStateSettings["font"], fontSize: 13, color: muted),
+              ),
             ),
             if (onIgnore != null)
-              IconButton(tooltip: "ps-statement-ignore".tr(), icon: Icon(Icons.visibility_off_outlined, size: 22), onPressed: onIgnore)
-            else if (ok || action != null)
-              SizedBox(width: 8),
-            if (ok)
-              Icon(Icons.check_circle_rounded, size: 20, color: scheme.primary)
-            else if (action != null)
-              Icon(action, size: 24, color: scheme.primary),
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: muted, padding: const EdgeInsets.symmetric(horizontal: 8)),
+                onPressed: onIgnore,
+                child: Text("ps-statement-ignore".tr()),
+              ),
           ]),
-        ),
+        ]),
       ),
     );
   }
+
+  Widget headings() => Container(
+        margin: livroSide,
+        padding: const EdgeInsets.only(top: 12, bottom: 6),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "black")))),
+        child: Row(children: [
+          for (final (i, k) in ["ps-st-at-bank", "ps-st-in-app"].indexed) ...[
+            if (i == 1) SizedBox(width: 21),
+            Expanded(child: TextFont(text: k.tr(), fontSize: 13, textColor: getColor(context, "textLight"))),
+          ],
+        ]),
+      );
 
   /// One detail, bank and app side by side. When they differ, the tinted one is what the line will keep: tap to change.
   Widget compare(RowCheck<Transaction> r, String label, String bank, String app, RowNews detail, {VoidCallback? onEdit}) {
@@ -814,7 +889,7 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
           selected: chosen,
           child: Tappable(
             borderRadius: 10,
-            color: chosen ? scheme.secondaryContainer : Colors.transparent,
+            color: chosen ? scheme.primary : Colors.transparent,
             onTap: !differs ? null : () => setState(() => skip[r.row] = isBank ? off.difference({detail}) : {...off, detail}),
             child: Container(
               constraints: BoxConstraints(minHeight: differs ? 44 : 32),
@@ -824,7 +899,7 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
                 text: text == "" ? "–" : text,
                 fontSize: 15,
                 fontWeight: chosen ? FontWeight.bold : FontWeight.normal,
-                textColor: chosen ? scheme.onSecondaryContainer : getColor(context, differs ? "textLight" : "black"),
+                textColor: chosen ? scheme.onPrimary : getColor(context, differs ? "textLight" : "black"),
                 marquee: true,
               ),
             ),
@@ -861,7 +936,7 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
         );
     return Padding(
       key: ObjectKey(row),
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 10),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           icon(e.item.subCategoryFk ?? e.item.categoryFk),
@@ -895,7 +970,8 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
               child: Text("ps-statement-keep".tr()),
             ),
         ]),
-        Divider(height: 20, color: getColor(context, "dividerColor")),
+        SizedBox(height: 14),
+        LivroRule(ink: true),
       ]),
     );
   }
@@ -907,7 +983,7 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
         children: [
           line(r.row, title: shownTitle(r.row), text: day(r.row.date), cents: r.row.cents, categoryPk: suggested[r.row]),
           Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 4),
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 4),
             child: TextFont(
                 text: "ps-statement-parts-q".tr(namedArgs: {"n": r.parts.length.toString()}), fontSize: 15, maxLines: 3),
           ),
@@ -918,7 +994,7 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
                 cents: e.cents,
                 categoryPk: e.item.subCategoryFk ?? e.item.categoryFk),
           Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 4),
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 4),
             child: Wrap(spacing: 8, runSpacing: 4, children: [
               FilledButton(onPressed: () => run(() => chooseParts(r)), child: Text("ps-statement-these".tr())),
               TextButton(onPressed: () => run(() => pickOther(r)), child: Text("ps-statement-other".tr())),
@@ -926,21 +1002,21 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
               TextButton(onPressed: () => run(() => ignore(r.row)), child: Text("ps-statement-ignore".tr())),
             ]),
           ),
-          Divider(height: 20, indent: 18, endIndent: 18, color: getColor(context, "dividerColor")),
+          Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: LivroRule(ink: true)),
         ],
       );
 
   Widget question(String text) => Padding(
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 4),
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 4),
         child: TextFont(text: text, fontSize: 15, maxLines: 4),
       );
 
   Widget answers(List<Widget> buttons) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 4),
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 4),
           child: Wrap(spacing: 8, runSpacing: 4, children: buttons),
         ),
-        Divider(height: 20, indent: 18, endIndent: 18, color: getColor(context, "dividerColor")),
+        Padding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), child: LivroRule(ink: true)),
       ]);
 
   /// Money that left one of your accounts and came into another.
@@ -997,22 +1073,22 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
     final more = widget.live && finished && !done.containsKey(row) && r.news.isNotEmpty;
     // else it's a new line, or several: those keep the bank's name
     final t = finished && !ignored && done[row] != "ps-statement-was-added" && r.parts.isEmpty ? r.entry?.item : null;
-    return line(row,
-        title: t == null || t.name.isEmpty ? shownTitle(row) : t.name,
-        text: !finished
-            ? row.description
-            : r.parts.isNotEmpty && !ignored
-                ? "ps-statement-parts".tr(namedArgs: {"n": r.parts.length.toString()})
-                : more ? "ps-statement-kept".tr() + ". " + row.description : (done[row] ?? "ps-statement-kept").tr(),
-        cents: row.cents,
+    final String? mine = !finished || ignored
+        ? null
+        : r.parts.isNotEmpty
+            ? "ps-statement-parts".tr(namedArgs: {"n": r.parts.length.toString()})
+            : t == null || t.name.isEmpty ? shownTitle(row) : t.name;
+    return pair(row,
+        bank: (shownTitle(row), row.cents),
+        app: mine == null ? null : (mine, t == null ? row.cents : (t.amount * 100).round()),
+        says: !finished ? "ps-st-missing".tr() : done[row] == null || done[row] == "ps-statement-kept" ? "ps-st-right".tr() : done[row]!.tr(),
+        colour: !finished ? getColor(context, "expenseAmount") : ignored ? null : getColor(context, "incomeAmount"),
+        text: !finished || more ? row.description : null,
         categoryPk: t == null ? suggested[row] ?? r.entry?.item.categoryFk : t.subCategoryFk ?? t.categoryFk,
-        ok: finished,
-        action: Icons.add_circle_outline_rounded,
+        onAdd: finished ? null : () => run(() => add(row)),
         onTap: more
             ? () => setState(() => now[row] = RowCheck(row, RowState.news, r.entry, r.news))
-            : ignored
-                ? () => run(() => unignore(row))
-                : finished ? null : () => run(() => add(row)),
+            : ignored ? () => run(() => unignore(row)) : null,
         onIgnore: finished ? null : () => run(() => ignore(row)));
   }
 
@@ -1022,13 +1098,13 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
     final shown = opened[pk] == null ? e : entryOf(opened[pk]!, const {});
     // Paid in the month's last days: the bank often books it in the next month.
     final late = period.$2.difference(shown.date).inDays < 3 && period.$2.difference(period.$1).inDays > 20;
-    return line(pk,
-        title: shown.title.isEmpty ? "ps-statement-no-name".tr() : shown.title,
-        text: gone ? "ps-statement-removed".tr() : late ? "ps-statement-next".tr() : "",
-        cents: shown.cents,
+    return pair(pk,
+        bank: null,
+        app: (shown.title.isEmpty ? "ps-statement-no-name".tr() : shown.title, shown.cents),
+        says: gone ? "ps-statement-removed".tr() : "ps-st-app-only".tr(),
+        colour: gone ? null : Theme.of(context).colorScheme.primary,
+        text: !gone && late ? "ps-statement-next".tr() : null,
         categoryPk: shown.item.subCategoryFk ?? shown.item.categoryFk,
-        ok: gone,
-        action: Icons.chevron_right_rounded,
         onTap: gone ? null : () => run(() => openAppOnly(e)));
   }
 
@@ -1037,52 +1113,31 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
     final bank = statementClosing(widget.rows);
     final app = appBalance;
     final diff = bank == null || app == null ? null : bank - app;
-    final scheme = Theme.of(context).colorScheme;
-    Widget side(String who, String amount) => Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            TextFont(
-              text: "ps-statement-at".tr(namedArgs: {"who": who.tr(), "day": day(period.$2)}),
-              fontSize: 13,
-              textColor: scheme.onSecondaryContainer,
-              marquee: true,
+    String at(String who) => "ps-statement-at".tr(namedArgs: {"who": who.tr(), "day": day(period.$2)});
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      LivroTwo(
+        (at("ps-statement-bank"), bank == null ? "–" : caughtMoney(context, bank), null),
+        (at("ps-statement-app"), app == null ? "–" : caughtMoney(context, app), null),
+      ),
+      if (check != null)
+        if (bank == null)
+          LivroNote(widget.live ? "ps-bank-no-balance".tr() : "ps-statement-bank".tr() + ": " + "ps-statement-no-balance".tr())
+        else
+          LivroRow(
+            title: diff == 0 ? "ps-statement-balance-ok".tr() : "ps-st-diff".tr(),
+            end: TextFont(
+              text: caughtMoney(context, diff ?? 0),
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              textColor: getColor(context, diff == 0 ? "incomeAmount" : "expenseAmount"),
             ),
-            TextFont(text: amount, fontSize: 24, fontWeight: FontWeight.bold, textColor: scheme.onSecondaryContainer, marquee: true),
-          ]),
-        );
-    return Padding(
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Container(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(0)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              side("ps-statement-bank", bank == null ? "–" : caughtMoney(context, bank)),
-              SizedBox(width: 12),
-              side("ps-statement-app", app == null ? "–" : caughtMoney(context, app)),
-            ]),
-            if (check != null) ...[
-              SizedBox(height: 8),
-              TextFont(
-                text: bank == null
-                    ? widget.live ? "ps-bank-no-balance".tr() : "ps-statement-bank".tr() + ": " + "ps-statement-no-balance".tr()
-                    : diff == 0
-                        ? "ps-statement-balance-ok".tr()
-                        : "ps-statement-diff".tr(namedArgs: {"amount": caughtMoney(context, (diff ?? 0).abs())}),
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                textColor: scheme.onSecondaryContainer,
-              ),
-            ],
-          ]),
-        ),
-        for (final note in [
-          if (allDone && diff != null && diff != 0) "ps-statement-balance-off",
-          if (!widget.addsUp) "ps-statement-not-checked",
-        ])
-          Padding(padding: const EdgeInsetsDirectional.only(top: 8), child: TextFont(text: note.tr(), fontSize: 13, maxLines: 4)),
-      ]),
-    );
+          ),
+      for (final note in [
+        if (allDone && diff != null && diff != 0) "ps-statement-balance-off",
+        if (!widget.addsUp) "ps-statement-not-checked",
+      ])
+        LivroNote(note.tr()),
+    ]);
   }
 
   Widget tabs(Map<String, int> counts) {
@@ -1209,9 +1264,10 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
             padding: const EdgeInsetsDirectional.only(start: 18, end: 18, top: 12),
             child: TextFont(text: "ps-statement-app-only-desc".tr(), fontSize: 13, maxLines: 4),
           ),
+        if (tab != "review" && shown.isNotEmpty) headings(),
         if (check != null && shown.isEmpty)
           Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 40),
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 40),
             child: TextFont(text: "ps-statement-nothing".tr(), fontSize: 16, textAlign: TextAlign.center, maxLines: 3),
           ),
         for (var i = 0; i < shown.length; i++) ...[

@@ -31,7 +31,9 @@ class SelectColor extends StatefulWidget {
         false, // Will show the option to use the system color (horizontalList must be disabled)
     this.selectableColorsList,
     this.previewBuilder,
+    this.size = 55,
   }) : super(key: key);
+  final double size; // of each square, in the horizontal list
   final Function(Color?)? setSelectedColor;
   final Color? selectedColor;
   final VoidCallback? next;
@@ -56,7 +58,7 @@ class _SelectColorState extends State<SelectColor> {
   /// PocketSafe: show the chosen colour (new things start with a random one) without having to look for it.
   void psShowSelected() => WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!psScroll.hasClients || selectedIndex == null || selectedIndex! < 0) return;
-        final double x = 12 + selectedIndex! * 65.0 - (psScroll.position.viewportDimension - 65) / 2;
+        final double x = 12 + selectedIndex! * (widget.size + 10) - (psScroll.position.viewportDimension - widget.size - 10) / 2;
         psScroll.jumpTo(x.clamp(0, psScroll.position.maxScrollExtent));
       });
 
@@ -127,13 +129,13 @@ class _SelectColorState extends State<SelectColor> {
               color = selectableColorsList[index];
               return Padding(
                 padding: EdgeInsetsDirectional.only(
-                    start: index == 0 ? 12 : 0,
+                    start: index == 0 && widget.size == 55 ? 12 : 0,
                     end: index + 1 == selectableColorsList.length ? 12 : 0),
                 child: widget.includeThemeColor && index == 0
                     ? ThemeColorIcon(
                         outline: selectedIndex == 0 && selectedColor == null,
                         margin: EdgeInsetsDirectional.all(5),
-                        size: 55,
+                        size: widget.size,
                         onTap: () {
                           widget.setSelectedColor!(null);
                           setState(() {
@@ -153,7 +155,7 @@ class _SelectColorState extends State<SelectColor> {
                                   selectedIndex ==
                                       selectableColorsList.length - 1,
                               margin: EdgeInsetsDirectional.all(5),
-                              size: 55,
+                              size: widget.size,
                               onTap: (colorPassed) {
                                 widget.setSelectedColor!(colorPassed);
                                 setState(() {
@@ -169,7 +171,7 @@ class _SelectColorState extends State<SelectColor> {
                                     index + 1 == selectableColorsList.length)
                                 ? (selectedColor ?? Colors.transparent)
                                 : color,
-                            size: 55,
+                            size: widget.size,
                             onTap: () {
                               if (widget.setSelectedColor != null) {
                                 widget.setSelectedColor!(color);
@@ -350,7 +352,7 @@ class ColorIcon extends StatelessWidget {
         // PocketSafe: a tick on the chosen colour, easier to see than the outline alone
         child: outline
             ? Center(
-                child: Icon(Icons.check_rounded,
+                child: Icon(Icons.check_rounded, size: size * 0.45,
                     color: color.computeLuminance() > 0.5 ? Colors.black : Colors.white))
             : Container(),
       ),
@@ -384,7 +386,6 @@ class ThemeColorIcon extends StatelessWidget {
         width: size,
         decoration: outline
             ? BoxDecoration(
-                shape: BoxShape.circle,
                 border: Border.all(
                   color: dynamicPastel(
                       context, Theme.of(context).colorScheme.primary,
@@ -393,7 +394,6 @@ class ThemeColorIcon extends StatelessWidget {
                 ),
               )
             : BoxDecoration(
-                shape: BoxShape.circle,
                 border: Border.all(
                   color: Colors.transparent,
                   width: 0,
@@ -407,6 +407,7 @@ class ThemeColorIcon extends StatelessWidget {
             appStateSettings["outlinedIcons"]
                 ? Icons.color_lens_outlined
                 : Icons.color_lens_rounded,
+            size: size * 0.45,
             color: Theme.of(context).colorScheme.onPrimary.withOpacity(0.7),
           ),
         ),
@@ -550,6 +551,7 @@ class _ColorIconCustomState extends State<ColorIconCustom> {
               appStateSettings["outlinedIcons"]
                   ? Icons.colorize_outlined
                   : Icons.colorize_rounded,
+              size: widget.size * 0.45,
               color: Theme.of(context).colorScheme.secondary,
             ),
           ),

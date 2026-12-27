@@ -1,6 +1,7 @@
 // PocketSafe: the extra cards at the bottom of Insights: net worth chart, spending calendar, no-spend days,
 // age of money, unplanned spending, household view, and links to the other reports.
 import 'package:budget/database/tables.dart';
+import 'package:budget/colors.dart';
 import 'package:budget/functions.dart' show pushRoute;
 import 'package:budget/pocketsafe/analysis.dart';
 import 'package:budget/pocketsafe/analysisPages.dart';
@@ -13,6 +14,7 @@ import 'package:budget/pocketsafe/wishlist.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:flutter/material.dart';
 
 /// Spending this month outside every budget (a budget for "all categories" covers everything).
@@ -61,11 +63,9 @@ class _InsightsMoreState extends State<InsightsMore> {
   late final Future<_More> future = _load();
   DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
 
-  Widget link(String feature, IconData icon, Widget page) => ListTile(
-        leading: Icon(icon),
-        title: Text("ps-f-$feature".tr()),
-        subtitle: Text("ps-f-$feature-desc".tr(), maxLines: 2),
-        trailing: Icon(Icons.chevron_right_rounded),
+  Widget link(String feature, IconData icon, Widget page) => LivroRow(
+        title: "ps-f-$feature".tr(),
+        sub: "ps-f-$feature-desc".tr(),
         onTap: () => pushRoute(context, page),
       );
 
@@ -83,39 +83,39 @@ class _InsightsMoreState extends State<InsightsMore> {
         final age = psOn("ageOfMoney") ? ageOfMoney(m.d.paid) : null;
         final unplanned = psOn("unplanned") ? unplannedSpending(m.d, m.budgets, now) : 0.0;
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (psOn("netWorthChart")) ...[
-            psHeader("ps-f-netWorthChart"),
-            NetWorthChart(points: netWorthByMonth(m.d.paid, now)),
-          ],
-          if (psOn("heatmap") || psOn("noSpend")) ...[
-            psHeader(psOn("heatmap") ? "ps-f-heatmap" : "ps-f-noSpend"),
-            MonthPicker(month: month, onChanged: (v) => setState(() => month = v)),
-            if (psOn("heatmap")) SpendingHeatmap(month: month, daily: daily, lines: m.d.spending),
-            if (psOn("noSpend"))
-              Padding(
-                padding: const EdgeInsetsDirectional.only(start: 20, end: 20, top: 10),
-                child: TextFont(
-                  text: "ps-nospend".tr(namedArgs: {"n": "$noDays"}) +
-                      (isThisMonth && streak > 1 ? " · " + "ps-nospend-streak".tr(namedArgs: {"n": "$streak"}) : ""),
-                  fontSize: 15,
-                  maxLines: 2,
-                ),
-              ),
-          ],
+          if (psOn("heatmap") || psOn("noSpend"))
+            LivroNews(
+              "ps-f-${psOn("heatmap") ? "heatmap" : "noSpend"}".tr(),
+              !psOn("noSpend") ? null : "ps-news-nospend${isThisMonth && streak > 1 ? "-streak" : ""}".tr(namedArgs: {"n": "$noDays", "s": "$streak"}),
+              children: [
+                MonthPicker(month: month, onChanged: (v) => setState(() => month = v)),
+                if (psOn("heatmap")) ...[SizedBox(height: 10), SpendingHeatmap(month: month, daily: daily, lines: m.d.spending)],
+              ],
+            ),
+          if (psOn("netWorthChart"))
+            () {
+              final points = netWorthByMonth(m.d.paid, now), l = context.locale.toString();
+              if (points.length < 2) return SizedBox.shrink();
+              final grew = points.last.$2 - points.first.$2;
+              return LivroNews(
+                "ps-f-netWorthChart".tr(),
+                "ps-news-${grew >= 0 ? "grew" : "fell"}".tr(namedArgs: {"amount": psMoney(context, grew.abs()), "month": DateFormat(points.first.$1.year == now.year ? "MMMM" : "MMMM y", l).format(points.first.$1)}),
+                colours: [getColor(context, grew >= 0 ? "incomeAmount" : "expenseAmount")],
+                children: [NetWorthChart(points: points)],
+              );
+            }(),
           if (age != null || unplanned > 0) psHeader("ps-more-numbers"),
           if (age != null)
-            ListTile(
-              leading: Icon(Icons.hourglass_bottom_rounded),
+            LivroListTile(
               title: Text("ps-f-ageOfMoney".tr()),
               subtitle: Text("ps-age-desc".tr()),
-              trailing: TextFont(text: age.round() == 1 ? "ps-day-one".tr() : "ps-days".tr(namedArgs: {"n": "${age.round()}"}), fontSize: 16, fontWeight: FontWeight.bold),
+              trailing: TextFont(text: age.round() == 1 ? "ps-day-one".tr() : "ps-days".tr(namedArgs: {"n": "${age.round()}"}), fontSize: 16),
             ),
           if (unplanned > 0)
-            ListTile(
-              leading: Icon(Icons.help_outline_rounded),
+            LivroListTile(
               title: Text("ps-f-unplanned".tr()),
               subtitle: Text("ps-f-unplanned-desc".tr()),
-              trailing: TextFont(text: psMoney(context, unplanned), fontSize: 16, fontWeight: FontWeight.bold),
+              trailing: TextFont(text: psMoney(context, unplanned), fontSize: 16),
             ),
           if (psOn("household") && m.shareNames.isNotEmpty) ...[
             psHeader("ps-f-household"),
@@ -129,14 +129,13 @@ class _InsightsMoreState extends State<InsightsMore> {
                   final who = t.transactionOwnerEmail == null ? "ps-me".tr() : personLabel(t.transactionOwnerEmail!).split("@").first;
                   byWho[who] = (byWho[who] ?? 0) - t.amount;
                 }
-                return ListTile(
-                  leading: Icon(Icons.family_restroom_rounded),
+                return LivroListTile(
                   title: Text(e.value),
                   subtitle: Text([
                     (shareMembers()[e.key] ?? []).map((x) => personLabel(x).split("@").first).join(", "),
                     for (final w in byWho.entries) "${w.key}: ${psMoney(context, w.value)}",
-                  ].where((s) => s.isNotEmpty).join(" · ")),
-                  trailing: TextFont(text: psMoney(context, total), fontSize: 16, fontWeight: FontWeight.bold),
+                  ].where((s) => s.isNotEmpty).join(", ")),
+                  trailing: TextFont(text: psMoney(context, total), fontSize: 16),
                 );
               }),
           ],

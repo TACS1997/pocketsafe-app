@@ -21,6 +21,8 @@ import 'package:budget/widgets/textWidgets.dart';
 import 'package:budget/pocketsafe/cardColours.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:budget/pocketsafe/negativeRed.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -158,79 +160,71 @@ class _InsightsPageState extends State<InsightsPage> {
     if (mounted) setState(() => data = d);
   }
 
-  Widget header(String key) => Padding(
-        padding: const EdgeInsetsDirectional.only(start: 20, top: 18, bottom: 4),
-        child: TextFont(text: key.tr(), fontSize: 18, fontWeight: FontWeight.bold),
-      );
-
   @override
   Widget build(BuildContext context) {
     final d = data;
     return PageFramework(
       title: "ps-insights".tr(),
       dragDownToDismiss: true,
+      horizontalPaddingConstrained: true,
       slivers: [
         SliverToBoxAdapter(
-          child: d == null
-              ? Padding(padding: const EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
-              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  header("ps-ins-forecast"),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-                    child: TextFont(text: "ps-ins-forecast-desc".tr(), fontSize: 14, maxLines: 4, textColor: getColor(context, "textLight")),
-                  ),
-                  for (final f in d.forecasts)
-                    ListTile(
-                      leading: Icon(Icons.account_balance_wallet_rounded, color: HexColor(f.key.colour)),
-                      title: Text(f.key.name),
-                      trailing: Text(_money(context, f.value, currency: f.key.currency),
-                          style: TextStyle(fontWeight: FontWeight.bold, color: f.value < 0 ? Colors.redAccent : null)),
-                    ),
-                  header("ps-ins-changes"),
-                  if (d.changes.isEmpty)
-                    Padding(padding: const EdgeInsetsDirectional.symmetric(horizontal: 20), child: Text("ps-ins-none".tr())),
-                  for (final c in d.changes.take(8))
-                    ListTile(
-                      leading: Icon(c.now > c.before ? Icons.trending_up_rounded : Icons.trending_down_rounded,
-                          color: c.now > c.before ? Colors.redAccent : Colors.green),
-                      title: Text(_changeText(context, c)),
-                      subtitle: Text("ps-ins-before".tr(namedArgs: {"amount": _money(context, c.before)})),
-                    ),
-                  header("ps-ins-subs"),
-                  if (d.subscriptions.isEmpty)
-                    Padding(padding: const EdgeInsetsDirectional.symmetric(horizontal: 20), child: Text("ps-ins-subs-none".tr())),
-                  for (final s in d.subscriptions)
-                    ListTile(
-                      leading: Icon(Icons.event_repeat_rounded),
-                      title: Text(s.title),
-                      subtitle: Text("ps-ins-subs-desc".tr(namedArgs: {"amount": _money(context, -s.amount)})),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        IconButton(
-                          tooltip: "ps-ins-subs-ignore".tr(),
-                          icon: Icon(Icons.close_rounded),
-                          onPressed: () async {
-                            await updateSettings("psSubsIgnored",
-                                [...List<String>.from(appStateSettings["psSubsIgnored"] ?? []), s.title.trim().toLowerCase()],
-                                updateGlobalState: false);
-                            load();
-                          },
-                        ),
-                        FilledButton(
-                          onPressed: () async {
-                            await makeSubscription(d.subscriptionTx[s]!);
-                            openSnackbar(SnackbarMessage(title: "ps-ins-subs-made".tr(), icon: Icons.check_circle_rounded));
-                            load();
-                          },
-                          child: Text("ps-ins-subs-make".tr()),
-                        ),
-                      ]),
-                    ),
-                  InsightsMore(), // PocketSafe: charts and reports
-                  SizedBox(height: 40),
-                ]),
+          child: d == null ? Padding(padding: const EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())) : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [..._news(context, d), InsightsMore(), SizedBox(height: 40)]),
         ),
       ],
     );
+  }
+
+  List<Widget> _news(BuildContext context, InsightsData d) {
+    final good = getColor(context, "incomeAmount"), bad = getColor(context, "expenseAmount"), now = DateTime.now();
+    final main = d.forecasts.where((f) => f.key.walletPk == appStateSettings["selectedWalletPk"]).firstOrNull ?? d.forecasts.firstOrNull;
+    final up = d.changes.where((c) => c.now > c.before).firstOrNull, down = d.changes.where((c) => c.now < c.before).firstOrNull;
+    final rest = d.changes.where((c) => c != up && c != down).take(6);
+    return [
+      if (main != null)
+        LivroNews(
+          "ps-ins-forecast".tr(),
+          "ps-news-end".tr(namedArgs: {"day": DateFormat.MMMMd(context.locale.toString()).format(monthEnd(now)), "amount": _money(context, main.value, currency: main.key.currency), "name": main.key.name}),
+          colours: [main.value < 0 ? bad : good],
+          children: [
+            for (final f in d.forecasts)
+              if (f != main) LivroRow(title: f.key.name, value: _money(context, f.value, currency: f.key.currency), valueColour: psAmountColour(context, f.value, getColor(context, "black"))),
+            LivroNote("ps-ins-forecast-desc".tr()),
+          ],
+        ),
+      LivroNews(
+        "ps-ins-changes".tr(),
+        up == null && down == null
+            ? "ps-ins-none".tr()
+            : [
+                if (up != null) "ps-news-up".tr(namedArgs: {"cat": up.category, "amount": _money(context, up.now - up.before)}),
+                if (down != null) "ps-news-down".tr(namedArgs: {"cat": down.category, "amount": _money(context, down.before - down.now)}),
+              ].join(" "),
+        colours: [if (up != null) bad, good],
+        children: [
+          for (final c in rest) LivroRow(title: _changeText(context, c), sub: "ps-ins-before".tr(namedArgs: {"amount": _money(context, c.before)}), value: c.now > c.before ? "↑" : "↓", valueColour: c.now > c.before ? bad : good),
+        ],
+      ),
+      if (d.subscriptions.isEmpty)
+        LivroNews("ps-ins-subs".tr(), "ps-ins-subs-none".tr())
+      else
+        LivroNews("ps-ins-subs".tr(), null, children: [
+          for (final s in d.subscriptions) ...[
+            LivroSay("*${s.title}*. ${"ps-ins-subs-desc".tr(namedArgs: {"amount": _money(context, -s.amount)})}", padding: const EdgeInsets.fromLTRB(16, 4, 16, 0)),
+            LivroButtons([
+              LivroButton("ps-ins-subs-make".tr(), onTap: () async {
+                await makeSubscription(d.subscriptionTx[s]!);
+                openSnackbar(SnackbarMessage(title: "ps-ins-subs-made".tr(), icon: Icons.check_circle_rounded));
+                load();
+              }),
+              LivroButton("ps-ins-subs-ignore".tr(), filled: false, onTap: () async {
+                await updateSettings("psSubsIgnored", [...List<String>.from(appStateSettings["psSubsIgnored"] ?? []), s.title.trim().toLowerCase()], updateGlobalState: false);
+                load();
+              }),
+            ]),
+          ],
+        ]),
+    ];
   }
 }
 
@@ -304,7 +298,7 @@ class _HomePageInsightsState extends State<HomePageInsights> {
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                           maxLines: 2,
-                          textColor: v < 0 ? Colors.redAccent : null,
+                          textColor: v < 0 ? getColor(context, "expenseAmount") : null,
                         ),
                       );
                     }),

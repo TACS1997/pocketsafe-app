@@ -1,4 +1,6 @@
 import 'package:budget/pocketsafe/cardColours.dart';
+import 'package:budget/pocketsafe/homeBlocks.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/pages/addTransactionPage.dart';
@@ -29,8 +31,8 @@ import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:budget/widgets/util/showDatePicker.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/cupertino.dart' hide SliverReorderableList;
-import 'package:flutter/material.dart' hide SliverReorderableList;
+import 'package:flutter/cupertino.dart' hide SliverReorderableList, ReorderableDragStartListener, ReorderableDelayedDragStartListener;
+import 'package:flutter/material.dart' hide SliverReorderableList, ReorderableDragStartListener, ReorderableDelayedDragStartListener;
 import 'package:flutter/services.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
@@ -441,22 +443,8 @@ class _EditHomePageState extends State<EditHomePage> {
         dragDownToDismiss: true,
         dragDownToDismissEnabled: dragDownToDismissEnabled,
         title: "edit-home".tr(),
-        subtitle: appStateSettings["showExtraInfoText"] == false
-            ? null
-            : Padding(
-                padding: const EdgeInsetsDirectional.only(bottom: 5),
-                child: TextFont(
-                  text: "tap-each-section-to-customize".tr(),
-                  fontSize: 17,
-                  maxLines: 2,
-                ),
-              ),
-        addExtraPaddingAfterCenteredSubtitle:
-            appStateSettings["showExtraInfoText"] == false ? null : 5,
-        subtitleAlignment: AlignmentDirectional.bottomStart,
-        subtitleSize:
-            appStateSettings["showExtraInfoText"] == false ? null : 10,
         slivers: [
+          if (appStateSettings["showExtraInfoText"] != false) SliverToBoxAdapter(child: LivroNote("ps-edithome-hint".tr())),
           if (enableDoubleColumn(context))
             SliverToBoxAdapter(
               child: PanelSectionSeparator(
@@ -513,18 +501,22 @@ class _EditHomePageState extends State<EditHomePage> {
                   key: ValueKey(index),
                 );
 
-              return HomePageEditRowEntry(
+              final item = editHomePageItems[key]!;
+              return ReorderableDelayedDragStartListener(
                 key: ValueKey(key),
-                text: editHomePageItems[key]!.name,
-                iconData: editHomePageItems[key]!.icon,
-                toggleSwitch: () => toggleSwitch(key),
-                switchValue: editHomePageItems[key]?.isEnabled ?? false,
-                canReorder: true,
-                currentReorder: currentReorder != -1 && currentReorder != index,
-                onTap: editHomePageItems[key]?.onTap,
-                extraWidgetsBelow: editHomePageItems[key]?.extraWidgetsBelow,
-                colourKey: "home:" + key,
                 index: index,
+                child: HomeBlock(
+                  section: key,
+                  name: item.name,
+                  on: item.isEnabled,
+                  onSwitch: () => toggleSwitch(key),
+                  onOptions: item.onTap,
+                  dim: currentReorder != -1 && currentReorder != index,
+                  grip: ReorderableDragStartListener(
+                    index: index,
+                    child: Padding(padding: const EdgeInsets.all(9), child: Icon(Icons.drag_handle_rounded, size: 22, color: getColor(context, "textLight"))),
+                  ),
+                ),
               );
             },
             itemCount: keyOrder.length,
@@ -543,95 +535,6 @@ class _EditHomePageState extends State<EditHomePage> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class HomePageEditRowEntry extends StatelessWidget {
-  const HomePageEditRowEntry({
-    super.key,
-    required this.currentReorder,
-    required this.canReorder,
-    required this.switchValue,
-    required this.toggleSwitch,
-    required this.iconData,
-    required this.text,
-    required this.extraWidgetsBelow,
-    this.colourKey,
-    required this.index,
-    required this.onTap,
-  });
-  final bool currentReorder;
-  final bool canReorder;
-  final bool switchValue;
-  final VoidCallback toggleSwitch;
-  final IconData iconData;
-  final String text;
-  final List<Widget>? extraWidgetsBelow;
-  final String? colourKey; // PocketSafe: card colour for this Home block
-  final int index;
-  final VoidCallback? onTap;
-  @override
-  Widget build(BuildContext context) {
-    return EditRowEntry(
-      canReorder: canReorder,
-      key: ValueKey(key),
-      currentReorder: currentReorder,
-      padding:
-          EdgeInsetsDirectional.only(start: 18, end: 0, top: 16, bottom: 16),
-      extraWidget: Row(
-        children: [
-          getPlatform() == PlatformOS.isIOS
-              ? CupertinoSwitch(
-                  activeColor: Theme.of(context).colorScheme.primary,
-                  value: switchValue,
-                  onChanged: (value) => toggleSwitch(),
-                )
-              : Switch(
-                  activeColor: Theme.of(context).colorScheme.primary,
-                  value: switchValue,
-                  onChanged: (value) => toggleSwitch(),
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-        ],
-      ),
-      content: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Icon(
-            iconData,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          SizedBox(width: 13),
-          Expanded(
-            child: TextFont(
-              text: text,
-              fontWeight: FontWeight.bold,
-              fontSize: 17,
-              maxLines: 5,
-            ),
-          ),
-          if (colourKey != null)
-            StatefulBuilder(
-              builder: (context, setRow) => IconButton(
-                tooltip: "ps-card-colour".tr(),
-                icon: psCardColour(colourKey!) == null
-                    ? Icon(Icons.format_color_fill_rounded)
-                    : Icon(Icons.circle, color: psCardColour(colourKey!)),
-                onPressed: () async {
-                  await pickHomeCardColour(context, colourKey!.substring(5));
-                  setRow(() {});
-                },
-              ),
-            ),
-        ],
-      ),
-      hasMoreOptionsIcon: onTap != null,
-      extraWidgetsBelow: extraWidgetsBelow,
-      canDelete: false,
-      index: index,
-      onTap: onTap ?? () => toggleSwitch(),
-      openPage: Container(),
     );
   }
 }
@@ -957,20 +860,16 @@ class _HomePageEditRowEntryUsernameState
   late bool value = widget.initialValue;
   @override
   Widget build(BuildContext context) {
-    return HomePageEditRowEntry(
-      canReorder: false,
-      text: widget.name,
-      iconData: widget.iconData,
-      toggleSwitch: () {
-        bool newValue = !this.value;
-        widget.onChanged(newValue);
-        setState(() {
-          this.value = newValue;
-        });
+    return HomeBlock(
+      section: "banner",
+      colour: false,
+      name: widget.name,
+      on: value,
+      onSwitch: () {
+        widget.onChanged(!value);
+        setState(() => value = !value);
       },
-      switchValue: this.value,
-      currentReorder: false,
-      onTap: () => openBottomSheet(
+      onOptions: () => openBottomSheet(
         context,
         PopupFramework(
           title: "homepage-banner".tr(),
@@ -978,8 +877,6 @@ class _HomePageEditRowEntryUsernameState
         ),
         useCustomController: true,
       ),
-      extraWidgetsBelow: null,
-      index: 0,
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:budget/pocketsafe/slip.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
@@ -132,34 +134,27 @@ class _SelectChipsState<T> extends State<SelectChips<T>> {
         child: StatefulBuilder(
           builder: (c, setPopup) => Column(children: [
             for (final T item in widget.items)
-              Tappable(
-                borderRadius: 15,
-                color: Colors.transparent,
+              InkWell(
                 onTap: () {
                   widget.onSelected(item);
                   setPopup(() {});
                   if (!widget.allowMultipleSelected) Navigator.pop(c);
                 },
                 onLongPress: widget.onLongPress == null ? null : () => widget.onLongPress!(item),
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.symmetric(horizontal: 8, vertical: 11),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 52),
+                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
                   child: Row(children: [
-                    Container(
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        shape: widget.allowMultipleSelected ? BoxShape.rectangle : BoxShape.circle,
-                        borderRadius: widget.allowMultipleSelected ? BorderRadius.circular(0) : null,
-                        color: widget.getSelected(item) ? optionColor(item) : Colors.transparent,
-                        border: Border.all(color: optionColor(item), width: 2.5),
+                    Expanded(
+                      child: TextFont(
+                        text: widget.getLabel(item),
+                        fontSize: 16,
+                        maxLines: 2,
+                        fontWeight: widget.getSelected(item) ? FontWeight.bold : FontWeight.normal,
                       ),
-                      child: widget.getSelected(item)
-                          ? Icon(Icons.check_rounded, size: 18,
-                              color: optionColor(item).computeLuminance() > 0.5 ? Colors.black : Colors.white)
-                          : null,
                     ),
-                    SizedBox(width: 16),
-                    Expanded(child: TextFont(text: widget.getLabel(item), fontSize: 18, marquee: true)),
+                    SizedBox(width: 12),
+                    LivroTick(widget.getSelected(item), colour: optionColor(item)),
                   ]),
                 ),
               ),
@@ -173,27 +168,11 @@ class _SelectChipsState<T> extends State<SelectChips<T>> {
 
   Widget compactRow(BuildContext context) {
     final String chosen = widget.items.where(widget.getSelected).map(widget.getLabel).join(", ");
-    return Padding(
-      padding: widget.padding ?? EdgeInsetsDirectional.symmetric(horizontal: 18 + (widget.extraHorizontalPadding ?? 0), vertical: 3),
-      child: Tappable(
-        color: getColor(context, "lightDarkAccent"),
-        borderRadius: 15,
-        onTap: openCompact,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 13),
-          child: Row(children: [
-            TextFont(text: widget.compactTitle!, fontSize: 16, fontWeight: FontWeight.bold),
-            SizedBox(width: 12),
-            Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: TextFont(text: chosen == "" ? (widget.compactEmptyLabel ?? "-") : chosen, fontSize: 16, marquee: true),
-              ),
-            ),
-            Icon(Icons.expand_more_rounded),
-          ]),
-        ),
-      ),
+    return SlipLine(
+      label: widget.compactTitle!,
+      value: chosen == "" ? (widget.compactEmptyLabel ?? "-") : chosen,
+      empty: chosen == "",
+      onTap: openCompact,
     );
   }
 
@@ -253,36 +232,24 @@ class _SelectChipsState<T> extends State<SelectChips<T>> {
                           ? null
                           : EdgeInsetsDirectional.only(
                               start: 10, top: 7, bottom: 7),
-                      showCheckmark: widget.allowMultipleSelected == true &&
-                          avatar == null,
+                      showCheckmark: false,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       backgroundColor: widget.backgroundColor,
                       selectedColor: widget.getCustomSelectedColor != null &&
                               widget.getCustomSelectedColor!(item) != null
                           ? widget.getCustomSelectedColor!(item)
-                          : widget.selectedColor ??
-                              (appStateSettings["materialYou"]
-                                  ? null
-                                  : (Theme.of(context).brightness ==
-                                          Brightness.light
-                                      ? dynamicPastel(
-                                          context,
-                                          getColor(
-                                              context, "lightDarkAccentHeavy"),
-                                          inverse: true,
-                                          amount: 0.05)
-                                      : getColor(
-                                          context, "lightDarkAccentHeavy"))),
+                          : widget.selectedColor ?? getColor(context, "black"), // PocketSafe: the chosen one in ink
                       side: widget.getCustomBorderColor == null ||
                               widget.getCustomBorderColor!(item) == null ||
                               widget.getCustomBorderColor!(item) == null
-                          ? null
+                          ? BorderSide(color: getColor(context, "black"))
                           : BorderSide(
                               color: widget.getCustomBorderColor!(item)!,
                             ),
                       label: TextFont(
                         text: label,
                         fontSize: 15,
+                        textColor: selected && widget.selectedColor == null && widget.getCustomSelectedColor?.call(item) == null ? Theme.of(context).colorScheme.background : null,
                       ),
                       selected: selected,
                       onSelected: (bool selected) {

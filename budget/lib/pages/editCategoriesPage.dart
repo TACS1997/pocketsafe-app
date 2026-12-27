@@ -5,6 +5,7 @@ import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addCategoryPage.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/categoryIcon.dart';
@@ -24,6 +25,7 @@ import 'package:budget/widgets/textInput.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart' hide SliverReorderableList;
+import 'package:provider/provider.dart';
 import 'package:flutter/services.dart' hide TextInput;
 import 'package:budget/widgets/editRowEntry.dart';
 import 'package:budget/modified/reorderable_list.dart';
@@ -41,6 +43,7 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
   bool dragDownToDismissEnabled = true;
   int currentReorder = -1;
   String searchValue = "";
+  bool income = false;
 
   @override
   void initState() {
@@ -77,38 +80,6 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
             ),
           ),
         ),
-        actions: [
-          CustomPopupMenuButton(
-            showButtons: true,
-            keepOutFirst: true,
-            items: [
-              DropdownItemMenu(
-                id: "add-category",
-                label: "add-category".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.add_outlined
-                    : Icons.add_rounded,
-                action: () => pushRoute(
-                  context,
-                  AddCategoryPage(
-                    routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-                  ),
-                ),
-              ),
-              // DropdownItemMenu(
-              //   id: "settings",
-              //   label: "settings".tr(),
-              //   icon: appStateSettings["outlinedIcons"]
-              //       ? Icons.more_vert_outlined
-              //       : Icons.more_vert_rounded,
-              //   action: () => openBottomSheet(
-              //     context,
-              //     PopupFramework(hasPadding: false, child: CategorySettings()),
-              //   ),
-              // ),
-            ],
-          ),
-        ],
         slivers: [
           SliverToBoxAdapter(
             child: Padding(
@@ -132,6 +103,16 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
               ),
             ),
           ),
+          if (searchValue == "")
+            SliverToBoxAdapter(
+              child: LivroTags(
+                ["expense".tr(), "income".tr()],
+                selected: {income ? 1 : 0},
+                onTap: (i) => setState(() => income = i == 1),
+                top: 0,
+              ),
+            ),
+          SliverToBoxAdapter(child: LivroHeading("", top: 0, end: TextFont(text: "ps-this-month".tr(), fontSize: 13, textColor: getColor(context, "textLight")))),
           StreamBuilder<Map<String, List<TransactionCategory>>>(
               stream: database.watchAllSubCategoriesIndexedByMainCategoryPk(),
               builder: (context, snapshotSubCategories) {
@@ -150,7 +131,7 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
                     categoriesToShow = categoriesToShow
                         .where(
                           (CategoryWithDetails c) =>
-                              c.category.name
+                              searchValue == "" ? c.category.income == income : c.category.name
                                   .toLowerCase()
                                   .trim()
                                   .contains(searchValue.toLowerCase().trim()) ||
@@ -200,165 +181,63 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
                               subCategoriesIndexedByMainPk[
                                       category.categoryPk] ??
                                   [];
+                          Widget amount(String pk, bool quiet) => WatchCategoryMonth(
+                                categoryPk: pk,
+                                builder: (context, total, count) => TextFont(
+                                  text: convertToMoney(Provider.of<AllWallets>(context), total.abs()),
+                                  fontSize: quiet ? 14 : 16,
+                                  textColor: quiet || total == 0 ? getColor(context, "textLight") : null,
+                                ),
+                              );
                           return EditRowEntry(
-                            canReorder: searchValue == "" &&
-                                categoriesToShow.length != 1,
-                            currentReorder:
-                                currentReorder != -1 && currentReorder != index,
-                            padding: EdgeInsetsDirectional.symmetric(
-                                horizontal: 10, vertical: 5),
+                            quiet: true,
+                            canReorder: searchValue == "" && categoriesToShow.length != 1,
+                            currentReorder: currentReorder != -1 && currentReorder != index,
+                            padding: const EdgeInsetsDirectional.symmetric(vertical: 8),
                             key: ValueKey(category.categoryPk),
                             extraWidgetsBelow: [
-                              if (subCategories.length > 0)
-                                Padding(
-                                  padding: const EdgeInsetsDirectional.only(
-                                      bottom: 4),
-                                  child: SelectChips(
-                                    scrollablePositionedList: false,
-                                    items: subCategories,
-                                    onLongPress: (category) {
-                                      pushRoute(
-                                        context,
-                                        AddCategoryPage(
-                                          category: category,
-                                          routesToPopAfterDelete:
-                                              RoutesToPopAfterDelete.One,
-                                        ),
-                                      );
-                                    },
-                                    onSelected: (TransactionCategory category) {
-                                      pushRoute(
-                                        context,
-                                        AddCategoryPage(
-                                          category: category,
-                                          routesToPopAfterDelete:
-                                              RoutesToPopAfterDelete.One,
-                                        ),
-                                      );
-                                    },
-                                    getSelected:
-                                        (TransactionCategory category) {
-                                      return false;
-                                    },
-                                    getCustomBorderColor:
-                                        (TransactionCategory category) {
-                                      return dynamicPastel(
-                                        context,
-                                        lightenPastel(
-                                          HexColor(
-                                            category.colour,
-                                            defaultColor: Theme.of(context)
-                                                .colorScheme
-                                                .primary,
-                                          ),
-                                          amount: 0.3,
-                                        ),
-                                        amount: 0.4,
-                                      );
-                                    },
-                                    getLabel: (TransactionCategory category) {
-                                      return category.name;
-                                    },
-                                    extraWidgetAfter:
-                                        SelectChipsAddButtonExtraWidget(
-                                      openPage: AddCategoryPage(
-                                        routesToPopAfterDelete:
-                                            RoutesToPopAfterDelete.One,
-                                        mainCategoryPkWhenSubCategory:
-                                            category.categoryPk,
-                                      ),
-                                    ),
-                                    getAvatar: (TransactionCategory category) {
-                                      return LayoutBuilder(
-                                          builder: (context, constraints) {
-                                        return CategoryIcon(
-                                          categoryPk: "-1",
-                                          category: category,
-                                          emojiSize:
-                                              constraints.maxWidth * 0.73,
-                                          emojiScale: 1.2,
-                                          size: constraints.maxWidth,
-                                          sizePadding: 0,
-                                          noBackground: true,
-                                          canEditByLongPress: false,
-                                          margin: EdgeInsetsDirectional.zero,
-                                        );
-                                      });
-                                    },
+                              for (final sub in subCategories)
+                                InkWell(
+                                  onTap: () => pushRoute(context, AddCategoryPage(category: sub, routesToPopAfterDelete: RoutesToPopAfterDelete.One)),
+                                  child: Container(
+                                    constraints: const BoxConstraints(minHeight: 44),
+                                    padding: const EdgeInsetsDirectional.only(start: 46),
+                                    child: Row(children: [
+                                      CategoryIcon(categoryPk: "-1", category: sub, size: 18, sizePadding: 0, noBackground: true, canEditByLongPress: false, margin: const EdgeInsetsDirectional.only(end: 10)),
+                                      Expanded(child: TextFont(text: sub.name, fontSize: 15, maxLines: 2)),
+                                      amount(sub.categoryPk, true),
+                                    ]),
+                                  ),
+                                ),
+                              if (subCategories.isNotEmpty)
+                                InkWell(
+                                  onTap: () => pushRoute(context, AddCategoryPage(routesToPopAfterDelete: RoutesToPopAfterDelete.One, mainCategoryPkWhenSubCategory: category.categoryPk)),
+                                  child: Container(
+                                    constraints: const BoxConstraints(minHeight: 44),
+                                    padding: const EdgeInsetsDirectional.only(start: 46),
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: TextFont(text: "+ " + "add-subcategory".tr(), fontSize: 14, textColor: Theme.of(context).colorScheme.primary),
                                   ),
                                 ),
                             ],
-                            content: Column(
-                              children: [
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  mainAxisAlignment: MainAxisAlignment.start,
-                                  children: [
-                                    CategoryIcon(
-                                      categoryPk: category.categoryPk,
-                                      size: 31,
-                                      category: category,
-                                      canEditByLongPress: false,
-                                      borderRadius: 1000,
-                                      sizePadding: 23,
-                                    ),
-                                    Container(width: 5),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          TextFont(
-                                            text: category.name
-                                            // +
-                                            //     " - " +
-                                            //     category.order.toString()
-                                            ,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 19,
-                                          ),
-                                          TextFont(
-                                            textAlign: TextAlign.start,
-                                            text: category.categoryPk == "0"
-                                                ? "balance-correction".tr()
-                                                : category.income
-                                                    ? "income".tr()
-                                                    : "expense".tr(),
-                                            fontSize: 14,
-                                            textColor:
-                                                getColor(context, "black")
-                                                    .withOpacity(0.65),
-                                          ),
-                                          TextFont(
-                                            textAlign: TextAlign.start,
-                                            text: categoryDetails
-                                                    .numberTransactions
-                                                    .toString() +
-                                                " " +
-                                                (categoryDetails
-                                                            .numberTransactions ==
-                                                        1
-                                                    ? "transaction"
-                                                        .tr()
-                                                        .toLowerCase()
-                                                    : "transactions"
-                                                        .tr()
-                                                        .toLowerCase()),
-                                            fontSize: 14,
-                                            textColor:
-                                                getColor(context, "black")
-                                                    .withOpacity(0.65),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
+                            content: Row(children: [
+                              CategoryIcon(categoryPk: category.categoryPk, size: 22, category: category, canEditByLongPress: false, sizePadding: 14, margin: const EdgeInsetsDirectional.only(end: 10)),
+                              Expanded(
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                                  TextFont(text: category.name, fontSize: 17, maxLines: 2),
+                                  TextFont(
+                                    text: (category.categoryPk == "0" ? "balance-correction".tr() + ", " : "") +
+                                        categoryDetails.numberTransactions.toString() +
+                                        " " +
+                                        (categoryDetails.numberTransactions == 1 ? "transaction" : "transactions").tr().toLowerCase(),
+                                    fontSize: 13,
+                                    maxLines: 2,
+                                    textColor: getColor(context, "textLight"),
+                                  ),
+                                ]),
+                              ),
+                              amount(category.categoryPk, false),
+                            ]),
                             index: index,
                             onDelete: () async {
                               return (await deleteCategoryPopup(
@@ -383,13 +262,12 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
                           TransactionCategory oldCategory =
                               oldCategoryDetails.category;
 
-                          if (_intNew > _intPrevious) {
-                            await database.moveCategory(oldCategory.categoryPk,
-                                _intNew - 1, oldCategory.order);
-                          } else {
-                            await database.moveCategory(oldCategory.categoryPk,
-                                _intNew, oldCategory.order);
-                          }
+                          // the list may hold one kind only, so the place comes from the line it lands on
+                          await database.moveCategory(
+                            oldCategory.categoryPk,
+                            categoriesToShow[_intNew > _intPrevious ? _intNew - 1 : _intNew].category.order,
+                            oldCategory.order,
+                          );
                           return true;
                         },
                       );
@@ -400,8 +278,9 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
                   },
                 );
               }),
+          if (searchValue == "") SliverToBoxAdapter(child: LivroNote("ps-list-hold".tr())),
           SliverToBoxAdapter(
-            child: SizedBox(height: 75),
+            child: SizedBox(height: 90),
           ),
         ],
       ),

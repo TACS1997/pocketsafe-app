@@ -4,7 +4,7 @@
 // Settings: psSettleIban, psSettleMbway (shown in the settle-up message).
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
-import 'package:budget/functions.dart' show pushRoute;
+import 'package:budget/functions.dart' show CapExtension, pushRoute;
 import 'package:budget/pages/objectivesListPage.dart' show getIsDifferenceOnlyLoan;
 import 'package:budget/pocketsafe/analysisPages.dart' show loanRemaining, psHeader, psMoney;
 import 'package:budget/pocketsafe/autoSettings.dart' show pickWallet;
@@ -14,9 +14,9 @@ import 'package:budget/pocketsafe/splitSync.dart' show addSplitLine, splitLines;
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
-import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -130,6 +130,30 @@ class _PersonPageState extends State<PersonPage> {
     await Share.share(text);
   }
 
+  String month(Map l) => DateFormat.yMMMM(context.locale.toString()).format(DateTime.fromMillisecondsSinceEpoch(l["date"])).capitalizeFirst;
+
+  /// One split, as in a conversation: what they owe you on the right, what you owe them on the left.
+  Widget said(Objective o, Map l) => Align(
+        alignment: o.income ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+        child: Container(
+          width: MediaQuery.sizeOf(context).width * 0.7,
+          constraints: const BoxConstraints(maxWidth: 420),
+          margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
+          color: getColor(context, "dividerColor"),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            TextFont(text: "${l["title"]}", fontSize: 15, maxLines: 3),
+            TextFont(text: psMoney(context, (l["cents"] as num) / 100 * (o.income ? 1 : -1)), fontSize: 18, textColor: getColor(context, o.income ? "incomeAmount" : "expenseAmount")),
+            TextFont(
+              text: DateFormat.MMMd(context.locale.toString()).format(DateTime.fromMillisecondsSinceEpoch(l["date"])) +
+                  (o.name.trim().toLowerCase() == widget.person.name.trim().toLowerCase() ? "" : ", " + o.name),
+              fontSize: 13,
+              textColor: getColor(context, "textLight"),
+            ),
+          ]),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final bal = b;
@@ -151,49 +175,38 @@ class _PersonPageState extends State<PersonPage> {
         ),
       ],
       listWidgets: [
-        Center(child: PersonAvatar(person: widget.person, size: 72)),
-        SizedBox(height: 10),
-        if (bal == null) Center(child: CircularProgressIndicator()),
+        if (bal == null) Padding(padding: const EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
         if (bal != null) ...[
-          Center(
-            child: TextFont(
-              text: bal.net.abs() < 0.005
-                  ? "ps-settle-even".tr()
-                  : (bal.net > 0 ? "ps-settle-they-owe" : "ps-settle-you-owe").tr(namedArgs: {"amount": psMoney(context, bal.net.abs())}),
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              textColor: bal.net > 0 ? Colors.green : bal.net < 0 ? Colors.redAccent : null,
-            ),
-          ),
-          if (bal.theyOwe > 0 && bal.iOwe > 0)
-            Center(
-              child: TextFont(
-                text: "ps-settle-both".tr(namedArgs: {"lent": psMoney(context, bal.theyOwe), "borrowed": psMoney(context, bal.iOwe)}),
-                fontSize: 14,
-                textColor: getColor(context, "textLight"),
+          Row(children: [
+            Expanded(
+              child: LivroBig(
+                psMoney(context, bal.net),
+                colour: getColor(context, bal.net.abs() < 0.005 ? "black" : bal.net > 0 ? "incomeAmount" : "expenseAmount"),
+                sub: [
+                  bal.net.abs() < 0.005
+                      ? "ps-settle-even".tr()
+                      : (bal.net > 0 ? "ps-settle-they-owe" : "ps-settle-you-owe").tr(namedArgs: {"amount": psMoney(context, bal.net.abs())}),
+                  if (bal.theyOwe > 0 && bal.iOwe > 0)
+                    "ps-settle-both".tr(namedArgs: {"lent": psMoney(context, bal.theyOwe), "borrowed": psMoney(context, bal.iOwe)}),
+                ].join("\n"),
               ),
             ),
+            PersonAvatar(person: widget.person, size: 56),
+            SizedBox(width: 16),
+          ]),
           if (bal.net.abs() >= 0.005 || bal.theyOwe > 0)
-            Padding(
-              padding: const EdgeInsetsDirectional.all(18),
-              child: Row(children: [
-                Expanded(child: FilledButton.icon(onPressed: _markPaid, icon: Icon(Icons.done_all_rounded), label: Text("ps-settle-paid".tr()))),
-                SizedBox(width: 10),
-                Expanded(child: OutlinedButton.icon(onPressed: _message, icon: Icon(Icons.send_rounded), label: Text("ps-settle-message".tr()))),
-              ]),
-            ),
-          if ((widget.person.notes ?? "").isNotEmpty)
-            Padding(padding: const EdgeInsetsDirectional.symmetric(horizontal: 20), child: TextFont(text: widget.person.notes!, fontSize: 14, maxLines: 10)),
-          psHeader("ps-split-lines"),
-          if (lines.isEmpty) Padding(padding: const EdgeInsetsDirectional.symmetric(horizontal: 20), child: Text("ps-settle-no-lines".tr())),
-          for (final (o, l) in lines.take(60))
-            ListTile(
-              dense: true,
-              title: Text("${l["title"]}"),
-              subtitle: Text("${o.name} · ${DateFormat.yMMMd(context.locale.toString()).format(DateTime.fromMillisecondsSinceEpoch(l["date"]))}"),
-              trailing: Text(psMoney(context, (l["cents"] as num) / 100 * (o.income ? 1 : -1)),
-                  style: TextStyle(fontWeight: FontWeight.bold, color: o.income ? Colors.green : Colors.redAccent)),
-            ),
+            LivroButtons([
+              LivroButton("ps-settle-paid".tr(), onTap: _markPaid),
+              LivroButton("ps-settle-message".tr(), filled: false, onTap: _message),
+            ]),
+          if ((widget.person.notes ?? "").isNotEmpty) LivroNote(widget.person.notes!),
+          if (lines.isEmpty) ...[psHeader("ps-split-lines"), LivroNote("ps-settle-no-lines".tr())],
+          for (final (i, (o, l)) in lines.take(60).indexed) ...[
+            if (i == 0 || month(l) != month(lines[i - 1].$2)) LivroHeading(month(l)),
+            said(o, l),
+          ],
+          LivroHeading("ps-p-settle-info".tr()),
+          ...psSettleRows(context),
         ],
         SizedBox(height: 40),
       ],
@@ -211,7 +224,7 @@ class PersonBalanceText extends StatelessWidget {
         builder: (context, s) {
           final n = s.data?.net ?? 0;
           if (n.abs() < 0.005) return SizedBox.shrink();
-          return Text(psMoney(context, n), style: TextStyle(fontWeight: FontWeight.bold, color: n > 0 ? Colors.green : Colors.redAccent));
+          return TextFont(text: psMoney(context, n), fontSize: 15, textColor: getColor(context, n > 0 ? "incomeAmount" : "expenseAmount"));
         },
       );
 }
@@ -220,14 +233,10 @@ class PersonBalanceText extends StatelessWidget {
 List<Widget> psSettleRows(BuildContext context) => [
       StatefulBuilder(
         builder: (context, setState) => Column(children: [
-          for (final (key, label, icon) in [
-            ("psSettleMbway", "ps-settle-mbway", Icons.phone_iphone_rounded),
-            ("psSettleIban", "ps-settle-iban", Icons.account_balance_rounded),
-          ])
-            SettingsContainer(
+          for (final (key, label) in [("psSettleMbway", "ps-settle-mbway"), ("psSettleIban", "ps-settle-iban")])
+            LivroRow(
               title: label.tr(),
-              description: (appStateSettings[key] ?? "").toString().isEmpty ? "ps-settle-not-set".tr() : appStateSettings[key].toString(),
-              icon: icon,
+              sub: (appStateSettings[key] ?? "").toString().isEmpty ? "ps-settle-not-set".tr() : appStateSettings[key].toString(),
               onTap: () async {
                 final v = await askText(context, label.tr(), initial: (appStateSettings[key] ?? "").toString());
                 if (v == null) return;

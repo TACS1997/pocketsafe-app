@@ -1,6 +1,7 @@
 // PocketSafe: a new budget suggests its amount: the monthly average of the last 3 full months.
 import 'package:budget/database/tables.dart';
 import 'package:budget/pocketsafe/analysisPages.dart' show psMoney;
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:budget/pocketsafe/psData.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -29,14 +30,7 @@ class BudgetSuggestion extends StatelessWidget {
         builder: (context, s) {
           final v = s.data == null ? 0.0 : suggestedBudget(s.data!.all, categoryPks, DateTime.now());
           if (v <= 0) return SizedBox.shrink();
-          return Padding(
-            padding: const EdgeInsetsDirectional.only(start: 18, end: 18, bottom: 6),
-            child: ActionChip(
-              avatar: Icon(Icons.auto_graph_rounded, size: 18),
-              label: Text("ps-budget-suggest".tr(namedArgs: {"amount": psMoney(context, v)})),
-              onPressed: () => onPick(v),
-            ),
-          );
+          return LivroNote("ps-budget-suggest".tr(namedArgs: {"amount": psMoney(context, v)}), onTap: () => onPick(v));
         },
       );
 }

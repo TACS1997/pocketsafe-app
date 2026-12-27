@@ -91,8 +91,12 @@ Future _checkDuplicate(Transaction t) async {
   final near = await _between(
       t.dateCreated.subtract(Duration(hours: 24)), t.dateCreated.add(Duration(hours: 24)),
       walletPk: t.walletFk);
+  // a split bill saves my part and each person's as equal lines
+  bool lent(Transaction x) => x.type == TransactionSpecialType.credit || x.type == TransactionSpecialType.debt;
+  if (lent(t)) return;
   final dup = near.where((x) =>
       x.transactionPk != t.transactionPk &&
+      !lent(x) &&
       (x.amount - t.amount).abs() < 0.005 &&
       x.name.trim().toLowerCase() == t.name.trim().toLowerCase());
   if (dup.isEmpty) return;

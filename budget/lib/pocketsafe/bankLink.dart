@@ -291,6 +291,18 @@ Future<List<StatementRow>> accountNews(Map account) async {
   return [...bankNews(check), for (final r in askedRepeats(check).values) r.row];
 }
 
+/// The same, told apart: [sure] ones are new; the others may be in the app already (or be a transfer) and must be compared.
+Future<List<({StatementRow row, bool sure})>> accountNewLines(Map account) async {
+  final check = await _accountCheck(account);
+  final transfers = (await findStatementTransfers(account["walletPk"], check, live: true)).transfers;
+  final repeats = [for (final r in askedRepeats(check).values) r.row];
+  return [
+    for (final r in check.rows)
+      if (r.state == RowState.missing || r.state == RowState.maybe || transfers.containsKey(r.row) || repeats.contains(r.row))
+        (row: r.row, sure: r.state == RowState.missing && !transfers.containsKey(r.row))
+  ]..sort((a, b) => b.row.date.compareTo(a.row.date));
+}
+
 /// The lines other banks sent for the accounts in [wallets], not in the app yet: they may be the other end of
 /// a transfer from [walletPk].
 Future<List<OtherSide<Transaction>>> bankOtherSides(String walletPk, Set<String> wallets) async => [

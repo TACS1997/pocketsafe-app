@@ -19,6 +19,11 @@ import 'package:budget/widgets/util/debouncer.dart';
 import 'package:budget/widgets/util/showDatePicker.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:budget/database/tables.dart' show AllWallets, ExpenseIncome;
+import 'package:budget/pocketsafe/autoSettings.dart' show pickWallets;
+import 'package:budget/pocketsafe/livro.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:provider/provider.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 
@@ -87,6 +92,7 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
           setSearchFilters: setSearchFilters,
           searchFilters: searchFilters,
           clearSearchFilters: clearSearchFilters,
+          onPickDates: () => selectDateRange(context),
         ),
       ),
     );
@@ -130,6 +136,41 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
     setState(() {});
   }
 
+  void saveFilters() =>
+      updateSettings("searchTransactionsSetFiltersString", searchFilters.getFilterString(), updateGlobalState: false);
+
+  void quick(int i) async {
+    final year = DateTime.now().year, f = searchFilters;
+    void turn(ExpenseIncome k) => f.expenseIncome.contains(k) ? f.expenseIncome.remove(k) : f.expenseIncome.add(k);
+    switch (i) {
+      case 0:
+        turn(ExpenseIncome.expense);
+      case 1:
+        turn(ExpenseIncome.income);
+      case 2:
+        f.dateTimeRange = thisYear ? null : DateTimeRange(start: DateTime(year), end: DateTime(year, 12, 31));
+      case 3:
+        return selectDateRange(context);
+      case 4:
+        final picked = await pickWallets(context, Provider.of<AllWallets>(context, listen: false).list, f.walletPks, title: "account".tr());
+        if (picked != null) f.walletPks = picked;
+      case 5:
+        await pickFilterCategories(context, f);
+      case 6:
+        await openBottomSheet(
+          context,
+          PopupFramework(title: "amount".tr(), hasPadding: false, child: FilterAmount(filters: f, onChange: () {})),
+        );
+      default:
+        return selectFilters(context);
+    }
+    if (!mounted) return;
+    setState(() {});
+    saveFilters();
+  }
+
+  bool get thisYear => searchFilters.dateTimeRange?.start == DateTime(DateTime.now().year) && searchFilters.dateTimeRange?.end == DateTime(DateTime.now().year, 12, 31);
+
   Future<void> selectDateRange(BuildContext context) async {
     final DateTimeRangeOrAllTime? picked = await showCustomDateRangePicker(
       context,
@@ -142,16 +183,8 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
     );
     if (picked != null) {
       if (searchFilters.dateTimeRange != picked.dateTimeRange)
-        Future.delayed(Duration(milliseconds: 175), () {
-          setState(() {
-            searchFilters.dateTimeRange = picked.dateTimeRange;
-          });
-          updateSettings(
-            "searchTransactionsSetFiltersString",
-            searchFilters.getFilterString(),
-            updateGlobalState: false,
-          );
-        });
+        setState(() => searchFilters.dateTimeRange = picked.dateTimeRange);
+      saveFilters();
     }
   }
 
@@ -196,11 +229,8 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
                     child: child,
                   );
                 },
-                child: Row(
-                  children: [
-                    SizedBox(width: 20),
-                    Expanded(
-                      child: TextInput(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Padding(padding: livroSide, child: TextInput(
                         controller: searchInputController,
                         // PocketSafe: only the search button opens the keyboard; "view all" lists (opened with filters) don't
                         autoFocus: widget.initialFilters == null,
@@ -222,72 +252,23 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
                           });
                         },
                         padding: EdgeInsetsDirectional.all(0),
-                      ),
-                    ),
-                    SizedBox(width: 7),
-                    Builder(builder: (context) {
-                      // Wrap in a builder to prevent entire page from reloading with popup
-                      return AnimatedSwitcher(
-                        duration: Duration(milliseconds: 500),
-                        child: ButtonIcon(
-                          key: ValueKey(
-                            (searchFilters.dateTimeRange == null).toString(),
-                          ),
-                          color: searchFilters.dateTimeRange == null
-                              ? null
-                              : Theme.of(context).colorScheme.tertiaryContainer,
-                          iconColor: searchFilters.dateTimeRange == null
-                              ? null
-                              : Theme.of(context)
-                                  .colorScheme
-                                  .onTertiaryContainer,
-                          onTap: () {
-                            selectDateRange(context);
-                          },
-                          icon: appStateSettings["outlinedIcons"]
-                              ? Icons.calendar_month_outlined
-                              : Icons.calendar_month_rounded,
-                        ),
-                      );
-                    }),
-                    SizedBox(width: 7),
-                    AnimatedSwitcher(
-                      duration: Duration(milliseconds: 500),
-                      child: ButtonIcon(
-                        key: ValueKey(
-                          searchFilters.isClear(
-                            ignoreDateTimeRange: true,
-                            ignoreSearchQuery: true,
-                          ),
-                        ),
-                        color: searchFilters.isClear(
-                          ignoreDateTimeRange: true,
-                          ignoreSearchQuery: true,
-                        )
-                            ? null
-                            : Theme.of(context).colorScheme.tertiaryContainer,
-                        iconColor: searchFilters.isClear(
-                          ignoreDateTimeRange: true,
-                          ignoreSearchQuery: true,
-                        )
-                            ? null
-                            : Theme.of(context).colorScheme.onTertiaryContainer,
-                        onTap: () {
-                          selectFilters(context);
-                        },
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.filter_alt_outlined
-                            : Icons.filter_alt_rounded,
-                      ),
-                    ),
-                    SizedBox(width: 20),
-                  ],
-                ),
+                      )),
+                  LivroTags(
+                    ["expense".tr(), "income".tr(), "ps-se-year".tr(), "ps-se-when".tr(), "account".tr(), "category".tr().capitalizeFirst, "amount".tr(), "ps-se-more".tr()],
+                    selected: {
+                      if (searchFilters.expenseIncome.contains(ExpenseIncome.expense)) 0,
+                      if (searchFilters.expenseIncome.contains(ExpenseIncome.income)) 1,
+                      if (thisYear) 2 else if (searchFilters.dateTimeRange != null) 3,
+                      if (searchFilters.walletPks.isNotEmpty) 4,
+                      if (searchFilters.categoryPks.isNotEmpty) 5,
+                      if (searchFilters.amountRange != null) 6,
+                    },
+                    onTap: quick,
+                    bottom: 12,
+                  ),
+                ]),
               ),
             ),
-          ),
-          SliverToBoxAdapter(
-            child: SizedBox(height: 13),
           ),
           SliverToBoxAdapter(
             child: Padding(
@@ -304,37 +285,8 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
             ),
           ),
           Builder(builder: (context) {
-            Widget dateRangeWidget = Tappable(
-              borderRadius: 10,
-              onTap: () {
-                selectDateRange(context);
-              },
-              color: Colors.transparent,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: 10,
-                  end: 10,
-                  top: 10,
-                  bottom: 8,
-                ),
-                child: TextFont(
-                  text: searchFilters.dateTimeRange == null
-                      ? "all-time".tr()
-                      : getWordedDateShortMore(
-                              searchFilters.dateTimeRange?.start ??
-                                  DateTime.now(),
-                              includeYear: true) +
-                          " – " +
-                          getWordedDateShortMore(
-                              searchFilters.dateTimeRange?.end ??
-                                  DateTime.now(),
-                              includeYear: true),
-                  fontSize: 13,
-                  textAlign: TextAlign.center,
-                  textColor: getColor(context, "textLight"),
-                ),
-              ),
-            );
+            final range = searchFilters.dateTimeRange;
+            final dateRangeWidget = LivroButton(range == null ? "all-time".tr() : rangeText(range), filled: false, onTap: () => selectDateRange(context));
             return TransactionEntries(
               renderType:
                   appStateSettings["appAnimations"] != AppAnimations.all.index
@@ -347,31 +299,9 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
               searchFilters: searchFilters,
               // limit: 250,
               noResultsExtraWidget: dateRangeWidget,
-              totalCashFlowExtraWidget: Transform.translate(
-                  offset: Offset(0, -15), child: dateRangeWidget),
-              showTotalCashFlow: true,
+              totalOnTop: true,
             );
           }),
-          // TransactionEntries(
-          //   simpleListRender: true,
-          //   null, null,
-          //   listID: "TransactionsSearch",
-          //   noResultsMessage: "no-transactions-found".tr(),
-          //   noSearchResultsVariation: true,
-          //   searchFilters: searchFilters,
-          //   // limit: 250,
-          //   showTotalCashFlow: true,
-          //   extraCashFlowInformation: getWordedDateShortMore(
-          //           searchFilters.dateTimeRange?.start ?? DateTime.now(),
-          //           includeYear: true) +
-          //       " - " +
-          //       getWordedDateShortMore(
-          //           searchFilters.dateTimeRange?.end ?? DateTime.now(),
-          //           includeYear: true),
-          //   onTapCashFlow: () {
-          //     selectDateRange(context);
-          //   },
-          // ),
           SliverToBoxAdapter(
             child: SizedBox(height: 50),
           ),
@@ -401,49 +331,15 @@ class AppliedFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 4),
-      child: Tappable(
-        onTap: () {
-          openFiltersSelection();
-        },
-        borderRadius: 8,
-        color: (appStateSettings["materialYou"]
-            ? Theme.of(context).colorScheme.secondaryContainer.withOpacity(0.5)
-            : null),
+      child: InkWell(
+        onTap: () => openFiltersSelection(),
         child: Container(
-          padding:
-              EdgeInsetsDirectional.only(start: 14, end: 14, top: 7, bottom: 7),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadiusDirectional.circular(0),
-            border: Border.all(
-              color: customBorderColor == null
-                  ? Theme.of(context).colorScheme.secondaryContainer
-                  : customBorderColor!.withOpacity(0.4),
-            ),
-          ),
-          child: Row(
-            children: [
-              icon == null
-                  ? SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 5),
-                      child: Icon(icon, size: 23),
-                    ),
-              TextFont(
-                text: label,
-                fontSize: 14,
-              ),
-              // Padding(
-              //   padding: EdgeInsetsDirectional.only(start: 4.5),
-              //   child: Opacity(
-              //     opacity: 0.6,
-              //     child: Icon(
-              //       Icons.close,
-              //       size: 14,
-              //     ),
-              //   ),
-              // ),
-            ],
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(border: Border.all(color: customBorderColor ?? getColor(context, "dividerColor"))),
+          child: Row(children: [
+            if (icon != null) Padding(padding: const EdgeInsetsDirectional.only(end: 5), child: Icon(icon, size: 20)),
+            TextFont(text: label, fontSize: 14),
+          ]),
         ),
       ),
     );

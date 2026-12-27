@@ -9,9 +9,10 @@ import 'package:budget/pocketsafe/splitModel.dart' show me;
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
-import 'package:budget/widgets/textWidgets.dart';
+import 'package:budget/pocketsafe/livro.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:flutter/material.dart';
 import 'package:budget/pocketsafe/psForm.dart';
 import 'package:uuid/uuid.dart';
@@ -117,20 +118,17 @@ class _RepeatSplitsPageState extends State<RepeatSplitsPage> {
       dragDownToDismiss: true,
       horizontalPaddingConstrained: true,
       listWidgets: [
-        Padding(padding: const EdgeInsetsDirectional.all(18), child: TextFont(text: "ps-repeat-intro".tr(), fontSize: 15, maxLines: 5)),
+        LivroNote("ps-repeat-intro".tr()),
+        Padding(padding: livroSide, child: LivroRule(ink: true)),
         for (final t in l)
-          ListTile(
-            leading: Icon(Icons.repeat_rounded),
-            onTap: () => _edit(t),
-            title: Text(t["title"]),
-            subtitle: Text("ps-repeat-when".tr(namedArgs: {
+          LivroRow(
+            title: t["title"],
+            sub: "ps-repeat-when".tr(namedArgs: {
               "day": "${t["day"]}",
               "who": Map<String, dynamic>.from(t["shares"]).keys.map((k) => k == me ? "ps-me".tr() : k).join(", "),
-            })),
-            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(psMoney(context, (t["total"] as int) / 100), style: TextStyle(fontWeight: FontWeight.bold)),
-              IconButton(icon: Icon(Icons.edit_rounded), tooltip: "edit".tr(), onPressed: () => _edit(t)),
-            ]),
+            }),
+            value: psMoney(context, (t["total"] as int) / 100),
+            onTap: () => _edit(t),
           ),
       ],
     );

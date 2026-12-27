@@ -15,6 +15,7 @@ import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/settingsContainers.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:flutter/material.dart';
 import 'package:budget/pocketsafe/analysisPages.dart' show psMoney;
 import 'package:budget/pocketsafe/psForm.dart';
@@ -145,7 +146,7 @@ class _HoldsListState extends State<_HoldsList> {
         child: Text("ps-hold-desc".tr(), textAlign: TextAlign.center),
       ),
       for (final h in holds)
-        ListTile(
+        LivroListTile(
           leading: Icon(Icons.lock_clock_rounded),
           title: Text(h["name"]),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -214,25 +215,16 @@ class HoldsSummary extends StatelessWidget {
     if (holdsOf(wallet.walletPk).isEmpty) return SizedBox.shrink();
     String money(double v) =>
         convertToMoney(Provider.of<AllWallets>(context), v, currencyKey: wallet.currency, decimals: wallet.decimals);
-    Widget row(String key, double v, {bool bold = false}) => Padding(
-          padding: const EdgeInsetsDirectional.symmetric(vertical: 2),
-          child: Row(children: [
-            Expanded(child: TextFont(text: key.tr(), fontSize: 15, fontWeight: bold ? FontWeight.bold : FontWeight.normal)),
-            TextFont(text: money(v), fontSize: 15, fontWeight: bold ? FontWeight.bold : FontWeight.normal),
-          ]),
-        );
+    Widget row(String key, double v) => LivroRow(title: key.tr(), value: money(v));
     return StreamBuilder<double?>(
       stream: database.watchTotalOfWalletNoConversion(wallet.walletPk),
       builder: (context, snap) {
         final double b = snap.data ?? 0;
-        return Padding(
-          padding: const EdgeInsetsDirectional.only(bottom: 13, start: 6, end: 6),
-          child: Column(children: [
+        return Column(children: [
             row("ps-hold", holdTotal(wallet.walletPk)),
-            row("ps-hold-authorised", authorisedBalance(wallet.walletPk, b), bold: true),
+            row("ps-hold-authorised", authorisedBalance(wallet.walletPk, b)),
             row("ps-hold-book", bookBalance(wallet.walletPk, b)),
-          ]),
-        );
+        ]);
       },
     );
   }
