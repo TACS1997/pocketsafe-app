@@ -2263,5 +2263,6 @@
   "ps-transfer-other-waits": "Isto confirma só {here}. {there} confirma-se à parte.",
   "ps-transfer-other-done": "Isto confirma {here}. {there} já está confirmada.",
   "ps-transfer-half": "{there} já está confirmada, falta este lado",
-  "ps-widget-budgets-desc": "Escolhe que orçamentos mostra (os mesmos do Início)"
+  "ps-widget-budgets-desc": "Escolhe que orçamentos mostra (os mesmos do Início)",
+  "ps-widget-settings": "Definições do widget"
 }

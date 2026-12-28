@@ -2263,5 +2263,6 @@
   "ps-transfer-other-waits": "This confirms only {here}. {there} is confirmed by itself.",
   "ps-transfer-other-done": "This confirms {here}. {there} is already confirmed.",
   "ps-transfer-half": "{there} is already confirmed, this side is missing",
-  "ps-widget-budgets-desc": "Choose which budgets it shows (the same as on Home)"
+  "ps-widget-budgets-desc": "Choose which budgets it shows (the same as on Home)",
+  "ps-widget-settings": "Widget settings"
 }

@@ -17,6 +17,7 @@ open class PsInfoWidgetProvider(private val prefix: String) : HomeWidgetProvider
                 setTextViewText(R.id.ps_title, widgetData.getString(prefix + "Title", null) ?: "PocketSafe")
                 setTextViewText(R.id.ps_big, widgetData.getString(prefix + "Big", null) ?: "")
                 setTextViewText(R.id.ps_lines, widgetData.getString(prefix + "Lines", null) ?: "Open PocketSafe once to fill this in")
+                settingsGear(context, widgetData.getString("widgetColorText", null))
                 try {
                     setInt(R.id.widget_background, "setColorFilter", android.graphics.Color.parseColor(widgetData.getString("widgetColorBackground", null) ?: "#FFFFFF"))
                     setInt(R.id.widget_background, "setImageAlpha", Integer.parseInt(widgetData.getString("widgetAlpha", null) ?: "255"))
@@ -28,6 +29,7 @@ open class PsInfoWidgetProvider(private val prefix: String) : HomeWidgetProvider
                 setOnClickPendingIntent(R.id.widget_container,
                     HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("pocketsafeWidget")))
             }
+            appWidgetManager.xiaomiEdit(context, widgetId)
             appWidgetManager.updateAppWidget(widgetId, views)
         }
     }

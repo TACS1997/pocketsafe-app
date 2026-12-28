@@ -2,6 +2,7 @@ import "package:budget/database/tables.dart";
 import "package:budget/functions.dart";
 import "package:budget/pages/addTransactionPage.dart";
 import "package:budget/pages/budgetPage.dart";
+import "package:budget/pages/settingsPage.dart" show WidgetSettingsPage;
 import "package:budget/struct/databaseGlobal.dart";
 import "package:budget/struct/settings.dart";
 import "package:budget/struct/throttler.dart";
@@ -46,6 +47,8 @@ void runQuickActionsPayLoads(context) async {
             showAllEditDetails: true,
           ),
         );
+      } else if (quickAction == "widgetSettings") {
+        pushRoute(context, WidgetSettingsPage());
       } else if (quickAction.contains("openBudget")) {
         String budgetPk = quickAction.replaceAll("openBudget-", "");
         try {
@@ -78,6 +81,11 @@ void runQuickActionsPayLoads(context) async {
         localizedTitle: "transfer".tr(),
         icon: "transfertransaction",
       ),
+    ShortcutItem(
+      type: "widgetSettings",
+      localizedTitle: "ps-widget-settings".tr(),
+      icon: "widgetsettings",
+    ),
     for (Budget budget in budgets)
       ShortcutItem(
         type: "openBudget-" + budget.budgetPk.toString(),

@@ -1186,6 +1186,7 @@ S = {
  "ps-transfer-other-waits": ("This confirms only {here}. {there} is confirmed by itself.", "Isto confirma só {here}. {there} confirma-se à parte."),
  "ps-transfer-other-done": ("This confirms {here}. {there} is already confirmed.", "Isto confirma {here}. {there} já está confirmada."),
  "ps-transfer-half": ("{there} is already confirmed, this side is missing", "{there} já está confirmada, falta este lado"),
+ "ps-widget-settings": ("Widget settings", "Definições do widget"),
  "ps-widget-budgets-desc": ("Choose which budgets it shows (the same as on Home)", "Escolhe que orçamentos mostra (os mesmos do Início)"),
 }
 

@@ -5,4 +5,5 @@
     <string name="ps_widget_budget">Budget progress</string>
     <string name="ps_statement_open">Open bank statement</string>
     <string name="ps_tile_add">Add transaction</string>
+    <string name="ps_widget_settings">Widget settings</string>
 </resources>

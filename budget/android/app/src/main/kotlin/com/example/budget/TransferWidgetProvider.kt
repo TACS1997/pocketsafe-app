@@ -43,6 +43,7 @@ class TransferWidgetProvider : HomeWidgetProvider() {
 
             }
 
+            appWidgetManager.xiaomiEdit(context, widgetId)
             appWidgetManager.updateAppWidget(widgetId, views)
         }
     }

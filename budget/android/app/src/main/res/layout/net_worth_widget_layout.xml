@@ -56,4 +56,14 @@
             android:textColor="#000000"
         />
 	</LinearLayout>
+    <ImageButton
+        android:id="@+id/ps_gear"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_gravity="bottom|end"
+        android:padding="13dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ps_gear"
+        android:background="@android:color/transparent"
+        android:contentDescription="@string/ps_widget_settings" />
 </FrameLayout>

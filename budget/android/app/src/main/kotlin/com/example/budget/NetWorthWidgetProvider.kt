@@ -17,6 +17,7 @@ class NetWorthWidgetProvider : HomeWidgetProvider() {
         appWidgetIds.forEach { widgetId ->
 
             val views = RemoteViews(context.packageName, R.layout.net_worth_widget_layout).apply {
+                settingsGear(context, widgetData.getString("widgetColorText", null))
                 try {
                   setTextViewText(R.id.net_worth_title, widgetData.getString("netWorthTitle", null)
                   ?: "Net Worth")
@@ -57,6 +58,7 @@ class NetWorthWidgetProvider : HomeWidgetProvider() {
 
             }
 
+            appWidgetManager.xiaomiEdit(context, widgetId)
             appWidgetManager.updateAppWidget(widgetId, views)
         }
     }
