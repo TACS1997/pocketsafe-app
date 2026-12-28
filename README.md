@@ -7,6 +7,7 @@
 A free budget app that catches your purchases for you.
 
 [![Release](https://img.shields.io/github/v/release/TACS1997/pocketsafe-app?include_prereleases&label=release)](https://github.com/TACS1997/pocketsafe-app/releases)
+[![Tests](https://github.com/TACS1997/pocketsafe-app/actions/workflows/tests.yml/badge.svg)](https://github.com/TACS1997/pocketsafe-app/actions/workflows/tests.yml)
 [![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
 
 [Português](#português)
