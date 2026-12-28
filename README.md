@@ -76,3 +76,13 @@ Uma app grátis de orçamento para Android, em português de Portugal e inglês.
 
 - **Extratos em PDF:** a leitura foi feita para o novobanco. Os outros bancos podem precisar de um ficheiro CSV.
 - **Ligação ao banco (avançado):** precisa do seu próprio registo no [Enable Banking](https://enablebanking.com/), só para uso pessoal.
+
+---
+
+## Buy me a coffee / Pagar-me um café
+
+This app is free and has no ads. If you like it, you can buy me a coffee. It's optional and unlocks nothing in the app. The money goes to PocketSafe's developer, not to the author of Cashew.
+
+Esta app é grátis e não tem anúncios. Quem gostar dela pode pagar-me um café. É opcional e não desbloqueia nada na app. O dinheiro vai para quem faz o PocketSafe, não para o autor do Cashew.
+
+<a href="https://buymeacoffee.com/tacs1997"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="50" alt="Buy me a coffee"></a>
