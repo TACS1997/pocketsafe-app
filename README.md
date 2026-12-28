@@ -28,12 +28,12 @@ A free budget app for Android, in English and Portuguese (Portugal). No ads, no 
 
 > **PocketSafe is a work in progress.** I'm still working on it, so some things may change or not work yet. If you have a suggestion, an idea or a problem to report, [open an issue on GitHub](https://github.com/TACS1997/pocketsafe-app/issues). English and Portuguese are both fine.
 
-**[Download the latest version](https://github.com/TACS1997/pocketsafe-app/releases/latest)** · [What changed](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Report a problem](https://github.com/TACS1997/pocketsafe-app/issues) · [Buy me a coffee](https://buymeacoffee.com/tacs1997)
+**[Download the latest version](https://github.com/TACS1997/pocketsafe-app/releases/latest)** · [What changed](CHANGELOG.md) · [Tutorial](TUTORIAL.md) · [Privacy](PRIVACY.md) · [Report a problem](https://github.com/TACS1997/pocketsafe-app/issues) · [Buy me a coffee](https://buymeacoffee.com/tacs1997)
 
 ## What PocketSafe adds to Cashew (since 20 December 2026)
-- **Purchase catching:** reads payment notifications on the phone (Google Wallet, MB WAY, Revolut, bank apps) and asks "Add it?", or stays quiet when it's already there
+- **Purchase catching:** reads payment notifications on the phone (Google Wallet, MB WAY, Revolut, bank apps) and asks "Add it?", or stays quiet when it's already there. [How to set it up](TUTORIAL.md#catch-purchases-from-notifications)
 - **Statement check:** compares a bank statement with the app, line by line. PDF reading was made for novobanco; other banks may need a CSV file
-- **Bank connection (advanced):** reads your accounts through [Enable Banking](https://enablebanking.com/). You need your own registration there, for personal use only
+- **Bank connection (advanced):** reads your accounts through [Enable Banking](https://enablebanking.com/). You need your own registration there, for personal use only. [Step by step](TUTORIAL.md#connect-your-bank)
 - **Scheduled payments** confirm themselves when they arrive, and regular transfers are confirmed on each account
 - **Its own look:** an account book, by day and by night, in the colour you choose
 - Receipts, splitting bills with people, loans, round-ups and warnings before the money runs out
@@ -79,13 +79,13 @@ Uma app grátis de orçamento para Android, em português de Portugal e inglês.
 
 > **O PocketSafe ainda está em desenvolvimento.** Continuo a trabalhar nele, por isso algumas coisas podem mudar ou ainda não funcionar. Sugestões, ideias e problemas são bem-vindos: [abre um tema no GitHub](https://github.com/TACS1997/pocketsafe-app/issues), em português ou em inglês.
 
-**[Transferir a versão mais recente](https://github.com/TACS1997/pocketsafe-app/releases/latest)** · [Privacidade](PRIVACY.md#português) · [Comunicar um problema](https://github.com/TACS1997/pocketsafe-app/issues) · [Pagar-me um café](https://buymeacoffee.com/tacs1997)
+**[Transferir a versão mais recente](https://github.com/TACS1997/pocketsafe-app/releases/latest)** · [Tutorial](TUTORIAL.md#português) · [Privacidade](PRIVACY.md#português) · [Comunicar um problema](https://github.com/TACS1997/pocketsafe-app/issues) · [Pagar-me um café](https://buymeacoffee.com/tacs1997)
 
 **Instalar (Android 7 ou mais recente):** transfere `PocketSafe.apk` das [versões](https://github.com/TACS1997/pocketsafe-app/releases) no telemóvel, abre-o e, se o Android pedir, deixa o navegador instalar apps. Se o interruptor de apanhar compras estiver cinzento (Android 13 ou mais recente), abre Informações da app → ⋮ → Permitir definições restritas.
 
 - **Cópia de segurança no Google Drive:** ainda não foi confirmada nesta versão pública. A app também guarda uma cópia num ficheiro.
 - **Extratos em PDF:** a leitura foi feita para o novobanco. Os outros bancos podem precisar de um ficheiro CSV.
-- **Ligação ao banco (avançado):** precisas do teu próprio registo no [Enable Banking](https://enablebanking.com/), só para uso pessoal.
+- **Ligação ao banco (avançado):** precisas do teu próprio registo no [Enable Banking](https://enablebanking.com/), só para uso pessoal. [Passo a passo](TUTORIAL.md#ligar-o-banco)
 
 ---
 
