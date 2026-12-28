@@ -20,6 +20,11 @@ class CatcherTest {
     }
 
     /** A transfer made from the phone. */
+    @Test fun transferSent() {
+        assertEquals(Catch(-10000, "Banco", false), catchPayment("x", "Banco", "Transferência de 100,00 EUR enviada"))
+        assertEquals(null, catchPayment("x", "Banco", "A transferência de 100,00 EUR não foi realizada"))
+    }
+
     @Test fun transferAvailableInDestination() {
         assertEquals(Catch(-1, "Novo Banco", false), catchPayment("x.bank", "Novo Banco", "O valor de 0.01€ ja esta disponivel na conta do destino."))
         assertEquals(Catch(-2500, "MB WAY", false), catchPayment("x", "MB WAY", "O valor de 25,00€ já está disponível na conta de destino"))

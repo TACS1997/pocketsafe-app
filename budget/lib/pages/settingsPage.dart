@@ -54,6 +54,8 @@ import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/struct/initializeBiometrics.dart';
 import 'package:budget/pocketsafe/livroPages.dart';
+import 'package:budget/pocketsafe/psWidgets.dart' show psWidgetsChanged;
+import 'package:budget/pages/homePage/homePageBudgets.dart' show EditHomePagePinnedBudgetsPopup;
 import 'package:budget/pocketsafe/morePanel.dart';
 import 'package:budget/widgets/sliderSelector.dart';
 import 'package:budget/widgets/tappable.dart';
@@ -705,6 +707,18 @@ class MoreOptionsPagePreferences extends StatelessWidget {
   }
 }
 
+/// PocketSafe: opened from a widget's own settings button on the phone's home screen.
+class WidgetSettingsPage extends StatelessWidget {
+  const WidgetSettingsPage({super.key});
+  @override
+  Widget build(BuildContext context) => PageFramework(
+        title: "widgets".tr(),
+        dragDownToDismiss: true,
+        horizontalPaddingConstrained: true,
+        listWidgets: [WidgetSettings()],
+      );
+}
+
 class WidgetSettings extends StatelessWidget {
   const WidgetSettings({super.key});
 
@@ -727,6 +741,16 @@ class WidgetSettings extends StatelessWidget {
           icon: appStateSettings["outlinedIcons"]
               ? Icons.area_chart_outlined
               : Icons.area_chart_rounded,
+        ),
+        SettingsContainer(
+          title: "ps-widget-budgets".tr(),
+          description: "ps-widget-budgets-desc".tr(),
+          icon: Icons.donut_small_rounded,
+          onTap: () async {
+            await openBottomSheet(context, EditHomePagePinnedBudgetsPopup(showBudgetsTotalLabelSetting: false), useCustomController: true);
+            psWidgetsChanged();
+            homePageStateKey.currentState?.refreshState();
+          },
         ),
         SettingsContainerDropdown(
           title: "widget-theme".tr(),

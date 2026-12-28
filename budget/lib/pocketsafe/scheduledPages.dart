@@ -13,6 +13,7 @@ import 'package:budget/pocketsafe/negativeRed.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/struct/upcomingTransactionsFunctions.dart' show otherSideOfRepeat;
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/openPopup.dart' show RoutesToPopAfterDelete;
 import 'package:budget/widgets/textWidgets.dart';
@@ -123,6 +124,7 @@ class ScheduledRow extends StatelessWidget {
                         else
                           StreamBuilder<TransactionCategory>(stream: database.getCategory(t.categoryFk).$1, builder: (_, s) => TextFont(text: s.data?.name ?? "", fontSize: 15, maxLines: 2)),
                         TextFont(text: sub, fontSize: 12, maxLines: 3, textColor: late ? getColor(context, "expenseAmount") : muted),
+                        if (t.categoryFk == "0") _OtherSide(t),
                       ]),
                     ),
                   ),
@@ -143,9 +145,24 @@ class ScheduledRow extends StatelessWidget {
   }
 }
 
+/// "Bank already confirmed its side": what a repeating transfer still waits for.
+class _OtherSide extends StatelessWidget {
+  const _OtherSide(this.transaction);
+  final Transaction transaction;
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+        future: otherSideOfRepeat(transaction),
+        builder: (context, s) {
+          final wallet = s.data?.paid == true ? Provider.of<AllWallets>(context).indexedByPk[s.data!.walletFk] : null;
+          if (wallet == null) return SizedBox.shrink();
+          return TextFont(text: "ps-transfer-half".tr(namedArgs: {"there": wallet.name}), fontSize: 12, maxLines: 3, textColor: getColor(context, "textLight"));
+        },
+      );
+}
+
 /// What the payments cost a month and a year, whatever their rhythm.
 class _MonthAndYear extends StatelessWidget {
-  const _MonthAndYear(this.list);
+  _MonthAndYear(List<Transaction> all) : list = [for (final t in all) if (t.categoryFk != "0") t]; // moving money between accounts costs nothing
   final List<Transaction> list;
   @override
   Widget build(BuildContext context) {

@@ -13,10 +13,12 @@ import 'dart:math';
 import 'package:budget/database/tables.dart' show Transaction;
 import 'package:budget/functions.dart' show openUrl, pushRoute;
 import 'package:budget/pocketsafe/bankLogic.dart';
+import 'package:budget/pocketsafe/arrived.dart';
 import 'package:budget/pocketsafe/bankPage.dart';
 import 'package:budget/pocketsafe/catching.dart' show psLearned;
 import 'package:budget/pocketsafe/features.dart';
 import 'package:budget/pocketsafe/native.dart';
+import 'package:budget/pocketsafe/recorded.dart' show payScheduled;
 import 'package:budget/pocketsafe/statementMatch.dart';
 import 'package:budget/pocketsafe/statementPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -225,7 +227,7 @@ Future finishBankLogin(BuildContext context, String address, {bool pasted = fals
 
 final bankBusy = ValueNotifier<bool>(false);
 
-/// Reads every connected account (or [only] these) and says how many lines may be new. Nothing is added here.
+/// Reads every connected account (or [only] these). Nothing is added here; a scheduled payment that arrived is confirmed.
 /// Returns the first problem, if any.
 Future<BankError?> checkBanks({Set? only}) async {
   if (bankBusy.value) return null;
@@ -261,10 +263,31 @@ Future<BankError?> checkBanks({Set? only}) async {
         }
       }
     }
+    final paid = <String>[];
+    for (final link in bankLinks()) {
+      for (final a in link["accounts"]) if (only?.contains(a["hash"]) != false) paid.addAll(await _confirmArrived(a));
+    }
+    sayPaid(paid);
   } finally {
     bankBusy.value = false;
   }
   return problem;
+}
+
+/// Marks as paid the scheduled lines of [account] that the bank surely has, on the bank's day. Returns their names.
+Future<List<String>> _confirmArrived(Map account) async {
+  if (await database.getWalletInstanceOrNull(account["walletPk"]) == null) return const [];
+  final checked = <String, StatementRow>{};
+  final names = <String>[];
+  for (final r in (await _accountCheck(account)).rows) {
+    if (r.state != RowState.news || !r.news.contains(RowNews.paid) || !paysScheduled(r.row, r.entry!, r.row.description)) continue;
+    final line = r.entry!.item;
+    await payScheduled(line, date: r.row.date.add(Duration(hours: 12)), note: r.row.description);
+    checked[line.transactionPk] = r.row;
+    names.add(line.name);
+  }
+  await linkStatementRows("psBankLinks", checked);
+  return names;
 }
 
 List<StatementRow> accountRows(Map account) => [for (final r in account["rows"] ?? []) StatementRow.fromNative(r)];

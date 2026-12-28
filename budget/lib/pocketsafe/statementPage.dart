@@ -206,6 +206,16 @@ void knowNames(List<StatementRow> rows) {
   for (final r in rows) r.knownAs = "${caught[caughtKey(r.title)] ?? ""} ${said[caughtKey(r.title)] ?? ""}".trim();
 }
 
+/// The next time this shop comes, the name you use for it is known. Your own lines and titles stay as they are.
+Future learnBankName(StatementRow row, String title) async {
+  final name = nameToLearn(row, title);
+  if (name == null) return;
+  final names = psLearned("psBankNames");
+  final before = names[caughtKey(row.title)] ?? "";
+  if (before.length + name.length < 200)
+    await updateSettings("psBankNames", names..[caughtKey(row.title)] = "$before $name".trim(), updateGlobalState: false);
+}
+
 /// [repeatedLines], without the ones you said are different.
 Map<AppEntry<Transaction>, RowCheck<Transaction>> askedRepeats(StatementCheck<Transaction> check) {
   final List no = appStateSettings["psNotRepeated"] ?? [];
@@ -520,7 +530,7 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
     final news = r.news.difference(skip[r.row] ?? {});
     final pk = r.entry!.item.transactionPk;
     taken.add(pk);
-    if (r.state == RowState.maybe) await learn(r.row, r.entry!.title);
+    if (r.state == RowState.maybe) await learnBankName(r.row, r.entry!.title);
     if (news.contains(RowNews.paid)) await markAsPaid(transaction: r.entry!.item); // also creates the next repeat
     final t = await database.getTransactionFromPk(pk);
     final d = r.row.date;
@@ -548,16 +558,6 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
     matched[row] = pk;
     done[row] = key;
     mounted ? setState(() {}) : save(); // closed meanwhile: the line was changed all the same
-  }
-
-  /// The next time this shop comes, the name you use for it is known. Your own lines and titles stay as they are.
-  Future learn(StatementRow row, String title) async {
-    final name = nameToLearn(row, title);
-    if (name == null) return;
-    final names = psLearned("psBankNames");
-    final before = names[caughtKey(row.title)] ?? "";
-    if (before.length + name.length < 200)
-      await updateSettings("psBankNames", names..[caughtKey(row.title)] = "$before $name".trim(), updateGlobalState: false);
   }
 
   /// Never added nor asked about again. It stays under Right, where a tap brings it back.
@@ -632,14 +632,14 @@ class _StatementCheckPageState extends State<StatementCheckPage> {
   Future chooseParts(RowCheck<Transaction> r) async {
     taken.addAll([for (final e in r.lines) e.item.transactionPk]);
     final names = {for (final e in r.lines) e.title.trim()};
-    if (names.length == 1) await learn(r.row, names.single);
+    if (names.length == 1) await learnBankName(r.row, names.single);
     await finish(r, "ps-statement-kept");
   }
 
   /// "It's this one": the row becomes one with news (or is done, when the bank adds nothing).
   Future choose(StatementRow row, AppEntry<Transaction> e) async {
     final news = rowNews(row, e);
-    await learn(row, e.title);
+    await learnBankName(row, e.title);
     taken.add(e.item.transactionPk);
     matched[row] = e.item.transactionPk;
     final r = RowCheck(row, news.isEmpty ? RowState.ok : RowState.news, e, news);

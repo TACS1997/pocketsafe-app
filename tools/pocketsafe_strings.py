@@ -1173,6 +1173,20 @@ S = {
  "ps-wel-1": ("Accounts, budgets, goals and loans", "Contas, orçamentos, objetivos e empréstimos"),
  "ps-wel-2": ("Catches purchases from your bank's notifications", "Apanha as compras nas notificações do banco"),
  "ps-wel-3": ("Free, with no ads", "Grátis e sem anúncios"),
+ "ps-arrived-paid": ("Scheduled payment confirmed", "Pagamento agendado confirmado"),
+ "ps-caught-there": ("Already in the app", "Já estavam na app"),
+ "ps-caught-there-sub": ("These weren't asked about because the app already has them. If one is another purchase, tap it to add it.", "Não te perguntei por estas porque a app já as tem. Se alguma for outra compra, toca nela para a adicionar."),
+ "ps-transfer-once": ("Once", "Uma vez"),
+ "ps-transfer-week": ("Every week", "Todas as semanas"),
+ "ps-transfer-month": ("Every month", "Todos os meses"),
+ "ps-transfer-year": ("Every year", "Todos os anos"),
+ "ps-transfer-each": ("First one: {day}. Each account confirms its own side, when the bank shows it or when you tap Pay or Deposit in Scheduled.", "Primeira: {day}. Cada conta confirma o seu lado, quando o banco o mostrar ou quando tocares em Pagar ou Depósito em Agendados."),
+ "ps-transfer-set": ("Regular transfer scheduled", "Transferência regular agendada"),
+ "ps-transfer-schedule": ("Schedule transfer", "Agendar transferência"),
+ "ps-transfer-other-waits": ("This confirms only {here}. {there} is confirmed by itself.", "Isto confirma só {here}. {there} confirma-se à parte."),
+ "ps-transfer-other-done": ("This confirms {here}. {there} is already confirmed.", "Isto confirma {here}. {there} já está confirmada."),
+ "ps-transfer-half": ("{there} is already confirmed, this side is missing", "{there} já está confirmada, falta este lado"),
+ "ps-widget-budgets-desc": ("Choose which budgets it shows (the same as on Home)", "Escolhe que orçamentos mostra (os mesmos do Início)"),
 }
 
 d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "budget", "assets", "translations", "generated")

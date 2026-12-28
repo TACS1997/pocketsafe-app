@@ -8,7 +8,7 @@ private val HAS_AMOUNT = Regex("""(€|EUR)\s?\d|\d\s?(€|EUR\b)""")
 
 /**
  * PocketSafe: reads notifications from watched apps (Google Wallet, MB WAY, Revolut, banks, any app turned on).
- * A payment becomes an "Add this?" notification; nothing is added until it is saved on the Add page. Nothing leaves the phone.
+ * A payment that isn't in the app yet (Arrivals.kt) becomes an "Add this?" notification; nothing is added until it is saved on the Add page. Nothing leaves the phone.
  */
 class PaymentListener : NotificationListenerService() {
     // Health marks for the "Purchase catching" page: when Android last connected us and when we last heard anything.
@@ -39,8 +39,10 @@ class PaymentListener : NotificationListenerService() {
             val d = directDebit(title, body, java.time.LocalDate.now()) ?: return
             CatchStore.mark(this, "heard:$pkg")
             val id = CatchStore.addDebit(this, pkg, "$title\n$body", d, sbn.postTime) ?: return
-            Notify.askDebit(this, id, d)
-            Bridge.changed()
+            Arrivals.check(this, id) { state, _ ->
+                if (state != "there") Notify.askDebit(this, id, d)
+                Bridge.changed()
+            }
             return
         }
         val hasAmount = HAS_AMOUNT.containsMatchIn("$title $text")
@@ -52,7 +54,17 @@ class PaymentListener : NotificationListenerService() {
         val c = catchPayment(pkg, title, text)
         if (c == null && !hasAmount) return
         val id = CatchStore.add(this, pkg, "$title\n$text", c, sbn.postTime) ?: return
-        if (c != null) CatchStore.get(this, id)?.let { Notify.ask(this, id, Catch(it.optLong("cents"), it.optString("merchant"))) }
-        Bridge.changed()
+        if (c == null) { Bridge.changed(); return }
+        Arrivals.check(this, id) { state, name ->
+            CatchStore.get(this, id)?.let {
+                val now = Catch(it.optLong("cents"), it.optString("merchant"))
+                when (state) {
+                    "there" -> Notify.cancel(this, id) // asked by the first of two notifications, before you added it
+                    "due" -> Notify.paid(this, id, now, name)
+                    else -> Notify.ask(this, id, now)
+                }
+            }
+            Bridge.changed()
+        }
     }
 }

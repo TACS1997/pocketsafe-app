@@ -22,6 +22,7 @@ import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/util/appLinks.dart';
 import 'package:budget/pocketsafe/native.dart';
 import 'package:budget/pocketsafe/recorded.dart';
+import 'package:budget/pocketsafe/arrived.dart';
 import 'package:budget/pocketsafe/statementPage.dart' show openStatementCheck;
 import 'package:budget/pocketsafe/caughtInfo.dart';
 import 'package:budget/pocketsafe/statementCsv.dart' show bankLineName, cleanStatementTitle, readableBankName, statementPlain;
@@ -99,6 +100,7 @@ void initPocketSafeCatching() {
   });
   pocketSafeChannel.setMethodCallHandler((call) async {
     if (call.method == "caughtChanged") syncCaught();
+    if (call.method == "caughtArrived" && entireAppLoaded && navigatorKey.currentContext != null) return caughtArrived(call.arguments);
   });
   syncCaught();
 }
@@ -113,9 +115,8 @@ String? _card(Caught c) => caughtCard(c.text) == null ? null : "card:${caughtCar
 Future<Map<String, String?>> caughtParams(Caught c) async {
   final String title = (c.named ? _learned("psCatchNames")[caughtKey(c.merchant)] : null) ?? bankLineName(c.merchant, pt: _pt);
   final similar = await database.getSimilarAssociatedTitles(title: title, limit: 1, tryToCompleteSearch: true);
-  final wallets = _learned("psCatchWallets");
   final rule = psRuleFor(title) ?? psRuleFor(c.text); // your "if this then that" rules win over what was learned
-  final String? walletPk = rule?["walletPk"] ?? wallets[_card(c)] ?? wallets["app:${c.pkg}"];
+  final String? walletPk = caughtWallet(c, title);
   return {
     "title": title,
     "amount": (c.cents / 100).toString(),
@@ -150,6 +151,7 @@ Future syncCaught() async {
       await setCaughtState(c.id, result != null ? "done" : "new");
     }
     final int? editId = await takeCaughtEdit();
+    await settleCaught(but: editId); // you tapped that one: it opens, whatever is found
     final Caught? edit = all.where((c) => c.id == editId).firstOrNull;
     if (edit != null) syncEdit(edit); // not awaited: the page stays open without holding up the next sync
     // A statement opened or shared from the email, or "Add" on "Your statement arrived" ("" = choose the file)
@@ -239,13 +241,15 @@ Future syncEdit(Caught c) async {
   final BuildContext? context = navigatorKey.currentContext;
   if (context == null) return;
   final params = await caughtParams(c);
+  String? line;
   final recorded = await checkRecorded(context,
-      cents: c.cents, date: DateTime.parse(params["date"]!), title: params["title"]!, note: c.text, charged: !c.isDebit);
-  if (recorded == Recorded.used) await setCaughtState(c.id, "done");
+      cents: c.cents, date: DateTime.parse(params["date"]!), title: params["title"]!, note: c.text, charged: !c.isDebit,
+      bankName: c.named ? c.merchant : null, onUsed: (pk) => line = pk);
+  if (recorded == Recorded.used) await setCaughtState(c.id, "done", [line!]);
   if (recorded != Recorded.add) return;
   final Transaction? saved = await addViaPage(context, params);
   if (saved == null) return;
-  await setCaughtState(c.id, "done");
+  await setCaughtState(c.id, "done", [saved.transactionPk]);
   final wallets = _learned("psCatchWallets")..["app:${c.pkg}"] = saved.walletFk;
   if (_card(c) != null) wallets[_card(c)!] = saved.walletFk;
   await updateSettings("psCatchWallets", wallets, updateGlobalState: false);

@@ -8,5 +8,7 @@
     android:initialLayout="@layout/transfer_widget_layout"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
+    android:configure="com.budget.tracker_app.WidgetSettingsActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:previewImage="@drawable/transfer_widget">
 </appwidget-provider>

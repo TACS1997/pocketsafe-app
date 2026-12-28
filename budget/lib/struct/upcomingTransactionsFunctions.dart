@@ -211,6 +211,13 @@ String updatePredictableKey(String originalKey) {
   }
 }
 
+/// PocketSafe: one side of a transfer that repeats. Each account confirms its own, when the money leaves or arrives.
+/// Returns the other side, or null when [t] isn't one.
+Future<Transaction?> otherSideOfRepeat(Transaction t) async => t.categoryFk == "0" &&
+        (t.type == TransactionSpecialType.repetitive || t.type == TransactionSpecialType.subscription)
+    ? await database.getCloselyRelatedBalanceCorrectionTransaction(t)
+    : null;
+
 Future openPayPopup(
   BuildContext context,
   Transaction transaction, {
@@ -237,6 +244,9 @@ Future openPayPopup(
           " " +
           getWordedDateShort(transaction.endDate ?? DateTime.now(),
               includeYear: transaction.endDate?.year != DateTime.now().year);
+  final other = await otherSideOfRepeat(transaction);
+  final here = other == null ? null : await database.getWalletInstanceOrNull(transaction.walletFk);
+  final there = other == null ? null : await database.getWalletInstanceOrNull(other.walletFk);
   return await openPopup(
     context,
     icon: appStateSettings["outlinedIcons"]
@@ -247,6 +257,11 @@ Future openPayPopup(
     description: (transaction.income
             ? "deposit-description".tr()
             : "pay-description".tr()) +
+        (other == null
+            ? ""
+            : "\n" +
+                (other.paid ? "ps-transfer-other-done" : "ps-transfer-other-waits")
+                    .tr(namedArgs: {"here": here?.name ?? "", "there": there?.name ?? ""})) +
         repeatsLeftLabel,
     onCancelLabel: "cancel".tr().tr(),
     onCancel: () {
@@ -298,6 +313,8 @@ Future markAsPaid({
     Transaction? closelyRelatedTransferCorrectionTransaction = await database
         .getCloselyRelatedBalanceCorrectionTransaction(transaction);
     if (closelyRelatedTransferCorrectionTransaction != null) {
+      // PocketSafe: a transfer that repeats is confirmed on each account by itself
+      if (await otherSideOfRepeat(transaction) == null)
       await markAsPaid(
         transaction: closelyRelatedTransferCorrectionTransaction,
         updatingCloselyRelated: true,
@@ -332,6 +349,7 @@ Future markAsSkipped({
     Transaction? closelyRelatedTransferCorrectionTransaction = await database
         .getCloselyRelatedBalanceCorrectionTransaction(transaction);
     if (closelyRelatedTransferCorrectionTransaction != null) {
+      if (!closelyRelatedTransferCorrectionTransaction.paid) // PocketSafe: that side already moved the money
       await markAsSkipped(
         transaction: closelyRelatedTransferCorrectionTransaction,
         updatingCloselyRelated: true,
@@ -625,6 +643,8 @@ Future<bool> markSubscriptionsAsPaid(BuildContext context,
 
     bool hasUpdatedASubscription = false;
     for (Transaction transaction in subscriptions) {
+      // PocketSafe: a transfer waits for each account to show it, whatever the day
+      if (await otherSideOfRepeat(transaction) != null) continue;
       // Only mark it as paid if it was not marked as unpaid at any point (createdAnotherFutureTransaction == false)
       // Add one minute so that if a notification is tapped right away, it will automatically be marked as paid since it will be overdue
       if (transaction.createdAnotherFutureTransaction != true &&

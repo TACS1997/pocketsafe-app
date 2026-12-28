@@ -7,7 +7,8 @@ import java.io.File
 
 /**
  * Caught payments waiting on the phone (filesDir/caught.json) until the Flutter side adds them to the database.
- * state: new (waiting for Add/Ignore) · add (old Add button, before 0.18.7: added without the page) · ignored ·
+ * state: new (waiting for Add/Ignore) · there (was in the app already, so not asked) · due (pays a scheduled one, which the
+ * app confirms when it opens) · add (old Add button, before 0.18.7: added without the page) · ignored ·
  * done (in the database) · unknown (from a watched app, has an amount, not read as a payment; kept to improve the reader).
  */
 object CatchStore {
@@ -55,8 +56,11 @@ object CatchStore {
         return id
     }
 
-    @Synchronized fun setState(ctx: Context, id: Long, state: String) {
-        val list = all(ctx); list.firstOrNull { it.optLong("id") == id }?.put("state", state); save(ctx, list)
+    /** [lines]: the app's transactions it stands for, so an equal payment later isn't taken for them again. */
+    @Synchronized fun setState(ctx: Context, id: Long, state: String, lines: JSONArray? = null) {
+        val list = all(ctx)
+        list.firstOrNull { it.optLong("id") == id }?.apply { put("state", state); if (lines != null) put("lines", lines) }
+        save(ctx, list)
     }
 
     fun get(ctx: Context, id: Long) = all(ctx).firstOrNull { it.optLong("id") == id }

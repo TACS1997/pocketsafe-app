@@ -1,11 +1,13 @@
 // The bank connection with a made-up bank: what it sends becomes lines to compare, and nothing is added by itself.
 import 'dart:convert';
 
+import 'package:budget/database/tables.dart';
 import 'package:budget/pocketsafe/bankLink.dart';
 import 'package:budget/pocketsafe/bankLogic.dart';
 import 'package:budget/pocketsafe/native.dart';
 import 'package:budget/pocketsafe/statementMatch.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -70,6 +72,7 @@ void main() {
     late List<http.Request> asked;
     final reply = <String, (int, Object)>{};
     setUp(() async {
+      database = FinanceDatabase(NativeDatabase.memory()); // a check also confirms the scheduled payments it finds
       SharedPreferences.setMockInitialValues({});
       sharedPreferences = await SharedPreferences.getInstance();
       asked = [];

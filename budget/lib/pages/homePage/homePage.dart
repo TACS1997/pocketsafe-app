@@ -235,7 +235,15 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
     };
     // PocketSafe: each Home block can have its own card colour (Edit home page)
     homePageSections = homePageSections.map((k, w) => MapEntry(
-        k, w == null ? null : PsCardColour(colour: psCardColour("home:" + k), child: w)));
+        k, w == null ? null : PsCardColour(colour: psCardColour("home:" + k), child: GestureDetector(
+          // PocketSafe: a long press goes to the block's settings, where nothing inside has its own
+          onLongPress: () async {
+            HapticFeedback.heavyImpact();
+            final settings = homePageItems(context)[k]?.onTap;
+            settings == null ? await pushRoute(context, EditHomePage()) : await settings();
+            homePageStateKey.currentState?.refreshState();
+          },
+          child: w))));
     // PocketSafe: small header = title on the same row as the buttons, at the very top
     bool showWelcomeBanner =
         isHomeScreenSectionEnabled(context, "showUsernameWelcomeBanner") &&

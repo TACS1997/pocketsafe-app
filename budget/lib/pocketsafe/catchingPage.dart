@@ -76,6 +76,7 @@ class _PurchaseCatchingPageState extends State<PurchaseCatchingPage> {
   Widget build(BuildContext context) {
     final waiting = caught.where((c) => c.state == "new").toList();
     final unknown = caught.where((c) => c.state == "unknown").toList();
+    final there = caught.where((c) => c.state == "there").take(8).toList();
     final locale = context.locale.toString(), accent = Theme.of(context).colorScheme.primary;
     final now = DateTime.now();
     final month = caught.where((c) => c.state != "unknown" && c.time.year == now.year && c.time.month == now.month).length;
@@ -133,6 +134,17 @@ class _PurchaseCatchingPageState extends State<PurchaseCatchingPage> {
               LivroButton("ps-ignore".tr(), filled: false, onTap: () => act(c, "ignored")),
             ]),
             Padding(padding: livroSide, child: LivroRule()),
+          ],
+          if (there.isNotEmpty) ...[
+            LivroHeading("ps-caught-there".tr(), top: waiting.isEmpty ? 8 : 22),
+            LivroNote("ps-caught-there-sub".tr()),
+            for (final c in there)
+              LivroRow(
+                title: bankLineName(c.merchant, pt: context.locale.languageCode == "pt"),
+                sub: intl.DateFormat.MMMd(locale).add_Hm().format(c.time),
+                value: c.cents == 0 ? null : caughtMoney(context, c.cents),
+                onTap: () async { await syncEdit(c); await load(); },
+              ),
           ],
           LivroHeading("ps-catch-need".tr(),
               top: waiting.isEmpty ? 8 : 22, end: TextFont(text: "ps-catch-of".tr(namedArgs: {"n": "$fine", "total": "${needs.length}"}), fontSize: 14, textColor: getColor(context, "textLight"))),

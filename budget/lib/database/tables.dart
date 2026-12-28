@@ -7612,7 +7612,14 @@ class FinanceDatabase extends _$FinanceDatabase {
     Transaction originalBalanceCorrection,
     Transaction closeBalanceCorrection,
   ) async {
+    // PocketSafe: one side of a repeating transfer may be confirmed and the other not; each keeps its own state and day
+    final own = originalBalanceCorrection.paid != closeBalanceCorrection.paid ? closeBalanceCorrection : null;
     closeBalanceCorrection = originalBalanceCorrection.copyWith(
+      paid: own?.paid,
+      skipPaid: own?.skipPaid,
+      dateCreated: own?.dateCreated,
+      originalDateDue: own == null ? const Value.absent() : Value(own.originalDateDue),
+      createdAnotherFutureTransaction: own == null ? const Value.absent() : Value(own.createdAnotherFutureTransaction),
       // Don't change the paired transactionFk either
       pairedTransactionFk: Value(closeBalanceCorrection.pairedTransactionFk),
       transactionPk: closeBalanceCorrection.transactionPk,

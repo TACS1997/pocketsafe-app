@@ -4,6 +4,7 @@ import 'package:budget/functions.dart' show pushRoute;
 import 'package:budget/pages/addTransactionPage.dart' show AddTransactionPage;
 import 'package:budget/pocketsafe/catchingPage.dart' show caughtMoney;
 import 'package:budget/pocketsafe/statementMatch.dart';
+import 'package:budget/pocketsafe/statementPage.dart' show learnBankName;
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/upcomingTransactionsFunctions.dart' show markAsPaid;
@@ -19,9 +20,11 @@ import 'package:flutter/material.dart';
 enum Recorded { add, used, closed }
 
 /// [cents] spent (0 = not known) on [date] at [title]. [note] is what the receipt or the bank said: it goes in the
-/// note of the line it turns out to be. [charged]: the money left, so a scheduled line gets paid.
+/// note of the line it turns out to be. [charged]: the money left, so a scheduled line gets paid. [bankName]: what the
+/// bank calls the shop, remembered as the name of the line chosen. [onUsed] gets that line's key.
 Future<Recorded> checkRecorded(BuildContext context,
-    {required int cents, required DateTime date, required String title, required String note, bool charged = true}) async {
+    {required int cents, required DateTime date, required String title, required String note, bool charged = true,
+    String? bankName, void Function(String pk)? onUsed}) async {
   const scheduled = {TransactionSpecialType.upcoming, TransactionSpecialType.subscription, TransactionSpecialType.repetitive};
   final near = await (database.select(database.transactions)
         ..where((t) =>
@@ -69,17 +72,25 @@ Future<Recorded> checkRecorded(BuildContext context,
   if (answer == true) return Recorded.add;
   if (answer is! Transaction) return Recorded.closed;
 
-  if (!answer.paid && charged) await markAsPaid(transaction: answer); // also creates the next repeat
-  final t = await database.getTransactionFromPk(answer.transactionPk);
-  final grown = [if (t.note.trim().isNotEmpty) t.note, note.trim()].join("\n");
-  await database.createOrUpdateTransaction(t.copyWith(
-    dateCreated: !answer.paid && charged ? date : null, // markAsPaid moved it to today
-    note: note.trim().isEmpty || t.note.contains(note.trim()) || grown.length > NOTE_LIMIT ? null : grown,
-  ));
+  final t = await payScheduled(answer, date: date, note: note, charged: charged);
+  if (bankName != null) await learnBankName(StatementRow(date, bankName, bankName, cents), t.name);
+  onUsed?.call(t.transactionPk);
   openSnackbar(SnackbarMessage(title: "ps-recorded-used".tr(), icon: Icons.fact_check_rounded));
   // Another amount: never changed on its own, the line opens so you decide.
   if (cents != 0 && (t.amount * 100).round() != -cents && context.mounted)
     await pushRoute(context, AddTransactionPage(
         transaction: await database.getTransactionFromPk(t.transactionPk), routesToPopAfterDelete: RoutesToPopAfterDelete.One));
   return Recorded.used;
+}
+
+/// [line] paid on [date] when it was scheduled (which also creates its next repeat), with [note] added to its own.
+Future<Transaction> payScheduled(Transaction line, {required DateTime date, String note = "", bool charged = true}) async {
+  if (!line.paid && charged) await markAsPaid(transaction: line);
+  final t = await database.getTransactionFromPk(line.transactionPk);
+  final grown = [if (t.note.trim().isNotEmpty) t.note, note.trim()].join("\n");
+  await database.createOrUpdateTransaction(t.copyWith(
+    dateCreated: !line.paid && charged ? date : null, // markAsPaid moved it to today
+    note: note.trim().isEmpty || t.note.contains(note.trim()) || grown.length > NOTE_LIMIT ? null : grown,
+  ));
+  return database.getTransactionFromPk(line.transactionPk);
 }

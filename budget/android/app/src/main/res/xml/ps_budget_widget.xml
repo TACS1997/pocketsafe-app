@@ -8,5 +8,7 @@
     android:initialLayout="@layout/ps_info_widget_layout"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
+    android:configure="com.budget.tracker_app.WidgetSettingsActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:previewImage="@drawable/net_worth_widget">
 </appwidget-provider>

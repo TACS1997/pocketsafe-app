@@ -37,7 +37,7 @@ class MainActivity : FlutterFragmentActivity() {
             when (call.method) {
                 "caught" -> result.success(JSONArray(CatchStore.all(this)).toString())
                 "setCaught" -> { val id = call.argument<Number>("id")!!.toLong()
-                    CatchStore.setState(this, id, call.argument<String>("state")!!); Notify.cancel(this, id); result.success(null) }
+                    CatchStore.setState(this, id, call.argument<String>("state")!!, call.argument<List<String>>("lines")?.let { JSONArray(it) }); Notify.cancel(this, id); result.success(null) }
                 "readStatement" -> Thread {
                     // PDF text extraction is slow: off the UI thread, answer back on it
                     val out = runCatching {

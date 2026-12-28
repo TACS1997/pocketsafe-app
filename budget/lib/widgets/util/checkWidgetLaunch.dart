@@ -4,6 +4,7 @@ import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
+import 'package:budget/pages/settingsPage.dart' show WidgetSettingsPage;
 import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -88,6 +89,9 @@ class _CheckWidgetLaunchState extends State<CheckWidgetLaunch> {
           showAllEditDetails: true,
         ),
       );
+    } else if (widgetPayload == "widgetSettings") {
+      // PocketSafe: the settings button of a long-pressed widget
+      pushRoute(context, WidgetSettingsPage());
     } else if (widgetPayload == "netWorthLaunchWidget") {
       pushRoute(
         context,

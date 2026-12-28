@@ -40,6 +40,7 @@ private val NOT_PAYMENT = listOf("codigo", "code", "desconto", "discount", "ganh
 // "...já está disponível na conta do destino": a transfer you sent; the text names no one, so the app's title is used.
 // "Movimento de 1,01 EUR no Cartão 4261 …": a card number, not a shop, so the app's title too.
 private val NO_NAME = listOf("conta do destino", "conta de destino", "movimento de", "recebeu uma transferencia")
+private val SENT_TRANSFER = Regex("transferencia .*(enviada|efec?tuada|realizada|concluida)")
 private val MERCHANT = Regex("""\b(?:at|em|no|na|a|para|to|from|de)\s+(.+?)(?:\s+(?:com|with|on|using|via|no dia|às|at \d)\b|[.,;!(]|\s+-\s+|$)""", RegexOption.IGNORE_CASE)
 private val LEADING = Regex("""^((at|em|no|na|a|para|to|from|de|comerciante|merchant)\s+)+""", RegexOption.IGNORE_CASE)
 
@@ -54,8 +55,10 @@ fun catchPayment(pkg: String, title: String, text: String): Catch? {
     val m = AMOUNT.find(all) ?: return null
     val cents = parseAmount(m.groupValues[1].ifEmpty { m.groupValues[2] })?.takeIf { it > 0 } ?: return null
     val incoming = IN.any { n.contains(it) }
-    if (pkg != WALLET && !incoming && OUT.none { n.contains(it) }) return null
-    val noName = NO_NAME.any { n.contains(it) }
+    // "Transferência de 100 € enviada": the amount stands between the words
+    val sent = SENT_TRANSFER.containsMatchIn(n) && !n.contains(" nao ")
+    if (pkg != WALLET && !incoming && !sent && OUT.none { n.contains(it) }) return null
+    val noName = NO_NAME.any { n.contains(it) } || (sent && !n.contains(" para "))
     val found = if (pkg == WALLET || noName) null
     else MERCHANT.findAll(text.replace(m.value, " ")).map { it.groupValues[1].trim().replace(LEADING, "") }
         .firstOrNull { it.length >= 2 && it.any(Char::isLetter) && !Regex("""^\d""").containsMatchIn(it) }

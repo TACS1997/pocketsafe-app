@@ -1,3 +1,5 @@
+import 'package:budget/pocketsafe/livroPages.dart' show LivroNote, LivroTags;
+import 'package:budget/struct/initializeNotifications.dart' show setUpcomingNotifications;
 import 'package:budget/pocketsafe/sharingPage.dart';
 import 'package:budget/pocketsafe/holds.dart';
 import 'package:budget/pocketsafe/cardColours.dart';
@@ -828,6 +830,7 @@ Future<String?> createCorrectionTransaction(
   String? title,
   String? pairedTransactionFk,
   String? objectiveLoanPk,
+  BudgetReoccurence? repeat, // PocketSafe: scheduled, every week, month or year
 }) async {
   await initializeBalanceCorrectionCategory();
 
@@ -844,8 +847,12 @@ Future<String?> createCorrectionTransaction(
       walletFk: wallet.walletPk,
       dateCreated: dateTime ?? DateTime.now(),
       income: amount > 0,
-      paid: true,
+      paid: repeat == null,
       skipPaid: false,
+      type: repeat == null ? null : TransactionSpecialType.repetitive,
+      reoccurrence: repeat,
+      periodLength: repeat == null ? null : 1,
+      createdAnotherFutureTransaction: repeat == null ? null : false,
       objectiveLoanFk: objectiveLoanPk,
     ),
   );
@@ -888,6 +895,9 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
   late bool isNegative = widget.initialIsNegative ?? false;
   late TransactionWallet? walletFrom = widget.wallet;
   TransactionWallet? walletTo;
+  // PocketSafe: how often it repeats; each account then confirms its own side (markAsPaid)
+  static const _repeats = [null, BudgetReoccurence.weekly, BudgetReoccurence.monthly, BudgetReoccurence.yearly];
+  int repeat = 0;
   late TimeOfDay? selectedTime = widget.initialDate != null
       ? TimeOfDay(
           hour: widget.initialDate!.hour, minute: widget.initialDate!.minute)
@@ -1021,6 +1031,7 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
           getAmountRatioWalletTransferTo(allWallets, walletTo!.walletPk),
       walletTo!,
       note: note,
+      repeat: _repeats[repeat],
       dateTime: selectedDateTimeSetToNow.add(Duration(seconds: 1)),
       title: selectedTitle == ""
           ? (allWallets.indexedByPk[walletTo!.walletPk]!.name +
@@ -1036,6 +1047,7 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
           getAmountRatioWalletTransferFrom(allWallets, walletFrom.walletPk),
       walletFrom,
       note: note,
+      repeat: _repeats[repeat],
       dateTime: selectedDateTimeSetToNow,
       title: selectedTitle == ""
           ? (allWallets.indexedByPk[walletFrom.walletPk]!.name +
@@ -1070,7 +1082,7 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
 
     openSnackbar(
       SnackbarMessage(
-        title: "transferred-balance".tr(),
+        title: (repeat == 0 ? "transferred-balance" : "ps-transfer-set").tr(),
         description: transferString,
         icon: appStateSettings["outlinedIcons"]
             ? Icons.compare_arrows_outlined
@@ -1078,6 +1090,7 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
       ),
     );
     savingHapticFeedback();
+    if (repeat != 0) await setUpcomingNotifications(context);
     popRoute(context, true);
   }
 
@@ -1211,6 +1224,16 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
               }),
             ],
           ),
+          if (widget.initialObjectiveLoanPk == null)
+            LivroTags(
+              [for (final k in ["once", "week", "month", "year"]) "ps-transfer-$k".tr()],
+              selected: {repeat},
+              onTap: (i) => setState(() => repeat = i),
+            ),
+          if (repeat != 0)
+            LivroNote("ps-transfer-each".tr(namedArgs: {
+              "day": getWordedDateShort(selectedDateTime ?? DateTime.now(), lowerCaseTodayTomorrow: true),
+            })),
           SelectAmount(
             amountTappableBuilder: (onLongPress, amountConverted) {
               return Padding(
@@ -1370,7 +1393,7 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
                   expandedLayout: true,
                   label: walletTo == null
                       ? "select-account".tr()
-                      : "transfer-amount".tr(),
+                      : (repeat == 0 ? "transfer-amount" : "ps-transfer-schedule").tr(),
                   onTap: transferBalance,
                 ),
               ),

@@ -59,25 +59,8 @@ class EditHomePageItem {
   });
 }
 
-class EditHomePage extends StatefulWidget {
-  const EditHomePage({super.key});
-
-  @override
-  State<EditHomePage> createState() => _EditHomePageState();
-}
-
-class _EditHomePageState extends State<EditHomePage> {
-  bool dragDownToDismissEnabled = true;
-  int currentReorder = -1;
-
-  Map<String, EditHomePageItem> editHomePageItems = {};
-  List<dynamic> keyOrder = [];
-
-  @override
-  void initState() {
-    Future.delayed(Duration.zero, () async {
-      setState(() {
-        editHomePageItems = {
+/// PocketSafe: every Home block, with its settings, for Edit Home and for a long press on the block itself.
+Map<String, EditHomePageItem> homePageItems(BuildContext context) => {
           "wallets": EditHomePageItem(
             icon: appStateSettings["outlinedIcons"]
                 ? Icons.account_balance_wallet_outlined
@@ -89,7 +72,7 @@ class _EditHomePageState extends State<EditHomePage> {
               switchHomeScreenSection(context, "showWalletSwitcher", value);
             },
             onTap: () {
-              openBottomSheet(
+              return openBottomSheet(
                 context,
                 EditHomePagePinnedWalletsPopup(
                   homePageWidgetDisplay: HomePageWidgetDisplay.WalletSwitcher,
@@ -109,7 +92,7 @@ class _EditHomePageState extends State<EditHomePage> {
               switchHomeScreenSection(context, "showWalletList", value);
             },
             onTap: () {
-              openBottomSheet(
+              return openBottomSheet(
                 context,
                 EditHomePagePinnedWalletsPopup(
                   homePageWidgetDisplay: HomePageWidgetDisplay.WalletList,
@@ -129,7 +112,7 @@ class _EditHomePageState extends State<EditHomePage> {
               switchHomeScreenSection(context, "showPinnedBudgets", value);
             },
             onTap: () {
-              openBottomSheet(
+              return openBottomSheet(
                 context,
                 EditHomePagePinnedBudgetsPopup(
                   showBudgetsTotalLabelSetting: true,
@@ -148,7 +131,7 @@ class _EditHomePageState extends State<EditHomePage> {
               switchHomeScreenSection(context, "showObjectives", value);
             },
             onTap: () async {
-              openBottomSheet(
+              return openBottomSheet(
                 context,
                 EditHomePagePinnedGoalsPopup(
                     showGoalsTotalLabelSetting: true,
@@ -166,7 +149,7 @@ class _EditHomePageState extends State<EditHomePage> {
               switchHomeScreenSection(context, "showOverdueUpcoming", value);
             },
             onTap: () async {
-              openOverdueUpcomingSettings(context);
+              return openOverdueUpcomingSettings(context);
             },
           ),
           "insights": EditHomePageItem(
@@ -186,7 +169,7 @@ class _EditHomePageState extends State<EditHomePage> {
               switchHomeScreenSection(context, "showCreditDebt", value);
             },
             onTap: () async {
-              openCreditDebtsSettings(context);
+              return openCreditDebtsSettings(context);
             },
           ),
           "objectiveLoans": EditHomePageItem(
@@ -200,7 +183,7 @@ class _EditHomePageState extends State<EditHomePage> {
               switchHomeScreenSection(context, "showObjectiveLoans", value);
             },
             onTap: () async {
-              openBottomSheet(
+              return openBottomSheet(
                 context,
                 EditHomePagePinnedGoalsPopup(
                   showGoalsTotalLabelSetting: true,
@@ -253,7 +236,7 @@ class _EditHomePageState extends State<EditHomePage> {
               String allTimeLabel = "all-time".tr();
               String customLabel = "custom-line-graph".tr();
               List<Budget> allBudgets = await database.getAllBudgets();
-              openBottomSheet(
+              return openBottomSheet(
                 context,
                 PopupFramework(
                   title: "select-graph".tr(),
@@ -381,7 +364,7 @@ class _EditHomePageState extends State<EditHomePage> {
             },
             extraWidgetsBelow: [],
             onTap: () {
-              openPieChartHomePageBottomSheetSettings(context);
+              return openPieChartHomePageBottomSheetSettings(context);
             },
           ),
           "heatMap": EditHomePageItem(
@@ -395,7 +378,7 @@ class _EditHomePageState extends State<EditHomePage> {
             },
             extraWidgetsBelow: [],
             onTap: () {
-              openHeatMapHomePageBottomSheetSettings(context);
+              return openHeatMapHomePageBottomSheetSettings(context);
             },
           ),
           "transactionsList": EditHomePageItem(
@@ -408,10 +391,30 @@ class _EditHomePageState extends State<EditHomePage> {
             },
             extraWidgetsBelow: [],
             onTap: () {
-              openTransactionsListHomePageBottomSheetSettings(context);
+              return openTransactionsListHomePageBottomSheetSettings(context);
             },
           ),
         };
+
+class EditHomePage extends StatefulWidget {
+  const EditHomePage({super.key});
+
+  @override
+  State<EditHomePage> createState() => _EditHomePageState();
+}
+
+class _EditHomePageState extends State<EditHomePage> {
+  bool dragDownToDismissEnabled = true;
+  int currentReorder = -1;
+
+  Map<String, EditHomePageItem> editHomePageItems = {};
+  List<dynamic> keyOrder = [];
+
+  @override
+  void initState() {
+    Future.delayed(Duration.zero, () async {
+      setState(() {
+        editHomePageItems = homePageItems(context);
         keyOrder = List<String>.from(
             appStateSettings[getHomePageOrderSettingsKey(context)]
                 .map((element) => element.toString()));

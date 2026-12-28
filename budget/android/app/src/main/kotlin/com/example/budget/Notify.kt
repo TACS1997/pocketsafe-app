@@ -26,6 +26,17 @@ object Notify {
         else (if (pt()) "+${money(c.cents)} de ${c.merchant}" else "+${money(c.cents)} from ${c.merchant}"),
         if (pt()) "Adicionar ao PocketSafe?" else "Add it to PocketSafe?")
 
+    /** "Gym: €29.90 confirmed": a scheduled payment arrived and was marked as paid. */
+    fun paid(ctx: Context, id: Long, c: Catch, name: String) {
+        val open = PendingIntent.getActivity(ctx, id.toInt(), Intent(ctx, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT)
+        val n = NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.notification_icon_android2)
+            .setContentTitle("${name.ifBlank { c.merchant }}: ${money(c.cents)}")
+            .setContentText(if (pt()) "Estava agendado e já ficou confirmado." else "It was scheduled and is now confirmed.")
+            .setContentIntent(open).setAutoCancel(true)
+        runCatching { channel(ctx).notify(NOTIFY_BASE + id.toInt(), n.build()) }
+    }
+
     /** "Direct debit: €45.20 · EDP" / "On 30/12. Add it as scheduled?" */
     fun askDebit(ctx: Context, id: Long, d: DirectDebit) {
         val amount = if (d.cents == 0L) "" else money(d.cents) + " · "

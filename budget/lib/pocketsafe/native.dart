@@ -19,6 +19,7 @@ class Caught {
   bool get isDebit => json["kind"] == "debit"; // a direct debit announced by email, not paid yet
   DateTime? get due => DateTime.tryParse(json["due"] ?? "");
   String get state => json["state"] ?? "";
+  List<String> get lines => [for (final pk in json["lines"] ?? []) "$pk"]; // the app's transactions it stands for
 }
 
 class CatchApp {
@@ -37,8 +38,8 @@ Future<List<Caught>> nativeCaught() async {
   }
 }
 
-Future setCaughtState(int id, String state) =>
-    pocketSafeChannel.invokeMethod("setCaught", {"id": id, "state": state});
+Future setCaughtState(int id, String state, [List<String>? lines]) =>
+    pocketSafeChannel.invokeMethod("setCaught", {"id": id, "state": state, "lines": lines});
 
 Future<bool> catchEnabled() async =>
     (await pocketSafeChannel.invokeMethod<bool>("catchEnabled")) ?? false;

@@ -2249,5 +2249,19 @@
   "ps-wel-start": "Começar",
   "ps-wel-1": "Contas, orçamentos, objetivos e empréstimos",
   "ps-wel-2": "Apanha as compras nas notificações do banco",
-  "ps-wel-3": "Grátis e sem anúncios"
+  "ps-wel-3": "Grátis e sem anúncios",
+  "ps-arrived-paid": "Pagamento agendado confirmado",
+  "ps-caught-there": "Já estavam na app",
+  "ps-caught-there-sub": "Não te perguntei por estas porque a app já as tem. Se alguma for outra compra, toca nela para a adicionar.",
+  "ps-transfer-once": "Uma vez",
+  "ps-transfer-week": "Todas as semanas",
+  "ps-transfer-month": "Todos os meses",
+  "ps-transfer-year": "Todos os anos",
+  "ps-transfer-each": "Primeira: {day}. Cada conta confirma o seu lado, quando o banco o mostrar ou quando tocares em Pagar ou Depósito em Agendados.",
+  "ps-transfer-set": "Transferência regular agendada",
+  "ps-transfer-schedule": "Agendar transferência",
+  "ps-transfer-other-waits": "Isto confirma só {here}. {there} confirma-se à parte.",
+  "ps-transfer-other-done": "Isto confirma {here}. {there} já está confirmada.",
+  "ps-transfer-half": "{there} já está confirmada, falta este lado",
+  "ps-widget-budgets-desc": "Escolhe que orçamentos mostra (os mesmos do Início)"
 }

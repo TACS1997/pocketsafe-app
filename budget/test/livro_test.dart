@@ -400,6 +400,7 @@ void main() {
         ("more", 3600, MoreActionsPage()),
         ("settings", 3600, SettingsPageFramework()),
         ("about", 3600, AboutPage()),
+        ("widgets", 2340, WidgetSettingsPage()),
         ("credits", 3600, CreditsPage()),
         ("account", 4200, WalletDetailsPage(wallet: account)),
         ("spending", 4200, WalletDetailsPage(wallet: null)),

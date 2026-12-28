@@ -2249,5 +2249,19 @@
   "ps-wel-start": "Start",
   "ps-wel-1": "Accounts, budgets, goals and loans",
   "ps-wel-2": "Catches purchases from your bank's notifications",
-  "ps-wel-3": "Free, with no ads"
+  "ps-wel-3": "Free, with no ads",
+  "ps-arrived-paid": "Scheduled payment confirmed",
+  "ps-caught-there": "Already in the app",
+  "ps-caught-there-sub": "These weren't asked about because the app already has them. If one is another purchase, tap it to add it.",
+  "ps-transfer-once": "Once",
+  "ps-transfer-week": "Every week",
+  "ps-transfer-month": "Every month",
+  "ps-transfer-year": "Every year",
+  "ps-transfer-each": "First one: {day}. Each account confirms its own side, when the bank shows it or when you tap Pay or Deposit in Scheduled.",
+  "ps-transfer-set": "Regular transfer scheduled",
+  "ps-transfer-schedule": "Schedule transfer",
+  "ps-transfer-other-waits": "This confirms only {here}. {there} is confirmed by itself.",
+  "ps-transfer-other-done": "This confirms {here}. {there} is already confirmed.",
+  "ps-transfer-half": "{there} is already confirmed, this side is missing",
+  "ps-widget-budgets-desc": "Choose which budgets it shows (the same as on Home)"
 }
