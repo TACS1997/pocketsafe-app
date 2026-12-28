@@ -9,6 +9,7 @@ A free budget app that catches your purchases for you.
 [![Release](https://img.shields.io/github/v/release/TACS1997/pocketsafe-app?include_prereleases&label=release)](https://github.com/TACS1997/pocketsafe-app/releases)
 [![Tests](https://github.com/TACS1997/pocketsafe-app/actions/workflows/tests.yml/badge.svg)](https://github.com/TACS1997/pocketsafe-app/actions/workflows/tests.yml)
 [![Licence: GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-blue)](LICENSE)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/tacs1997)
 
 [Português](#português)
 
@@ -25,7 +26,7 @@ A free budget app for Android, in English and Portuguese (Portugal). No ads, no 
 
 **PocketSafe is a modified version of [Cashew](https://github.com/jameskokoska/Cashew) by James Kokoska**, used under the GNU General Public License v3.0. PocketSafe is GPL-3.0 too (see [LICENSE](LICENSE)). Cashew's original README is in [README-Cashew.md](README-Cashew.md). "Cashew" and its logo belong to their owner and aren't used by PocketSafe, and Cashew's author has no part in this version.
 
-**[Download](https://github.com/TACS1997/pocketsafe-app/releases)** · [Privacy](PRIVACY.md) · [Report a problem](https://github.com/TACS1997/pocketsafe-app/issues)
+**[Download](https://github.com/TACS1997/pocketsafe-app/releases)** · [Privacy](PRIVACY.md) · [Report a problem](https://github.com/TACS1997/pocketsafe-app/issues) · [Buy me a coffee](https://buymeacoffee.com/tacs1997)
 
 ## What PocketSafe adds to Cashew (since 20 December 2026)
 - **Purchase catching:** reads payment notifications on the phone (Google Wallet, MB WAY, Revolut, bank apps) and asks "Add it?"
@@ -69,7 +70,7 @@ Uma app grátis de orçamento para Android, em português de Portugal e inglês.
 
 **O PocketSafe é uma versão modificada do [Cashew](https://github.com/jameskokoska/Cashew), de James Kokoska**, usado com a licença GPL-3.0, que o PocketSafe também tem (ver [LICENSE](LICENSE)). O autor do Cashew não participa nesta versão.
 
-**[Transferir](https://github.com/TACS1997/pocketsafe-app/releases)** · [Privacidade](PRIVACY.md#português) · [Comunicar um problema](https://github.com/TACS1997/pocketsafe-app/issues)
+**[Transferir](https://github.com/TACS1997/pocketsafe-app/releases)** · [Privacidade](PRIVACY.md#português) · [Comunicar um problema](https://github.com/TACS1997/pocketsafe-app/issues) · [Pagar-me um café](https://buymeacoffee.com/tacs1997)
 
 **Instalar (Android 7 ou mais recente):** transfira `PocketSafe.apk` das [versões](https://github.com/TACS1997/pocketsafe-app/releases) no telemóvel, abra-o e, se o Android pedir, deixe o navegador instalar apps. Se o interruptor de apanhar compras estiver cinzento (Android 13 ou mais recente), abra Informações da app → ⋮ → Permitir definições restritas.
 
