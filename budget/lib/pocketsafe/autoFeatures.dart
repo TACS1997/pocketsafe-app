@@ -1,6 +1,6 @@
 // PocketSafe: things that happen when a transaction is saved: rules (before), alerts, round-ups and
 // salary sorting (after). Each one can be switched off in Settings → Features.
-// Settings: psRules = [{contains, categoryPk, walletPk}], psRoundUps = {goalPk, fromWalletPk, toWalletPk, pending},
+// Settings: psRules = [{contains, categoryPk, subcategoryPk, walletPk}], psRoundUps = {goalPk, fromWalletPk, toWalletPk, pending},
 // psSalary = {walletPk, min, toWalletPk, splits: [{goalPk, pct}]}, psUnusualWarned = {categoryPk: "yyyy-mm"}.
 import 'package:budget/database/tables.dart';
 import 'package:budget/pocketsafe/features.dart';
@@ -41,7 +41,7 @@ Transaction psApplyRules(Transaction t) {
   if (r != null) {
     return t.copyWith(
       categoryFk: r["categoryPk"] ?? t.categoryFk,
-      subCategoryFk: r["categoryPk"] == null ? Value(t.subCategoryFk) : Value(null),
+      subCategoryFk: r["categoryPk"] == null ? Value(t.subCategoryFk) : Value(r["subcategoryPk"]),
       walletFk: r["walletPk"] ?? t.walletFk,
     );
   }

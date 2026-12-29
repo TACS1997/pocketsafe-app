@@ -20,6 +20,7 @@ import 'package:budget/widgets/selectAmount.dart' show removeTrailingZeroes;
 import 'package:budget/pages/objectivesListPage.dart' show getIsDifferenceOnlyLoan;
 import 'package:budget/pocketsafe/analysis.dart';
 import 'package:budget/pocketsafe/psForm.dart';
+import 'package:budget/pocketsafe/spendSummary.dart';
 import 'package:budget/pocketsafe/insightsLogic.dart' show Line;
 import 'package:budget/pocketsafe/features.dart';
 import 'package:budget/pocketsafe/psData.dart';
@@ -269,11 +270,11 @@ class _ReportsPageState extends State<ReportsPage> {
     return LivroSay(text, colours: [null, if (pct != null && pct != 0) pct > 0 ? bad : good, r.saved >= 0 ? good : bad]);
   }
 
-  List<Widget> _lists(Report r) => [
+  List<Widget> _lists(Report r, DateTime from, int months) => [
         if (r.categories.isNotEmpty) psHeader("ps-rep-most"),
-        for (final t in r.categories.take(8)) LivroBarRow(title: t.name, value: _money(t.amount), part: t.amount / r.categories.first.amount),
+        for (final t in r.categories.take(8)) LivroBarRow(title: t.name, value: _money(t.amount), part: t.amount / r.categories.first.amount, onTap: () => openCategorySummary(context, t.name, from, months: months)),
         if (r.shops.isNotEmpty) psHeader("ps-report-shops"),
-        for (final t in r.shops.take(8)) LivroRow(title: t.name, sub: timesText(t.count), value: _money(t.amount)),
+        for (final t in r.shops.take(8)) LivroRow(title: t.name, sub: timesText(t.count), value: _money(t.amount), onTap: () => openShopSummary(context, t.name, from, months: months)),
       ];
 
   /// The whole year in twelve squares; a tap opens that month.
@@ -348,7 +349,7 @@ class _ReportsPageState extends State<ReportsPage> {
         if (r != null) ...[
           _say(r, from, prevFrom),
           if (year) ..._year(d!, r) else LivroTwo(("ps-in".tr(), _money(r.income), getColor(context, "incomeAmount")), ("ps-out".tr(), _money(r.spent), getColor(context, "expenseAmount"))),
-          ..._lists(r),
+          ..._lists(r, from, year ? 12 : 1),
         ],
         SizedBox(height: 40),
       ],
@@ -392,12 +393,12 @@ class _MoneyFlowPageState extends State<MoneyFlowPage> {
     var at = 0.0;
     final steps = <Widget>[];
     for (final t in incomes) {
-      steps.add(_FlowStep(name: t.name, value: "+" + psMoney(context, t.amount), from: at / top, part: t.amount / top, colour: good));
+      steps.add(_FlowStep(onTap: ins.contains(t) ? () => openCategorySummary(context, t.name, month, income: true) : null, name: t.name, value: "+" + psMoney(context, t.amount), from: at / top, part: t.amount / top, colour: good));
       at += t.amount;
     }
     for (final t in costs) {
       at -= t.amount;
-      steps.add(_FlowStep(name: t.name, value: "−" + psMoney(context, t.amount), from: math.max(0, at / top), part: t.amount / top, colour: bad));
+      steps.add(_FlowStep(onTap: outs.contains(t) ? () => openCategorySummary(context, t.name, month) : null, name: t.name, value: "−" + psMoney(context, t.amount), from: math.max(0, at / top), part: t.amount / top, colour: bad));
     }
     return PageFramework(
       title: "ps-f-moneyFlow".tr(),
@@ -423,12 +424,15 @@ class _MoneyFlowPageState extends State<MoneyFlowPage> {
 
 /// One step of the staircase: where it starts and how long it is, as parts of the whole width.
 class _FlowStep extends StatelessWidget {
-  const _FlowStep({required this.name, required this.value, required this.from, required this.part, required this.colour});
+  const _FlowStep({required this.name, required this.value, required this.from, required this.part, required this.colour, this.onTap});
+  final VoidCallback? onTap;
   final String name, value;
   final double from, part;
   final Color colour;
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => InkWell(
+      onTap: onTap,
+      child: Container(
         margin: livroSide,
         padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: getColor(context, "dividerColor")))),
@@ -446,7 +450,7 @@ class _FlowStep extends StatelessWidget {
             ),
           ),
         ]),
-      );
+      ));
 }
 
 // ---------- Per shop ----------
@@ -493,6 +497,7 @@ class _PerShopPageState extends State<PerShopPage> {
             value: psMoney(context, t.amount),
             part: max == 0 ? 0 : t.amount / max,
             sub: t.count == 1 ? timesText(1) : "${timesText(t.count)}, ${"ps-shop-each".tr(namedArgs: {"amount": psMoney(context, t.amount / t.count)})}",
+            onTap: () => openShopSummary(context, t.name, from, months: months),
           ),
         SizedBox(height: 40),
       ],

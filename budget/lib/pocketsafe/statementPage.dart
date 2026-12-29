@@ -236,7 +236,7 @@ Future<Map<String, String?>> statementParams(BuildContext context, String wallet
   final similar = await database.getSimilarAssociatedTitles(title: title, limit: 1, tryToCompleteSearch: true);
   final rule = psRuleFor(title) ?? psRuleFor(r.description); // its category only: the account is the one you chose
   final TransactionCategory? cat = rule?["categoryPk"] != null
-      ? await database.getCategoryInstanceOrNull(rule!["categoryPk"])
+      ? (rule!["subcategoryPk"] == null ? null : await database.getCategoryInstanceOrNull(rule["subcategoryPk"])) ?? await database.getCategoryInstanceOrNull(rule["categoryPk"])
       : similar.firstOrNull?.category;
   // Never suggest Balance Correction ("0"): the app treats it as a transfer and pairs it with another account.
   return {

@@ -2,6 +2,14 @@
 
 PocketSafe started on 20 December 2026 from [Cashew](https://github.com/jameskokoska/Cashew) by James Kokoska (GPL-3.0).
 
+## 1.1.0 (29 December 2026)
+- Reads notifications written in the informal "tu", such as moey's "Acabaste de receber 40€"
+- Tap a category or a shop in the reports to see its summary
+- Rules can set a subcategory, and a subcategory can have its own IRS deduction
+- Age of money no longer counts the days of old money from before you started recording what you spend
+- Unplanned spending follows each budget's own rules and leaves out scheduled payments and goals; tap it to see the lines
+- "Who helped" only lists what the licences ask for and the languages the app has
+
 ## 1.0.0 (28 December 2026)
 - The bigger widgets have a small gear that opens their settings. Holding the app's icon also shows "Widget settings". On Xiaomi phones, holding a widget may show Edit (not confirmed yet)
 - About and help links open PocketSafe's page on GitHub

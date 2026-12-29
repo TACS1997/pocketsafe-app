@@ -299,7 +299,7 @@ S = {
  "ps-f-billCalendar": ("Bill calendar", "Calendário de contas"),
  "ps-f-billCalendar-desc": ("A month view of bills, subscriptions and paydays", "Vista do mês com contas, subscrições e dias de salário"),
  "ps-f-unplanned": ("Unplanned spending", "Gastos não planeados"),
- "ps-f-unplanned-desc": ("What you spent outside any budget this month", "O que gastou fora de qualquer orçamento este mês"),
+ "ps-f-unplanned-desc": ("What you spent this month outside your budgets, scheduled payments and goals", "O que gastaste este mês fora dos orçamentos, dos pagamentos agendados e dos objetivos"),
  "ps-f-rules": ("Rules", "Regras"),
  "ps-f-rules-desc": ("If the title contains a word, set the category or account automatically", "Se o título tiver uma palavra, escolhe a categoria ou a conta automaticamente"),
  "ps-f-roundUps": ("Round-ups", "Arredondamentos"),
@@ -376,7 +376,7 @@ S = {
  "ps-3-months": ("3 months", "3 meses"),
  "ps-month": ("Month", "Mês"),
  "ps-year": ("Year", "Ano"),
- "ps-age-desc": ("How long money waits, on average, between arriving and being spent", "Quanto tempo, em média, o dinheiro espera entre entrar e ser gasto"),
+ "ps-age-desc": ("How long money waits, on average, between arriving and being spent, counted since you started recording what you spend", "Quanto tempo, em média, o dinheiro espera entre entrar e ser gasto, a contar de quando começaste a registar os gastos"),
  "ps-days": ("{n} days", "{n} dias"),
  "ps-area-more": ("More", "Mais"),
  "ps-bills-day": ("That day", "Nesse dia"),
@@ -424,7 +424,7 @@ S = {
  "ps-irs-total-only": ("Total spent (deduction depends on your situation)", "Total gasto (a dedução depende da sua situação)"),
  "ps-irs-deduction": ("{amount} of {cap} maximum", "{amount} de {cap} no máximo"),
  "ps-irs-cats": ("Categories", "Categorias"),
- "ps-irs-cats-desc": ("Pick the IRS type of each category. To change a single expense, open its type above and tap it.", "Escolha o tipo de IRS de cada categoria. Para mudar só uma despesa, abra o tipo acima e toque nela."),
+ "ps-irs-cats-desc": ("Pick the IRS type of each category. A subcategory can have its own. To change a single expense, open its type above and tap it.", "Escolhe o tipo de IRS de cada categoria. Uma subcategoria pode ter o seu. Para mudar só uma despesa, abre o tipo acima e toca nela."),
  "ps-irs-remind-title": ("Check your invoices in e-Fatura", "Confirme as faturas no e-Fatura"),
  "ps-irs-remind-body": ("Until the end of February you can confirm the pending invoices so they count for IRS.", "Até ao fim de fevereiro pode confirmar as faturas pendentes para contarem para o IRS."),
  "ps-settle-they-owe": ("Owes you {amount}", "Deve-lhe {amount}"),
@@ -1188,6 +1188,11 @@ S = {
  "ps-transfer-half": ("{there} is already confirmed, this side is missing", "{there} já está confirmada, falta este lado"),
  "ps-widget-settings": ("Widget settings", "Definições do widget"),
  "ps-widget-budgets-desc": ("Choose which budgets it shows (the same as on Home)", "Escolhe que orçamentos mostra (os mesmos do Início)"),
+ "ps-irs-same": ("Same as the category", "Igual à categoria"),
+ "ps-sum-each": ("Average each time", "Média de cada vez"),
+ "ps-sum-before": ("The period before", "Período anterior"),
+ "ps-sum-months": ("Last 6 months", "Últimos 6 meses"),
+ "ps-sum-more": ("Show more", "Mostrar mais"),
 }
 
 d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "budget", "assets", "translations", "generated")

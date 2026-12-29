@@ -54,6 +54,7 @@ import 'package:budget/pocketsafe/autoSettings.dart';
 import 'package:budget/pocketsafe/bankPage.dart';
 import 'package:budget/pocketsafe/bankLink.dart' show accountPeriod, accountRows, bankLinks;
 import 'package:budget/pocketsafe/native.dart';
+import 'package:budget/pocketsafe/spendSummary.dart';
 import 'package:budget/pocketsafe/statementPage.dart' show StatementCheckPage;
 import 'package:budget/pocketsafe/bankGuide.dart';
 import 'package:budget/pocketsafe/catchingPage.dart';
@@ -265,11 +266,12 @@ void main() {
       await database.createOrUpdateWallet(defaultWallet().copyWith(name: "Conta à ordem"));
       await database.createOrUpdateWallet(defaultWallet().copyWith(walletPk: "1", name: "Poupança", order: 1));
       for (final c in defaultCategories()) await database.createOrUpdateCategory(c);
+      await database.createOrUpdateCategory(defaultCategories().first.copyWith(categoryPk: "1s", name: "Talho", mainCategoryPk: Value("1")));
       final now = DateTime.now(), first = DateTime(now.year, now.month);
       for (final m in [
         movement("Poupança inicial", 3200, first.subtract(Duration(days: 40)), wallet: "1"),
         movement("Salário", 1450, first.subtract(Duration(days: 2))),
-        movement("Supermercado", -86.4, first),
+        movement("Supermercado", -86.4, first).copyWith(subCategoryFk: Value("1s")),
         movement("Café", -1.2, first.add(Duration(minutes: 1)), category: "2"),
         movement("Passe", -40, first.add(Duration(minutes: 2)), category: "3"),
         movement("Ginásio com um nome muito comprido que não cabe", -29.9, now.add(Duration(days: 3)), paid: false, type: TransactionSpecialType.subscription),
@@ -375,12 +377,12 @@ void main() {
           {"id": "w4", "name": "Candeeiro", "price": 35.0, "added": back(70), "days": 7, "done": "bought"},
         ],
         "psRules": [
-          {"contains": "mercearia", "categoryPk": "1", "walletPk": "0"},
+          {"contains": "mercearia", "categoryPk": "1", "subcategoryPk": "1s", "walletPk": "0"},
           {"contains": "bomba", "categoryPk": "3"},
         ],
         "psRoundUps": {"toWalletPk": "1", "goals": {"goal": 70.0}},
         "psSalary": {"walletPk": "0", "toWalletPk": "1", "min": 1120, "splits": [{"goalPk": "goal", "pct": 20}]},
-        "psIrsCat": {"1": "gerais", "2": "ivaRestauracao"},
+        "psIrsCat": {"1": "gerais", "1s": "ivaRestauracao", "2": "ivaRestauracao"},
         "psWarranties": [
           {"id": "g1", "name": "Telemóvel", "bought": back(1050), "months": 36},
           {"id": "g2", "name": "Máquina de lavar", "bought": back(400), "months": 36},
@@ -433,6 +435,8 @@ void main() {
         ("billsum", 2340, SummaryPage(billSplitterItems: billItems, resetBill: () async => null, multiplierAmount: 1)),
         ("filters", 2700, Scaffold(body: SingleChildScrollView(child: TransactionFiltersSelection(searchFilters: SearchFilters(), setSearchFilters: (_) {}, clearSearchFilters: () {}, onPickDates: () async {})))),
         ("reports", 3000, ReportsPage()),
+        ("sumcategory", 3600, SpendSummaryPage(title: (await database.getAllCategories()).first.name, category: (await database.getAllCategories()).first.name, from: DateTime(now.year, now.month))),
+        ("sumshop", 3000, SpendSummaryPage(title: "Café", shop: "Café", from: DateTime(now.year), months: 12)),
         ("flow", 3000, MoneyFlowPage()),
         ("shops", 2340, PerShopPage()),
         ("calendar", 2700, BillCalendarPage()),

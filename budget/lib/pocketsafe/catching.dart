@@ -124,7 +124,7 @@ Future<Map<String, String?>> caughtParams(Caught c) async {
     if (c.isDebit) "type": "upcoming",
     "date": (c.isDebit ? (c.due ?? DateTime.now()).copyWith(hour: 12) : caughtTime(c.text, c.time)).toIso8601String(),
     "notes": c.text.trim(),
-    if (rule?["categoryPk"] != null) "categoryPk": rule!["categoryPk"]
+    if (rule?["categoryPk"] != null) ...{"categoryPk": rule!["categoryPk"], if (rule["subcategoryPk"] != null) "subcategoryPk": rule["subcategoryPk"]}
     // Balance Correction ("0") is never suggested: it would become a transfer to another account
     else if (similar.isNotEmpty && similar.first.category.categoryPk != "0") "categoryPk": similar.first.category.categoryPk
     else ...?(await guessedCategory(title, c.merchant, c.cents > 0)),

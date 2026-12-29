@@ -18,11 +18,19 @@ class PsData {
 
   Line line(Transaction t) => Line(t.name, t.amount, t.dateCreated, category: categories[t.categoryFk]?.name, wallet: t.walletFk, paid: t.paid);
 
-  /// Every paid line that moves money (for net worth and age of money).
+  /// Every paid line that moves money (for net worth).
   late final List<Line> paid = [for (final t in all) if (t.paid && counts(t)) line(t)];
 
+  /// For the age of money: without transfers, which would spend the old money and bring it back as new.
+  late final List<Line> outside = () {
+    final paired = {for (final t in all) if (t.pairedTransactionFk != null) ...[t.transactionPk, t.pairedTransactionFk!]};
+    return [for (final t in all) if (t.paid && counts(t) && !paired.contains(t.transactionPk)) line(t)];
+  }();
+
+  late final List<Line> spending = [for (final t in spent) line(t)];
+
   /// Real spending and income: no transfers/corrections, loans or one-off loans.
-  late final List<Line> spending = [
+  late final List<Transaction> spent = [
     for (final t in all)
       if (t.paid &&
           counts(t) &&
@@ -30,7 +38,7 @@ class PsData {
           t.objectiveLoanFk == null &&
           t.type != TransactionSpecialType.credit &&
           t.type != TransactionSpecialType.debt)
-        line(t)
+        t
   ];
 }
 
@@ -42,7 +50,7 @@ Future<PsData> psData({bool fresh = false}) async {
   final d = PsData(
     await database.select(database.transactions).get(),
     await database.getAllWallets(),
-    {for (final c in await database.getAllCategories()) c.categoryPk: c},
+    {for (final c in await database.getAllCategories(includeSubCategories: true)) c.categoryPk: c},
   );
   _cachedAt = DateTime.now();
   return _cache = d;

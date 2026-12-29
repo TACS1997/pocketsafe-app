@@ -2,7 +2,7 @@
 // age of money, unplanned spending, household view, and links to the other reports.
 import 'package:budget/database/tables.dart';
 import 'package:budget/colors.dart';
-import 'package:budget/functions.dart' show pushRoute;
+import 'package:budget/functions.dart';
 import 'package:budget/pocketsafe/analysis.dart';
 import 'package:budget/pocketsafe/analysisPages.dart';
 import 'package:budget/pocketsafe/features.dart';
@@ -10,6 +10,7 @@ import 'package:budget/pocketsafe/irs.dart';
 import 'package:budget/pocketsafe/people.dart' show personLabel, shareMembers;
 import 'package:budget/pocketsafe/psData.dart';
 import 'package:budget/pocketsafe/sharing.dart' show psInShare, shareLinks, shareType;
+import 'package:budget/pocketsafe/spendSummary.dart';
 import 'package:budget/pocketsafe/wishlist.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/widgets/textWidgets.dart';
@@ -17,19 +18,31 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/pocketsafe/livroPages.dart';
 import 'package:flutter/material.dart';
 
-/// Spending this month outside every budget (a budget for "all categories" covers everything).
-double unplannedSpending(PsData d, List<Budget> budgets, DateTime now) {
-  final active = budgets.where((b) => !b.archived && !b.income && !b.addedTransactionsOnly).toList();
-  bool covered(String cat) => active.any((b) =>
-      ((b.categoryFks ?? []).isEmpty && !(b.categoryFksExclude ?? []).contains(cat)) || (b.categoryFks ?? []).contains(cat));
-  double sum = 0;
-  for (final t in d.all) {
-    if (!t.paid || t.income || t.amount >= 0 || t.categoryFk == "0" || t.objectiveLoanFk != null) continue;
-    if (t.type == TransactionSpecialType.credit || t.type == TransactionSpecialType.debt || !d.counts(t)) continue;
-    if (t.dateCreated.year != now.year || t.dateCreated.month != now.month) continue;
-    if (!covered(t.categoryFk)) sum -= t.amount;
+/// This month's spending nobody planned: outside every budget (with the budgets' own rules: accounts, subcategories, dates,
+/// lines left out) and neither scheduled nor put into a goal.
+List<Transaction> unplannedSpending(PsData d, List<Budget> budgets, DateTime now) {
+  final active = budgets.where((b) => !b.archived && !b.income).toList();
+  bool any(List<String>? list, Transaction t) => list != null && (list.contains(t.categoryFk) || list.contains(t.subCategoryFk));
+  bool covers(Budget b, Transaction t) {
+    if (b.reoccurrence == BudgetReoccurence.custom && (t.dateCreated.justDay().isBefore(b.startDate.justDay()) || t.dateCreated.justDay().isAfter(b.endDate.justDay()))) return false;
+    if (b.addedTransactionsOnly) return t.sharedReferenceBudgetPk == b.budgetPk;
+    return ((b.walletFks ?? []).isEmpty || b.walletFks!.contains(t.walletFk)) &&
+        t.budgetFksExclude?.contains(b.budgetPk) != true &&
+        ((b.categoryFks ?? []).isEmpty || any(b.categoryFks, t)) &&
+        !any(b.categoryFksExclude, t);
   }
-  return sum;
+
+  return [
+    for (final t in d.spent)
+      if (!t.income &&
+          t.amount < 0 &&
+          t.dateCreated.year == now.year &&
+          t.dateCreated.month == now.month &&
+          t.objectiveFk == null &&
+          ![TransactionSpecialType.upcoming, TransactionSpecialType.subscription, TransactionSpecialType.repetitive].contains(t.type) &&
+          !active.any((b) => covers(b, t)))
+        t
+  ];
 }
 
 class _More {
@@ -80,8 +93,9 @@ class _InsightsMoreState extends State<InsightsMore> {
         final daily = dailySpend(m.d.spending, month);
         final isThisMonth = month.year == now.year && month.month == now.month;
         final (noDays, streak) = noSpendDays(daily, isThisMonth ? now : DateTime(month.year, month.month + 1, 0));
-        final age = psOn("ageOfMoney") ? ageOfMoney(m.d.paid) : null;
-        final unplanned = psOn("unplanned") ? unplannedSpending(m.d, m.budgets, now) : 0.0;
+        final age = psOn("ageOfMoney") ? ageOfMoney(m.d.outside) : null;
+        final unplanned = psOn("unplanned") ? unplannedSpending(m.d, m.budgets, now) : <Transaction>[];
+        final pks = {for (final t in unplanned) t.transactionPk};
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (psOn("heatmap") || psOn("noSpend"))
             LivroNews(
@@ -104,18 +118,19 @@ class _InsightsMoreState extends State<InsightsMore> {
                 children: [NetWorthChart(points: points)],
               );
             }(),
-          if (age != null || unplanned > 0) psHeader("ps-more-numbers"),
+          if (age != null || unplanned.isNotEmpty) psHeader("ps-more-numbers"),
           if (age != null)
             LivroListTile(
               title: Text("ps-f-ageOfMoney".tr()),
               subtitle: Text("ps-age-desc".tr()),
               trailing: TextFont(text: age.round() == 1 ? "ps-day-one".tr() : "ps-days".tr(namedArgs: {"n": "${age.round()}"}), fontSize: 16),
             ),
-          if (unplanned > 0)
+          if (unplanned.isNotEmpty)
             LivroListTile(
               title: Text("ps-f-unplanned".tr()),
               subtitle: Text("ps-f-unplanned-desc".tr()),
-              trailing: TextFont(text: psMoney(context, unplanned), fontSize: 16),
+              trailing: TextFont(text: psMoney(context, unplanned.fold(0.0, (a, t) => a - t.amount)), fontSize: 16),
+              onTap: () => pushRoute(context, SpendSummaryPage(title: "ps-f-unplanned".tr(), of: (t) => pks.contains(t.transactionPk), from: DateTime(now.year, now.month))),
             ),
           if (psOn("household") && m.shareNames.isNotEmpty) ...[
             psHeader("ps-f-household"),

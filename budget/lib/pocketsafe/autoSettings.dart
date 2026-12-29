@@ -127,11 +127,14 @@ class _RulesPageState extends State<RulesPage> {
   Future _load() async {
     final n = <String, String>{};
     for (final r in psRules()) {
-      if (r["categoryPk"] != null) n["c" + r["categoryPk"]] = (await database.getCategoryInstanceOrNull(r["categoryPk"]))?.name ?? "?";
+      for (final pk in [r["categoryPk"], r["subcategoryPk"]]) if (pk != null) n["c" + pk] = (await database.getCategoryInstanceOrNull(pk))?.name ?? "?";
       if (r["walletPk"] != null) n["w" + r["walletPk"]] = await _walletName(r["walletPk"]);
     }
     if (mounted) setState(() => names = n);
   }
+
+  /// "Alimentação: Supermercado", or only the category when the rule has no subcategory.
+  String _category(Map r) => [r["categoryPk"], r["subcategoryPk"]].nonNulls.map((pk) => names["c$pk"] ?? "").join(": ");
 
   /// "If the title contains … then category … and account …", one page for a new rule or for editing rule [i].
   Future _edit([int? i]) async {
@@ -152,8 +155,8 @@ class _RulesPageState extends State<RulesPage> {
         PsField.header("ps-rule-then".tr()),
         PsField.pick("categoryPk", "ps-rule-set-category".tr(),
             icon: Icons.category_rounded,
-            initial: r?["categoryPk"],
-            initialLabel: r?["categoryPk"] == null ? "ps-rule-keep".tr() : names["c" + r!["categoryPk"]],
+            initial: r?["categoryPk"] == null ? null : (r!["categoryPk"] as String, r["subcategoryPk"] as String?),
+            initialLabel: r?["categoryPk"] == null ? "ps-rule-keep".tr() : _category(r!),
             pick: (c) async {
               final picked = await selectCategorySequence(c,
                   selectedCategory: null,
@@ -164,7 +167,7 @@ class _RulesPageState extends State<RulesPage> {
                   allowReorder: false,
                   fullSnap: true);
               final m = picked.main;
-              return m == null ? null : (m.categoryPk, m.name);
+              return m == null ? null : ((m.categoryPk, picked.sub?.categoryPk), [m.name, if (picked.sub != null) picked.sub!.name].join(": "));
             }),
         PsField.pick("walletPk", "ps-rule-set-account".tr(),
             icon: Icons.account_balance_wallet_rounded,
@@ -178,7 +181,8 @@ class _RulesPageState extends State<RulesPage> {
       ],
     );
     if (v == null) return;
-    final rule = {"contains": (v["contains"] as String).trim(), "categoryPk": v["categoryPk"], "walletPk": v["walletPk"]};
+    final (String, String?)? category = v["categoryPk"];
+    final rule = {"contains": (v["contains"] as String).trim(), "categoryPk": category?.$1, "subcategoryPk": category?.$2, "walletPk": v["walletPk"]};
     final now = psRules();
     i == null ? now.add(rule) : now[i] = rule;
     await savePsRules(now);
@@ -213,7 +217,7 @@ class _RulesPageState extends State<RulesPage> {
                     children: [
                       TextSpan(text: "ps-rule-say".tr() + " "),
                       word(rules[i]["contains"]),
-                      if (rules[i]["categoryPk"] != null) ...[TextSpan(text: ", " + "ps-rule-is".tr() + " "), word(names["c" + rules[i]["categoryPk"]] ?? "")],
+                      if (rules[i]["categoryPk"] != null) ...[TextSpan(text: ", " + "ps-rule-is".tr() + " "), word(_category(rules[i]))],
                       if (rules[i]["walletPk"] != null) ...[TextSpan(text: ", " + "ps-rule-goes".tr() + " "), word(names["w" + rules[i]["walletPk"]] ?? "")],
                     ],
                   )),

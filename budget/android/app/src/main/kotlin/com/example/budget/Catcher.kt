@@ -33,14 +33,16 @@ fun parseAmount(text: String): Long? {
 
 private val AMOUNT = Regex("""(?:€|EUR)\s?(\d[\d.,]*\d|\d)|(\d[\d.,]*\d|\d)\s?(?:€|EUR\b|euros?\b)""", RegexOption.IGNORE_CASE)
 private val OUT = listOf("paid", "payment", "purchase", "spent", "card used", "compra", "pagamento", "pagou", "pago", "transacao", "debito",
-    "levantamento", "enviou", "sent", "transferencia para", "conta do destino", "conta de destino", "movimento de")
-private val IN = listOf("recebeu", "recebido", "received", "credito de", "reembolso", "refund")
+    "levantamento", "enviou", "pagaste", "gastaste", "enviaste", "acabaste de pagar", "acabaste de gastar", "acabaste de enviar", "sent", "transferencia para", "conta do destino", "conta de destino", "movimento de")
+private val IN = listOf("recebeu", "recebeste", "acabaste de receber", "acabou de receber", "recebido", "received", "credito de", "reembolso", "refund")
 private val NOT_PAYMENT = listOf("codigo", "code", "desconto", "discount", "ganhe", "win ", "oferta", "promo", "cashback", "saldo disponivel",
     "available balance", "limite", "bloque", "blocked", "pedido de", "request")
 // "...já está disponível na conta do destino": a transfer you sent; the text names no one, so the app's title is used.
 // "Movimento de 1,01 EUR no Cartão 4261 …": a card number, not a shop, so the app's title too.
 private val NO_NAME = listOf("conta do destino", "conta de destino", "movimento de", "recebeu uma transferencia")
 private val SENT_TRANSFER = Regex("transferencia .*(enviada|efec?tuada|realizada|concluida)")
+// moey: "Acabaste de receber 40€": the verb after "de" is not who sent it
+private val JUST = Regex("""\bacab(?:aste|ou) de \p{L}+""", RegexOption.IGNORE_CASE)
 private val MERCHANT = Regex("""\b(?:at|em|no|na|a|para|to|from|de)\s+(.+?)(?:\s+(?:com|with|on|using|via|no dia|às|at \d)\b|[.,;!(]|\s+-\s+|$)""", RegexOption.IGNORE_CASE)
 private val LEADING = Regex("""^((at|em|no|na|a|para|to|from|de|comerciante|merchant)\s+)+""", RegexOption.IGNORE_CASE)
 
@@ -60,7 +62,7 @@ fun catchPayment(pkg: String, title: String, text: String): Catch? {
     if (pkg != WALLET && !incoming && !sent && OUT.none { n.contains(it) }) return null
     val noName = NO_NAME.any { n.contains(it) } || (sent && !n.contains(" para "))
     val found = if (pkg == WALLET || noName) null
-    else MERCHANT.findAll(text.replace(m.value, " ")).map { it.groupValues[1].trim().replace(LEADING, "") }
+    else MERCHANT.findAll(text.replace(m.value, " ").replace(JUST, " ")).map { it.groupValues[1].trim().replace(LEADING, "") }
         .firstOrNull { it.length >= 2 && it.any(Char::isLetter) && !Regex("""^\d""").containsMatchIn(it) }
     val merchant = found ?: title.trim()
     return Catch(if (incoming) cents else -cents, merchant.trim(' ', '.', '·', '-').take(60), named = pkg == WALLET || found != null)

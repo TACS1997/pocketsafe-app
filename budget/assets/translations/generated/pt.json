@@ -1434,7 +1434,7 @@
   "ps-f-billCalendar": "Calendário de contas",
   "ps-f-billCalendar-desc": "Vista do mês com contas, subscrições e dias de salário",
   "ps-f-unplanned": "Gastos não planeados",
-  "ps-f-unplanned-desc": "O que gastou fora de qualquer orçamento este mês",
+  "ps-f-unplanned-desc": "O que gastaste este mês fora dos orçamentos, dos pagamentos agendados e dos objetivos",
   "ps-f-rules": "Regras",
   "ps-f-rules-desc": "Se o título tiver uma palavra, escolhe a categoria ou a conta automaticamente",
   "ps-f-roundUps": "Arredondamentos",
@@ -1511,7 +1511,7 @@
   "ps-3-months": "3 meses",
   "ps-month": "Mês",
   "ps-year": "Ano",
-  "ps-age-desc": "Quanto tempo, em média, o dinheiro espera entre entrar e ser gasto",
+  "ps-age-desc": "Quanto tempo, em média, o dinheiro espera entre entrar e ser gasto, a contar de quando começaste a registar os gastos",
   "ps-days": "{n} dias",
   "ps-area-more": "Mais",
   "ps-bills-day": "Nesse dia",
@@ -1559,7 +1559,7 @@
   "ps-irs-total-only": "Total gasto (a dedução depende da sua situação)",
   "ps-irs-deduction": "{amount} de {cap} no máximo",
   "ps-irs-cats": "Categorias",
-  "ps-irs-cats-desc": "Escolha o tipo de IRS de cada categoria. Para mudar só uma despesa, abra o tipo acima e toque nela.",
+  "ps-irs-cats-desc": "Escolhe o tipo de IRS de cada categoria. Uma subcategoria pode ter o seu. Para mudar só uma despesa, abre o tipo acima e toca nela.",
   "ps-irs-remind-title": "Confirme as faturas no e-Fatura",
   "ps-irs-remind-body": "Até ao fim de fevereiro pode confirmar as faturas pendentes para contarem para o IRS.",
   "ps-settle-they-owe": "Deve-lhe {amount}",
@@ -2264,5 +2264,10 @@
   "ps-transfer-other-done": "Isto confirma {here}. {there} já está confirmada.",
   "ps-transfer-half": "{there} já está confirmada, falta este lado",
   "ps-widget-budgets-desc": "Escolhe que orçamentos mostra (os mesmos do Início)",
-  "ps-widget-settings": "Definições do widget"
+  "ps-widget-settings": "Definições do widget",
+  "ps-irs-same": "Igual à categoria",
+  "ps-sum-each": "Média de cada vez",
+  "ps-sum-before": "Período anterior",
+  "ps-sum-months": "Últimos 6 meses",
+  "ps-sum-more": "Mostrar mais"
 }

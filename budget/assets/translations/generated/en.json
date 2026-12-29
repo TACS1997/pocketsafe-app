@@ -1434,7 +1434,7 @@
   "ps-f-billCalendar": "Bill calendar",
   "ps-f-billCalendar-desc": "A month view of bills, subscriptions and paydays",
   "ps-f-unplanned": "Unplanned spending",
-  "ps-f-unplanned-desc": "What you spent outside any budget this month",
+  "ps-f-unplanned-desc": "What you spent this month outside your budgets, scheduled payments and goals",
   "ps-f-rules": "Rules",
   "ps-f-rules-desc": "If the title contains a word, set the category or account automatically",
   "ps-f-roundUps": "Round-ups",
@@ -1511,7 +1511,7 @@
   "ps-3-months": "3 months",
   "ps-month": "Month",
   "ps-year": "Year",
-  "ps-age-desc": "How long money waits, on average, between arriving and being spent",
+  "ps-age-desc": "How long money waits, on average, between arriving and being spent, counted since you started recording what you spend",
   "ps-days": "{n} days",
   "ps-area-more": "More",
   "ps-bills-day": "That day",
@@ -1559,7 +1559,7 @@
   "ps-irs-total-only": "Total spent (deduction depends on your situation)",
   "ps-irs-deduction": "{amount} of {cap} maximum",
   "ps-irs-cats": "Categories",
-  "ps-irs-cats-desc": "Pick the IRS type of each category. To change a single expense, open its type above and tap it.",
+  "ps-irs-cats-desc": "Pick the IRS type of each category. A subcategory can have its own. To change a single expense, open its type above and tap it.",
   "ps-irs-remind-title": "Check your invoices in e-Fatura",
   "ps-irs-remind-body": "Until the end of February you can confirm the pending invoices so they count for IRS.",
   "ps-settle-they-owe": "Owes you {amount}",
@@ -2264,5 +2264,10 @@
   "ps-transfer-other-done": "This confirms {here}. {there} is already confirmed.",
   "ps-transfer-half": "{there} is already confirmed, this side is missing",
   "ps-widget-budgets-desc": "Choose which budgets it shows (the same as on Home)",
-  "ps-widget-settings": "Widget settings"
+  "ps-widget-settings": "Widget settings",
+  "ps-irs-same": "Same as the category",
+  "ps-sum-each": "Average each time",
+  "ps-sum-before": "The period before",
+  "ps-sum-months": "Last 6 months",
+  "ps-sum-more": "Show more"
 }

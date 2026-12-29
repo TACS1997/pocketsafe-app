@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 // PocketSafe: IRS deductions (Portugal). Each category can have an IRS type; any expense can be changed by hand.
-// Settings: psIrsCat = {categoryPk: type}, psIrsTx = {transactionPk: type | "none"}, psIrsReminded = year.
+// Settings: psIrsCat = {category or subcategory pk: type | "none"} (a subcategory without one follows its category), psIrsTx = {transactionPk: type | "none"}, psIrsReminded = year.
 // The e-Fatura sectors (2026): general 35% up to €250, health 15% up to €1000, education 30% up to €800,
 // rent 15% up to €900, care homes 25% up to €403.75; and the VAT sectors ("exigência de fatura"), a share of the
 // VAT back, all of them together up to €250. VAT is estimated from each sector's usual rate.
@@ -68,12 +68,13 @@ Map<String, String> _catTypes() => Map<String, String>.from(appStateSettings["ps
 Map<String, String> _txTypes() => Map<String, String>.from(appStateSettings["psIrsTx"] ?? {});
 
 String? irsTypeOf(Transaction t) {
-  final o = _txTypes()[t.transactionPk] ?? _catTypes()[t.categoryFk];
+  final o = _txTypes()[t.transactionPk] ?? _catTypes()[t.subCategoryFk] ?? _catTypes()[t.categoryFk];
   if (o == null || o == "none") return null;
   return o == "cultura" ? "ivaRestauracao" : o; // "cultura" was the one VAT type before 0.18.1
 }
 
-Future<String?> _pickType(BuildContext context, {bool allowNone = true}) async {
+/// [same]: also offers "same as the category" (returns "").
+Future<String?> _pickType(BuildContext context, {bool same = false}) async {
   String? picked;
   await openBottomSheet(
     context,
@@ -81,6 +82,11 @@ Future<String?> _pickType(BuildContext context, {bool allowNone = true}) async {
       hasPadding: false,
       title: "ps-irs-type".tr(),
       child: Column(children: [
+        if (same)
+          SettingsContainer(title: "ps-irs-same".tr(), icon: Icons.subdirectory_arrow_right_rounded, onTap: () {
+            picked = "";
+            Navigator.pop(context);
+          }),
         for (final t in irsTypes) ...[
           if (t == irsVatRules.keys.first) psHeader("ps-irs-vat"),
           SettingsContainer(title: "ps-irs-$t".tr(), icon: Icons.receipt_long_rounded, onTap: () {
@@ -88,11 +94,10 @@ Future<String?> _pickType(BuildContext context, {bool allowNone = true}) async {
             Navigator.pop(context);
           }),
         ],
-        if (allowNone)
-          SettingsContainer(title: "ps-irs-none".tr(), icon: Icons.block_rounded, onTap: () {
-            picked = "none";
-            Navigator.pop(context);
-          }),
+        SettingsContainer(title: "ps-irs-none".tr(), icon: Icons.block_rounded, onTap: () {
+          picked = "none";
+          Navigator.pop(context);
+        }),
       ]),
     ),
   );
@@ -116,6 +121,23 @@ class _IrsPageState extends State<IrsPage> {
     psData(fresh: true).then((d) => mounted ? setState(() => data = d) : null);
   }
 
+  Widget _category(TransactionCategory c) {
+    final types = _catTypes(), type = types[c.categoryPk], sub = c.mainCategoryPk != null;
+    return LivroRow(
+      title: c.name,
+      value: type == null ? (sub ? "ps-irs-same" : "ps-form-choose").tr() : "ps-irs-${type == "cultura" ? "ivaRestauracao" : type}".tr(),
+      valueColour: type == null ? getColor(context, "textLight") : Theme.of(context).colorScheme.primary,
+      onTap: () async {
+        final p = await _pickType(context, same: sub);
+        if (p == null) return;
+        // "none" is kept only for a subcategory, where it goes against its category
+        p == "" || (p == "none" && !sub) ? types.remove(c.categoryPk) : types[c.categoryPk] = p;
+        await updateSettings("psIrsCat", types, updateGlobalState: false);
+        setState(() {});
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = data;
@@ -130,7 +152,6 @@ class _IrsPageState extends State<IrsPage> {
     double total(String type) => (byType[type] ?? []).fold(0.0, (a, t) => a - t.amount);
     final estimate = irsEstimate({for (final t in irsTypes) t: total(t)});
     final cats = d?.categories.values.where((c) => !c.income && c.mainCategoryPk == null).toList() ?? [];
-    final catTypes = _catTypes();
     return PageFramework(
       title: "ps-f-irs".tr(),
       dragDownToDismiss: true,
@@ -186,22 +207,10 @@ class _IrsPageState extends State<IrsPage> {
           ],
           psHeader("ps-irs-cats"),
           LivroNote("ps-irs-cats-desc".tr()),
-          for (final c in cats)
-            LivroRow(
-              title: c.name,
-              value: catTypes[c.categoryPk] == null
-                  ? "ps-form-choose".tr()
-                  : "ps-irs-${catTypes[c.categoryPk] == "cultura" ? "ivaRestauracao" : catTypes[c.categoryPk]}".tr(),
-              valueColour: catTypes[c.categoryPk] == null ? getColor(context, "textLight") : Theme.of(context).colorScheme.primary,
-              onTap: () async {
-                final p = await _pickType(context);
-                if (p == null) return;
-                final m = _catTypes();
-                p == "none" ? m.remove(c.categoryPk) : m[c.categoryPk] = p;
-                await updateSettings("psIrsCat", m, updateGlobalState: false);
-                setState(() {});
-              },
-            ),
+          for (final c in cats) ...[
+            _category(c),
+            for (final s in d.categories.values) if (s.mainCategoryPk == c.categoryPk) Padding(padding: const EdgeInsetsDirectional.only(start: 20), child: _category(s)),
+          ],
         ],
         SizedBox(height: 40),
       ],

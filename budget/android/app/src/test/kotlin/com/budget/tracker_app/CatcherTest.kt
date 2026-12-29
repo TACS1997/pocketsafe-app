@@ -42,6 +42,14 @@ class CatcherTest {
         assertEquals(Catch(-629, "novobanco", false), catchPayment("pt.novobanco.nbsmarter", "novobanco", "Movimento de 6,29 EUR no Cartão 1111 22** **** 3344 em 2026-01-15 10:55."))
     }
 
+    /** moey talks in the "tu" form (2026-12-29). */
+    @Test fun moey() {
+        assertEquals(Catch(4000, "moey!", false), catchPayment("x.moey", "moey!", "Acabaste de receber 40€"))
+        assertEquals(Catch(4000, "Ana Exemplo"), catchPayment("x.moey", "moey!", "Acabaste de receber 40€ de Ana Exemplo."))
+        assertEquals(Catch(-1250, "Loja Exemplo"), catchPayment("x.moey", "moey!", "Gastaste 12,50€ em Loja Exemplo."))
+        assertNull(catchPayment("x.moey", "moey!", "Queres receber 40€? Convida um amigo"))
+    }
+
     @Test fun notPayments() {
         assertNull(catchPayment("x.shop", "Promo", "Ganhe 10€ de desconto na próxima compra"))
         assertNull(catchPayment("x.bank", "Login", "Código de verificação 123456"))

@@ -10,6 +10,7 @@ import 'package:budget/pocketsafe/insightsLogic.dart';
 import 'package:budget/pocketsafe/insightsMore.dart';
 import 'package:budget/pocketsafe/features.dart';
 import 'package:budget/pocketsafe/psData.dart' show PsData, psData, psDataVersion;
+import 'package:budget/pocketsafe/spendSummary.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
@@ -179,7 +180,7 @@ class _InsightsPageState extends State<InsightsPage> {
     final good = getColor(context, "incomeAmount"), bad = getColor(context, "expenseAmount"), now = DateTime.now();
     final main = d.forecasts.where((f) => f.key.walletPk == appStateSettings["selectedWalletPk"]).firstOrNull ?? d.forecasts.firstOrNull;
     final up = d.changes.where((c) => c.now > c.before).firstOrNull, down = d.changes.where((c) => c.now < c.before).firstOrNull;
-    final rest = d.changes.where((c) => c != up && c != down).take(6);
+    final rest = d.changes.take(8);
     return [
       if (main != null)
         LivroNews(
@@ -202,7 +203,7 @@ class _InsightsPageState extends State<InsightsPage> {
               ].join(" "),
         colours: [if (up != null) bad, good],
         children: [
-          for (final c in rest) LivroRow(title: _changeText(context, c), sub: "ps-ins-before".tr(namedArgs: {"amount": _money(context, c.before)}), value: c.now > c.before ? "↑" : "↓", valueColour: c.now > c.before ? bad : good),
+          for (final c in rest) LivroRow(onTap: () => openCategorySummary(context, c.category, DateTime(now.year, now.month)), title: _changeText(context, c), sub: "ps-ins-before".tr(namedArgs: {"amount": _money(context, c.before)}), value: c.now > c.before ? "↑" : "↓", valueColour: c.now > c.before ? bad : good),
         ],
       ),
       if (d.subscriptions.isEmpty)

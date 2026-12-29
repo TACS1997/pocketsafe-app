@@ -28,6 +28,16 @@ void main() {
     ]);
     expect(a, closeTo(20, 0.01)); // 10, 20, 30 days
   });
+  test("age of money counts from when spending is recorded, not from an old income", () {
+    final a = ageOfMoney([
+      Line("old balance", 1000, DateTime(2024, 3, 1)),
+      Line("a forgotten one", -5, DateTime(2024, 4, 1)),
+      Line("x", -50, DateTime(2026, 12, 1)),
+      Line("y", -50, DateTime(2026, 12, 11)),
+      Line("z", -50, DateTime(2026, 12, 21)),
+    ]);
+    expect(a, closeTo(10, 0.01)); // 0, 10 and 20; the forgotten one isn't counted
+  });
   test("per month needed for a goal", () {
     expect(perMonthNeeded(1200, 200, DateTime(2027, 10, 23), now), 100);
     expect(perMonthNeeded(100, 200, DateTime(2027, 1, 1), now), null);

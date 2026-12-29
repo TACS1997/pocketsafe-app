@@ -46,13 +46,21 @@ Map<int, double> dailySpend(Iterable<Line> spending, DateTime month) {
 
 /// YNAB's "age of money": average days between earning and spending over the last [last] outflows,
 /// spending the oldest income first. Null when there's not enough history.
+/// Money from over a month before you started recording what you spend counts from that start: with nothing spent since,
+/// its date says nothing about how long money waits. Two months without spending is a new start.
 double? ageOfMoney(Iterable<Line> paid, {int last = 10}) {
   final sorted = paid.where((l) => l.amount != 0).toList()..sort((a, b) => a.date.compareTo(b.date));
+  DateTime? start;
+  for (final l in sorted.reversed.where((l) => l.amount < 0)) {
+    if (start != null && start.difference(l.date).inDays > 60) break;
+    start = l.date;
+  }
+  if (start == null) return null;
   final incomes = <List<dynamic>>[]; // [date, amount left]
   final ages = <double>[];
   for (final l in sorted) {
     if (l.amount > 0) {
-      incomes.add([l.date, l.amount]);
+      incomes.add([start.difference(l.date).inDays > 31 ? start : l.date, l.amount]);
       continue;
     }
     double need = -l.amount, weighted = 0, used = 0;
@@ -64,7 +72,7 @@ double? ageOfMoney(Iterable<Line> paid, {int last = 10}) {
       incomes.first[1] = (incomes.first[1] as double) - take;
       if ((incomes.first[1] as double) <= 0.004) incomes.removeAt(0);
     }
-    if (used > 0) ages.add(weighted / used);
+    if (used > 0 && !l.date.isBefore(start)) ages.add(weighted / used);
   }
   if (ages.length < 3) return null;
   final recent = ages.sublist(ages.length > last ? ages.length - last : 0);
