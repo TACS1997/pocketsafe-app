@@ -26,6 +26,7 @@ import 'package:budget/struct/languageMap.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/dropdownSelect.dart';
+import 'package:budget/pocketsafe/dailyBackup.dart';
 import 'package:budget/widgets/exportDB.dart';
 import 'package:budget/widgets/importCSV.dart';
 import 'package:budget/widgets/exportCSV.dart';
@@ -459,6 +460,7 @@ class _SettingsPageContentState extends State<SettingsPageContent> {
               SettingsHeader(title: "backups".tr()),
               ExportDB(),
               ImportDB(),
+              DailyBackupSwitch(),
               GoogleAccountLoginButton(isOutlinedButton: false, forceButtonName: "google-drive".tr()),
               SettingsHeader(title: "import-and-export".tr()),
               ExportCSV(),

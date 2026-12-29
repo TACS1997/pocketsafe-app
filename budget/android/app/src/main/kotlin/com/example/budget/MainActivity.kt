@@ -86,6 +86,10 @@ class MainActivity : FlutterFragmentActivity() {
                 "bankKeyHas" -> result.success(BankKey.has(this))
                 "bankKeyClear" -> { BankKey.clear(this); result.success(null) }
                 "bankToken" -> result.success(BankKey.token(this, call.argument<String>("app")!!))
+                "saveBackup" -> Thread {
+                    val out = runCatching { DailyBackup.save(this, File(call.argument<String>("path")!!), call.argument<String>("name")!!) }
+                    runOnUiThread { out.fold({ result.success(null) }, { result.error("save", it.message, null) }) }
+                }.start()
                 "is64" -> result.success(android.os.Build.SUPPORTED_64_BIT_ABIS.isNotEmpty())
                 "installApk" -> result.success(install(call.argument<String>("path")!!))
                 else -> result.notImplemented()

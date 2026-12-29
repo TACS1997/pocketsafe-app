@@ -20,6 +20,7 @@ import 'package:budget/pocketsafe/lowBalance.dart';
 import 'package:budget/pocketsafe/debts.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/util/appLinks.dart';
+import 'package:budget/pocketsafe/dailyBackup.dart';
 import 'package:budget/pocketsafe/native.dart';
 import 'package:budget/pocketsafe/recorded.dart';
 import 'package:budget/pocketsafe/arrived.dart';
@@ -88,6 +89,7 @@ void initPocketSafeCatching() {
   startSharingSync();
   startBudgetCap();
   precacheCategoryIcons();
+  Future.delayed(Duration(seconds: 5), dailyBackup);
   Future.delayed(Duration(seconds: 5), () async {
     await refreshRollovers();
     await showMonthlySummary();

@@ -13,7 +13,7 @@ You don't need the last two to use the app. **For most people, notifications are
 2. Add your accounts and what each one has today. They're in **More → Accounts**.
 3. On **Home**, tap **+** to add an expense or income.
 4. For a monthly limit, open **More → Budgets** and add one.
-5. Save a backup: **Settings → Backups & Import/Export**, then export the data file. Keep it somewhere other than the phone.
+5. Turn on backups in **Settings → Backups & Import/Export → Daily backup on this phone**. On the first time you open the app each day, it saves a copy to `Documents/PocketSafe`. The last 14 are kept. Copy one to another place now and then, because they're lost with the phone. The files aren't encrypted, so keep them private. To bring one back, use **Import PocketSafe Data File** on the same page.
 
 ## Connect your bank
 
@@ -179,7 +179,7 @@ Podes usar a app sem as duas últimas partes. **Para a maioria das pessoas, o ma
 2. Adiciona as tuas contas e o que cada uma tem hoje. Estão em **Mais → Contas**.
 3. No **Início**, toca em **+** para adicionar uma despesa ou um rendimento.
 4. Para teres um limite por mês, abre **Mais → Orçamentos** e adiciona um.
-5. Guarda uma cópia: **Definições → Cópias de segurança e Importar/Exportar** e depois exporta o ficheiro de dados. Guarda-o fora do telemóvel.
+5. Liga as cópias em **Definições → Cópias de segurança e Importar/Exportar → Cópia diária neste telemóvel**. Na primeira vez que abres a app em cada dia, ela guarda uma cópia em `Documents/PocketSafe`. Ficam as últimas 14. Copia uma para outro sítio de vez em quando, porque se perdem com o telemóvel. Os ficheiros não são cifrados, por isso não os partilhes. Para recuperar uma, usa **Importar ficheiro de dados** na mesma página.
 
 ## Ligar o banco
 

@@ -2,6 +2,10 @@
 
 PocketSafe started on 20 December 2026 from [Cashew](https://github.com/jameskokoska/Cashew) by James Kokoska (GPL-3.0).
 
+## 1.1.1 (29 December 2026)
+- Daily backup on this phone (Settings, in the backups area): saves all your data to Documents/PocketSafe the first time you open the app each day and keeps the last 14. It is off until you turn it on, and needs Android 10 or later
+- On new installs, the automatic Google Drive backup is daily
+
 ## 1.1.0 (29 December 2026)
 - Reads notifications written in the informal "tu", such as moey's "Acabaste de receber 40€"
 - Tap a category or a shop in the reports to see its summary

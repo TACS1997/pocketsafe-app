@@ -2269,5 +2269,9 @@
   "ps-sum-each": "Média de cada vez",
   "ps-sum-before": "Período anterior",
   "ps-sum-months": "Últimos 6 meses",
-  "ps-sum-more": "Mostrar mais"
+  "ps-sum-more": "Mostrar mais",
+  "ps-daily-backup": "Cópia diária neste telemóvel",
+  "ps-daily-backup-desc": "Guarda todos os seus dados em Documents/PocketSafe na primeira vez que abre a app em cada dia. Ficam as últimas 14. O ficheiro não é cifrado: quem o tiver consegue ler as suas contas.",
+  "ps-daily-backup-last": "Última: {when}",
+  "ps-daily-backup-failed": "Não foi possível guardar a cópia de hoje. Precisa do Android 10 ou mais recente e de espaço livre."
 }

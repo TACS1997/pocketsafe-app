@@ -1,3 +1,4 @@
+import 'package:budget/pocketsafe/dailyBackup.dart';
 import 'package:budget/pocketsafe/budgetCap.dart';
 import 'package:budget/pocketsafe/catching.dart';
 import 'package:budget/functions.dart';
@@ -155,6 +156,7 @@ class App extends StatelessWidget {
             applyPocketSafeDefaults(); // PocketSafe: finishes first-run seeding once setup is done
             syncCaught(); // PocketSafe: purchases confirmed from notifications while the app was closed
             startSharingSync(); // PocketSafe: shared accounts
+            dailyBackup(); // PocketSafe: the app may stay open for days
           },
           child: InitializeBiometrics(
             child: InitializeNotificationService(

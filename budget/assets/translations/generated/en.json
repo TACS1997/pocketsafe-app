@@ -2269,5 +2269,9 @@
   "ps-sum-each": "Average each time",
   "ps-sum-before": "The period before",
   "ps-sum-months": "Last 6 months",
-  "ps-sum-more": "Show more"
+  "ps-sum-more": "Show more",
+  "ps-daily-backup": "Daily backup on this phone",
+  "ps-daily-backup-desc": "Saves all your data to Documents/PocketSafe on the first time you open the app each day. The last 14 stay. The file isn't encrypted: whoever has it can read your accounts.",
+  "ps-daily-backup-last": "Last: {when}",
+  "ps-daily-backup-failed": "Couldn't save today's backup. It needs Android 10 or newer and free space."
 }

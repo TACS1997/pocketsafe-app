@@ -135,7 +135,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "netTotalsColorful": false,
     "EmailAutoTransactions-amountOfEmails": 10,
     "autoBackups": true,
-    "autoBackupsFrequency": 3, //in days
+    "autoBackupsFrequency": 1, //in days. PocketSafe: was 3
     "hasSignedIn": false,
     "lastBackup": DateTime.now().subtract(Duration(days: 1)).toString(),
     "lastLoginVersion": "",
@@ -212,6 +212,8 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "showAllCategoriesWhenSelecting": true,
     // Search filters strings
     "psClearFiltersOnStart": true, // PocketSafe
+    "psDailyBackup": false, // PocketSafe: a copy in Documents/PocketSafe every day
+    "psDailyBackupAt": "",
     "searchTransactionsSetFiltersString": null,
     "allSpendingSetFiltersString": null,
     "transactionsListPageSetFiltersString": null,
